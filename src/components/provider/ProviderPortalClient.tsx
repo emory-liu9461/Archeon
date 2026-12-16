@@ -7,6 +7,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Briefcase,
+  Building2,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -43,6 +44,10 @@ import {
 } from "@/lib/interparty-routing";
 import { CategoryTag, StatusBadge } from "@/components/ui";
 import { useAuth } from "@/components/AuthProvider";
+import {
+  PropertyManagerOperationsSection,
+  type ManagedPropertyItem,
+} from "./PropertyManagerOperationsSection";
 import type {
   SerializedBid,
   SerializedInterPartyRequest,
@@ -190,7 +195,9 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
   const [networkBanner, setNetworkBanner] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"rfps" | "bids" | "profile">("rfps");
+  const [activeTab, setActiveTab] = useState<"managed" | "rfps" | "bids" | "profile">("rfps");
+  const [isAuthorizedPmSession, setIsAuthorizedPmSession] = useState(false);
+  const [managedProperties, setManagedProperties] = useState<ManagedPropertyItem[]>([]);
 
   // Active bid composer state
   const [biddingOpp, setBiddingOpp] = useState<ProviderOpportunity | null>(null);
@@ -245,8 +252,16 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
         setProvider(data.provider);
         setOpportunities(data.opportunities);
         setMatchingProjectTypes(data.matchingProjectTypes ?? []);
+        setIsAuthorizedPmSession(Boolean(data.isAuthorizedPmSession));
+        setManagedProperties(data.managedProperties ?? []);
         setProjectTypeFilter("ALL");
         setExpandedDocsReqId(data.opportunities?.[0]?.requirement?.id ?? null);
+
+        if (data.provider?.category === "PROPERTY_MANAGER") {
+          setActiveTab("managed");
+        } else {
+          setActiveTab((prev) => (prev === "managed" ? "rfps" : prev));
+        }
 
         // Sync profile editor
         setEditTagline(data.provider.tagline);
@@ -739,6 +754,33 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
 
       {/* Portal Tabs */}
       <div className="flex flex-wrap items-center gap-2 border-b border-hairline pb-3">
+        {provider?.category === "PROPERTY_MANAGER" && (
+          <button
+            id="provider-tab-managed"
+            type="button"
+            onClick={() => setActiveTab("managed")}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+              activeTab === "managed"
+                ? "bg-pine text-white shadow-xs"
+                : "bg-surface text-ink-secondary border border-hairline hover:text-ink"
+            }`}
+          >
+            <Building2 className="w-4 h-4" />
+            Managed Properties &amp; Operations
+            {isAuthorizedPmSession && (
+              <span
+                className={`font-mono text-xs px-1.5 py-0.5 rounded ${
+                  activeTab === "managed"
+                    ? "bg-white/20 text-white"
+                    : "bg-pine-soft text-pine"
+                }`}
+              >
+                {managedProperties.length}
+              </span>
+            )}
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => setActiveTab("rfps")}
@@ -814,6 +856,14 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
 
       {loading ? (
         <div className="py-12 text-center text-sm text-ink-muted">Loading provider workspace...</div>
+      ) : activeTab === "managed" && provider?.category === "PROPERTY_MANAGER" ? (
+        <PropertyManagerOperationsSection
+          isAuthorizedPmSession={isAuthorizedPmSession}
+          pmFirmName={provider.name}
+          pmContactName={provider.contactName}
+          managedProperties={managedProperties}
+          onRefresh={() => loadProvider(provider.id)}
+        />
       ) : activeTab === "rfps" ? (
         <div className="space-y-4">
           {filteredOpportunities.length === 0 ? (

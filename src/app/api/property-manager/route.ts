@@ -1,9 +1,21 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser, isPropertyManagerProvider } from "@/lib/auth";
 import { SERVICE_CATEGORIES, type ServiceCategory } from "@/lib/constants";
 
 export async function GET() {
   try {
+    const user = await getCurrentUser();
+    if (!isPropertyManagerProvider(user)) {
+      return NextResponse.json(
+        {
+          error:
+            "The Property Manager workflow is exclusively available to Service Providers signed up as a Property Manager.",
+        },
+        { status: 403 }
+      );
+    }
+
     const projects = await prisma.project.findMany({
       orderBy: { createdAt: "desc" },
       include: {

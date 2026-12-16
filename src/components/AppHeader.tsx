@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, Briefcase, Compass, KeyRound, LogIn, LogOut, Plus, UserPlus } from "lucide-react";
+import { Building2, Briefcase, Compass, LogIn, LogOut, Plus, UserPlus } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 
 const NAV_ITEMS = [
@@ -11,12 +11,6 @@ const NAV_ITEMS = [
     label: "Owner Portfolio",
     icon: Building2,
     match: (p: string) => p === "/" || (p.startsWith("/projects") && p !== "/projects/new"),
-  },
-  {
-    href: "/property-manager",
-    label: "Property Manager",
-    icon: KeyRound,
-    match: (p: string) => p.startsWith("/property-manager"),
   },
   {
     href: "/marketplace",
@@ -101,20 +95,14 @@ export function AppHeader() {
                 href={
                   user.role === "SERVICE_PROVIDER" && user.providerId
                     ? `/provider?id=${user.providerId}`
-                    : user.role === "PROPERTY_MANAGER"
-                      ? "/property-manager"
-                      : "/"
+                    : "/"
                 }
                 id="nav-user-pill"
                 className="flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-surface border border-hairline hover:border-border-strong transition-colors"
               >
                 <span
                   className={`w-2 h-2 rounded-full shrink-0 ${
-                    user.role === "SERVICE_PROVIDER"
-                      ? "bg-brass"
-                      : user.role === "PROPERTY_MANAGER"
-                        ? "bg-[#3d6b5e]"
-                        : "bg-pine"
+                    user.role === "SERVICE_PROVIDER" ? "bg-brass" : "bg-pine"
                   }`}
                 />
                 <div className="text-left leading-tight hidden sm:block">
@@ -123,10 +111,10 @@ export function AppHeader() {
                   </p>
                   <p className="text-[10px] text-ink-muted max-w-[140px] truncate">
                     {user.role === "SERVICE_PROVIDER"
-                      ? "Provider"
-                      : user.role === "PROPERTY_MANAGER"
+                      ? user.providerCategory === "PROPERTY_MANAGER"
                         ? "Property Manager"
-                        : "Owner"}{" "}
+                        : "Provider"
+                      : "Owner"}{" "}
                     · {user.organizationName}
                   </p>
                 </div>

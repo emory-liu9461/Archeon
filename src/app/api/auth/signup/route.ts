@@ -9,7 +9,7 @@ const baseSignupSchema = z.object({
   password: z.string().min(6, "Password must be at least 6 characters."),
   name: z.string().min(2, "Please enter your full name."),
   title: z.string().optional(),
-  role: z.enum(["PROJECT_OWNER", "PROPERTY_MANAGER", "SERVICE_PROVIDER"]),
+  role: z.enum(["PROJECT_OWNER", "SERVICE_PROVIDER"]),
   organizationName: z.string().min(2, "Please enter your company or firm name."),
   province: z.string().min(2).default("ON"),
 

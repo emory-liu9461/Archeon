@@ -27,7 +27,8 @@ export type ServiceCategory =
   | "INSURANCE"
   | "ARCHITECT"
   | "COST_CONSULTANT"
-  | "TAX_ADVISOR";
+  | "TAX_ADVISOR"
+  | "PROPERTY_MANAGER";
 
 export type MilestonePhase =
   | "FINANCING"
@@ -238,6 +239,13 @@ export const SERVICE_CATEGORIES: Record<
     detailLabel: "Canadian CRE Tax & Structuring Advisor (CPA)",
     phase: "LEGAL_TITLE",
     description: "LP/Trust structuring, GST/HST & QST real estate recovery, LTT/PTT planning, and capital cost allowance (CCA) studies.",
+  },
+  PROPERTY_MANAGER: {
+    label: "Property Manager",
+    shortLabel: "Property Manager",
+    detailLabel: "Commercial Property Management & Operations (CPM / RPA)",
+    phase: "CLOSING",
+    description: "Ongoing asset operations, commercial lease administration, operating bills & tax uploads on behalf of owners, and inter-party coordination.",
   },
 };
 

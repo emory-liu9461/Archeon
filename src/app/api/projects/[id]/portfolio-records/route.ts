@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser, isPropertyManagerProvider } from "@/lib/auth";
 import { formatCategoryNames, getAutoRoutedCategories } from "@/lib/interparty-routing";
 
 export async function GET(
@@ -119,11 +120,26 @@ export async function POST(
       }
     }
 
-    if (uploadedByRole === "PROPERTY_MANAGER" && !project.allowPmUploads) {
-      return NextResponse.json(
-        { error: "The Property Owner has currently disabled Property Manager uploads for this property." },
-        { status: 403 }
-      );
+    if (uploadedByRole === "PROPERTY_MANAGER") {
+      const currentUser = await getCurrentUser();
+      if (!isPropertyManagerProvider(currentUser)) {
+        return NextResponse.json(
+          {
+            error:
+              "Only signed-in Service Providers registered as a Property Manager can upload leases or bills on behalf of an owner.",
+          },
+          { status: 403 }
+        );
+      }
+      if (!project.allowPmUploads) {
+        return NextResponse.json(
+          {
+            error:
+              "The Property Owner has currently disabled Property Manager uploads for this property.",
+          },
+          { status: 403 }
+        );
+      }
     }
 
     if (!title || !counterparty) {

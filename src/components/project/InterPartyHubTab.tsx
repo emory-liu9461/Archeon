@@ -485,10 +485,10 @@ export function InterPartyHubTab({ project, onRefresh }: InterPartyHubTabProps) 
                     Edit
                   </button>
                   <Link
-                    href="/property-manager"
+                    href="/provider"
                     className="text-xs font-semibold text-pine hover:underline inline-flex items-center gap-1"
                   >
-                    PM Hub
+                    Provider Portal
                     <ArrowRight className="w-3 h-3" />
                   </Link>
                 </div>

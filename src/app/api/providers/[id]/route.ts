@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser, isPropertyManagerProvider } from "@/lib/auth";
 import { scoreProviderForRequirement } from "@/lib/matching";
 import { SERVICE_CATEGORIES, parseJsonArray, type ServiceCategory } from "@/lib/constants";
 import { canProviderViewDocument } from "@/lib/interparty-routing";
@@ -259,7 +260,102 @@ export async function GET(
 
     const matchingProjectTypes = getMatchingProjectTypesForCategory(provider.category);
 
-    return NextResponse.json({ provider, opportunities, matchingProjectTypes });
+    // If this provider is a Property Manager AND the signed-in user is registered as a Property Manager Service Provider,
+    // load the Property Manager operations workspace directly inside the unified Service Provider Portal.
+    const currentUser = await getCurrentUser();
+    const isAuthorizedPmSession =
+      provider.category === "PROPERTY_MANAGER" && isPropertyManagerProvider(currentUser);
+
+    let managedProperties: unknown[] = [];
+    if (isAuthorizedPmSession) {
+      const allProjects = await prisma.project.findMany({
+        orderBy: { createdAt: "desc" },
+        include: {
+          requirements: {
+            orderBy: { createdAt: "asc" },
+            include: {
+              invitations: { include: { provider: true }, orderBy: { createdAt: "desc" } },
+              bids: { include: { provider: true }, orderBy: { createdAt: "desc" } },
+            },
+          },
+          documents: {
+            where: { accessScope: { not: "OWNER_ONLY" } },
+            orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+          },
+          portfolioRecords: { orderBy: { createdAt: "desc" } },
+          interPartyRequests: { orderBy: { createdAt: "desc" } },
+        },
+      });
+
+      managedProperties = allProjects.map((proj) => {
+        const pMap = new Map<
+          string,
+          {
+            providerId: string;
+            firmName: string;
+            category: string;
+            categoryLabel: string;
+            contactName: string;
+            contactTitle: string;
+            contactEmail: string;
+            relationshipStatus: string;
+          }
+        >();
+
+        for (const req of proj.requirements) {
+          const catLabel =
+            SERVICE_CATEGORIES[req.category as ServiceCategory]?.shortLabel ?? req.category;
+          for (const bid of req.bids) {
+            const st =
+              bid.status === "AWARDED"
+                ? "AWARDED"
+                : bid.status === "SHORTLISTED"
+                  ? "SHORTLISTED"
+                  : "BID_SUBMITTED";
+            const ex = pMap.get(bid.providerId);
+            if (!ex || st === "AWARDED") {
+              pMap.set(bid.providerId, {
+                providerId: bid.provider.id,
+                firmName: bid.provider.name,
+                category: req.category,
+                categoryLabel: catLabel,
+                contactName: bid.provider.contactName,
+                contactTitle: bid.provider.contactTitle,
+                contactEmail: bid.provider.contactEmail,
+                relationshipStatus: st,
+              });
+            }
+          }
+          for (const inv of req.invitations) {
+            if (!pMap.has(inv.providerId)) {
+              pMap.set(inv.providerId, {
+                providerId: inv.provider.id,
+                firmName: inv.provider.name,
+                category: req.category,
+                categoryLabel: catLabel,
+                contactName: inv.provider.contactName,
+                contactTitle: inv.provider.contactTitle,
+                contactEmail: inv.provider.contactEmail,
+                relationshipStatus: "INVITED",
+              });
+            }
+          }
+        }
+
+        return {
+          ...proj,
+          relatedParties: Array.from(pMap.values()),
+        };
+      });
+    }
+
+    return NextResponse.json({
+      provider,
+      opportunities,
+      matchingProjectTypes,
+      isAuthorizedPmSession,
+      managedProperties,
+    });
   } catch (error) {
     console.error("GET /api/providers/[id] error:", error);
     return NextResponse.json({ error: "Failed to load provider portal" }, { status: 500 });

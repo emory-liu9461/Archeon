@@ -595,11 +595,11 @@ export function DataRoomTab({ project, onRefresh }: DataRoomTabProps) {
               </h3>
             </div>
             <Link
-              href="/property-manager"
+              href="/provider"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-pine hover:underline"
             >
               <Building2 className="w-3.5 h-3.5" />
-              Upload Leases & Bills in Property Manager Hub
+              Managed by Property Manager in Provider Portal
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>

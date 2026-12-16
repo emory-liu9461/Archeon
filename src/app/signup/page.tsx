@@ -8,7 +8,6 @@ import {
   Briefcase,
   Building2,
   Check,
-  KeyRound,
   ShieldCheck,
 } from "lucide-react";
 import {
@@ -18,7 +17,7 @@ import {
 } from "@/lib/constants";
 import { useAuth } from "@/components/AuthProvider";
 
-type SignupRole = "PROJECT_OWNER" | "PROPERTY_MANAGER" | "SERVICE_PROVIDER";
+type SignupRole = "PROJECT_OWNER" | "SERVICE_PROVIDER";
 
 function SignupFormContent() {
   const router = useRouter();
@@ -26,12 +25,11 @@ function SignupFormContent() {
   const { setUser } = useAuth();
 
   const roleParam = searchParams.get("role");
+  const categoryParam = searchParams.get("category");
   const initialRole: SignupRole =
-    roleParam === "provider"
+    roleParam === "provider" || categoryParam === "PROPERTY_MANAGER"
       ? "SERVICE_PROVIDER"
-      : roleParam === "pm"
-        ? "PROPERTY_MANAGER"
-        : "PROJECT_OWNER";
+      : "PROJECT_OWNER";
 
   const [role, setRole] = useState<SignupRole>(initialRole);
   const [submitting, setSubmitting] = useState(false);
@@ -46,7 +44,11 @@ function SignupFormContent() {
   const [province, setProvince] = useState("ON");
 
   // Service Provider Onboarding Fields
-  const [category, setCategory] = useState("APPRAISER");
+  const [category, setCategory] = useState(
+    categoryParam && SERVICE_CATEGORY_LIST.some((c) => c.value === categoryParam)
+      ? categoryParam
+      : "APPRAISER"
+  );
   const [secondaryCategories, setSecondaryCategories] = useState<string[]>([]);
   const [hqCity, setHqCity] = useState("Toronto");
   const [tagline, setTagline] = useState("");
@@ -89,7 +91,7 @@ function SignupFormContent() {
           ? {
               role,
               name,
-              title: title || "Partner",
+              title: title || (category === "PROPERTY_MANAGER" ? "Property Manager (CPM)" : "Partner"),
               email,
               password,
               organizationName,
@@ -116,9 +118,7 @@ function SignupFormContent() {
           : {
               role,
               name,
-              title:
-                title ||
-                (role === "PROPERTY_MANAGER" ? "Property Manager (CPM)" : "Managing Principal"),
+              title: title || "Managing Principal",
               email,
               password,
               organizationName,
@@ -141,8 +141,6 @@ function SignupFormContent() {
       setUser(data.user);
       if (role === "SERVICE_PROVIDER") {
         router.push(`/provider?id=${data.user.providerId}`);
-      } else if (role === "PROPERTY_MANAGER") {
-        router.push("/property-manager");
       } else {
         router.push("/projects/new");
       }
@@ -154,7 +152,7 @@ function SignupFormContent() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
       {/* Header */}
       <div className="text-center space-y-2 max-w-2xl mx-auto">
         <p className="text-xs font-mono uppercase tracking-[0.16em] text-pine font-medium">
@@ -162,12 +160,12 @@ function SignupFormContent() {
         </p>
         <h1 className="font-editorial text-4xl text-ink">Create your Archeon account</h1>
         <p className="text-sm text-ink-secondary">
-          Select your role in the portfolio & inter-party workflow to set up your workspace.
+          Select your side of the Canadian commercial real estate workflow to set up your workspace.
         </p>
       </div>
 
-      {/* Role Selector Cards */}
-      <section aria-label="Account type" className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {/* Two-Sided Role Selector Cards */}
+      <section aria-label="Account type" className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <button
           id="role-project-owner"
           type="button"
@@ -200,37 +198,6 @@ function SignupFormContent() {
         </button>
 
         <button
-          id="role-property-manager"
-          type="button"
-          onClick={() => {
-            setRole("PROPERTY_MANAGER");
-            setError(null);
-          }}
-          className={`text-left p-5 rounded-xl border transition-all space-y-2.5 ${
-            role === "PROPERTY_MANAGER"
-              ? "bg-surface border-pine ring-1 ring-pine shadow-xs"
-              : "bg-surface/70 border-hairline hover:border-border-strong"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="w-9 h-9 rounded-lg bg-[#e6f0ec] text-[#28594b] flex items-center justify-center">
-              <KeyRound className="w-5 h-5" />
-            </span>
-            {role === "PROPERTY_MANAGER" && (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-pine">
-                <Check className="w-4 h-4" /> Selected
-              </span>
-            )}
-          </div>
-          <div>
-            <h2 className="text-base font-semibold text-ink">Property Manager</h2>
-            <p className="text-xs text-ink-secondary mt-1 leading-relaxed">
-              See all related parties across managed assets, upload leases & operating bills on behalf of owners, and coordinate handoffs.
-            </p>
-          </div>
-        </button>
-
-        <button
           id="role-service-provider"
           type="button"
           onClick={() => {
@@ -256,7 +223,7 @@ function SignupFormContent() {
           <div>
             <h2 className="text-base font-semibold text-ink">Canadian Service Provider</h2>
             <p className="text-xs text-ink-secondary mt-1 leading-relaxed">
-              Register your firm&apos;s services, match to active properties, request items from peer parties, and auto-route reports.
+              Register as a Lender, Real Estate Lawyer, Appraiser, Land Planner, Architect, Property Manager, or other CRE specialist to connect with owners and peer parties.
             </p>
           </div>
         </button>
@@ -396,10 +363,15 @@ function SignupFormContent() {
                 >
                   {SERVICE_CATEGORY_LIST.map((cat) => (
                     <option key={cat.value} value={cat.value}>
-                      {cat.label}
+                      {cat.shortLabel}
                     </option>
                   ))}
                 </select>
+                {category === "PROPERTY_MANAGER" && (
+                  <p className="mt-1.5 text-[11px] text-pine bg-pine-soft px-2.5 py-1.5 rounded">
+                    Unlocks the Property Manager workflow inside the Provider Portal (view all related parties &amp; upload leases/bills on behalf of owners).
+                  </p>
+                )}
               </div>
 
               <div>

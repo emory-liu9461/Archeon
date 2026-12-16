@@ -173,12 +173,12 @@ export default async function HomePage() {
             Add Property / Project
           </Link>
           <Link
-            href="/property-manager"
-            id="hero-pm-portal-btn"
+            href="/marketplace"
+            id="hero-marketplace-btn"
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium bg-surface text-ink border border-hairline hover:border-border-strong transition-colors"
           >
-            <KeyRound className="w-4 h-4 text-pine" />
-            Property Manager Hub
+            Marketplace
+            <ArrowRight className="w-4 h-4 text-pine" />
           </Link>
           <Link
             href="/provider"
@@ -514,10 +514,10 @@ export default async function HomePage() {
             </p>
           </div>
           <Link
-            href="/property-manager"
+            href="/signup?role=provider&category=PROPERTY_MANAGER"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-pine hover:text-pine-hover"
           >
-            Open Property Manager Hub
+            Sign up as Property Manager (Service Provider)
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>

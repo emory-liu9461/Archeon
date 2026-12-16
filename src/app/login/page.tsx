@@ -15,21 +15,21 @@ const DEMO_ACCOUNTS = [
     icon: Building2,
   },
   {
-    label: "Property Manager",
+    label: "Service Provider · Property Manager",
     name: "Claire Tremblay, CPM — Harbourstone Property Mgmt",
     email: "pm@harbourstonepm.ca",
-    role: "PROPERTY_MANAGER",
-    icon: KeyRound,
+    role: "SERVICE_PROVIDER",
+    icon: Briefcase,
   },
   {
-    label: "Commercial Lender",
+    label: "Service Provider · Lender",
     name: "Marcus Vance — Meridian Commercial Debt",
     email: "mvance@meridiandebt.ca",
     role: "SERVICE_PROVIDER",
     icon: Briefcase,
   },
   {
-    label: "Real Estate Counsel",
+    label: "Service Provider · Real Estate Lawyer",
     name: "Nadia Benali, LL.B. — Vanguard Real Estate Law",
     email: "nbenali@vanguardrelaw.ca",
     role: "SERVICE_PROVIDER",
@@ -64,8 +64,6 @@ export default function LoginPage() {
       setUser(data.user);
       if (data.user.role === "SERVICE_PROVIDER" && data.user.providerId) {
         router.push(`/provider?id=${data.user.providerId}`);
-      } else if (data.user.role === "PROPERTY_MANAGER") {
-        router.push("/property-manager");
       } else {
         router.push("/");
       }
