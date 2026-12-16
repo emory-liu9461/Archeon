@@ -7,24 +7,43 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model User {
+  id               String    @id @default(cuid())
+  email            String    @unique
+  passwordHash     String
+  name             String
+  title            String?
+  role             String    // PROJECT_OWNER | SERVICE_PROVIDER
+  organizationName String
+  province         String    @default("ON")
+  providerId       String?   @unique
+  provider         Provider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  projects         Project[]
+}
+
 model Project {
-  id              String               @id @default(cuid())
-  code            String               @unique
-  name            String
-  sponsorName     String
-  sponsorContact  String
-  dealType        String               // ACQUISITION | REFINANCE | GROUND_UP_DEVELOPMENT | VALUE_ADD_REHAB | DISPOSITION
-  assetClass      String               // MULTIFAMILY | INDUSTRIAL | OFFICE | RETAIL | MIXED_USE | HOSPITALITY | SELF_STORAGE | DATA_CENTER
-  propertyCategory String              @default("EXISTING_COMMERCIAL") // EXISTING_COMMERCIAL | INDUSTRIAL | LAND_FOR_DEVELOPMENT | MULTIFAMILY_EXISTING | VALUE_ADD_CONVERSION
-  status          String               @default("SOURCING") // INTAKE | SOURCING | DILIGENCE | CLOSING | CLOSED
-  address         String
-  city            String
-  region          String               // Canadian province code
-  country         String               // CA
-  currency        String               // CAD
-  purchasePrice   Float
-  loanAmount      Float                @default(0)
-  squareFeet      Int
+  id                    String               @id @default(cuid())
+  code                  String               @unique
+  name                  String
+  sponsorName           String
+  sponsorContact        String
+  ownerUserId           String?
+  ownerUser             User?                @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
+  dealType              String               // ACQUISITION | REFINANCE | GROUND_UP_DEVELOPMENT | VALUE_ADD_REHAB | DISPOSITION
+  assetClass            String               // MULTIFAMILY | INDUSTRIAL | OFFICE | RETAIL | MIXED_USE | HOSPITALITY | SELF_STORAGE | DATA_CENTER
+  propertyCategory      String               @default("EXISTING_COMMERCIAL") // EXISTING_COMMERCIAL | INDUSTRIAL | LAND_FOR_DEVELOPMENT | MULTIFAMILY_EXISTING | VALUE_ADD_CONVERSION
+  status                String               @default("SOURCING") // INTAKE | SOURCING | DILIGENCE | CLOSING | CLOSED
+  address               String
+  city                  String
+  region                String               // Canadian province code
+  country               String               // CA
+  currency              String               // CAD
+  purchasePrice         Float
+  loanAmount            Float                @default(0)
+  squareFeet            Int
   lotAreaSqFt           Int?
   storeys               Int?
   zoningCode            String?
@@ -34,16 +53,16 @@ model Project {
   waltYears             Float?
   statsVerifiedFromDocs Boolean              @default(false)
   targetCloseDate       DateTime
-  description     String
-  specialFlags    String               @default("[]") // JSON array
-  imageUrl        String?
-  createdAt       DateTime             @default(now())
-  updatedAt       DateTime             @updatedAt
+  description           String
+  specialFlags          String               @default("[]") // JSON array
+  imageUrl              String?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
 
-  requirements    ServiceRequirement[]
-  milestones      Milestone[]
-  notes           DealNote[]
-  documents       ProjectDocument[]
+  requirements          ServiceRequirement[]
+  milestones            Milestone[]
+  notes                 DealNote[]
+  documents             ProjectDocument[]
 }
 
 model ServiceRequirement {
@@ -98,6 +117,7 @@ model Provider {
 
   invitations           RfpInvitation[]
   bids                  Bid[]
+  user                  User?
 }
 
 model RfpInvitation {

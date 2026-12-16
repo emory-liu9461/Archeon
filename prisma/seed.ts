@@ -1,6 +1,13 @@
 import { PrismaClient } from "@prisma/client";
+import crypto from "crypto";
 
 const prisma = new PrismaClient();
+
+function hashDemoPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
+}
 
 function daysFromNow(days: number): Date {
   const d = new Date();
@@ -18,6 +25,7 @@ async function main() {
   await prisma.rfpInvitation.deleteMany();
   await prisma.serviceRequirement.deleteMany();
   await prisma.project.deleteMany();
+  await prisma.user.deleteMany();
   await prisma.provider.deleteMany();
 
   // ---------------------------------------------------------------------------
@@ -2367,7 +2375,55 @@ async function main() {
     ],
   });
 
-  console.log("Seeded 38 Canadian CRE providers, 4 flagship projects, and 23 Information Exchange packages successfully.");
+  // ---------------------------------------------------------------------------
+  // 7. DEMO USER ACCOUNTS (password: archeon2026)
+  // ---------------------------------------------------------------------------
+  const demoPw = hashDemoPassword("archeon2026");
+
+  const ownerUser = await prisma.user.create({
+    data: {
+      email: "elena@northbridge.ca",
+      passwordHash: demoPw,
+      name: "Elena Vance",
+      title: "Managing Principal",
+      role: "PROJECT_OWNER",
+      organizationName: "Northbridge Capital Partners",
+      province: "ON",
+    },
+  });
+
+  await prisma.project.update({
+    where: { id: p1.id },
+    data: { ownerUserId: ownerUser.id },
+  });
+
+  await prisma.user.create({
+    data: {
+      email: "mvance@meridiandebt.ca",
+      passwordHash: demoPw,
+      name: "Marcus Vance",
+      title: "Managing Director, Commercial Originations",
+      role: "SERVICE_PROVIDER",
+      organizationName: "Meridian Commercial Debt Partners",
+      province: "ON",
+      providerId: providers["meridian-commercial-debt"].id,
+    },
+  });
+
+  await prisma.user.create({
+    data: {
+      email: "nbenali@vanguardrelaw.ca",
+      passwordHash: demoPw,
+      name: "Nadia Benali, LL.B.",
+      title: "Partner, Commercial Real Estate",
+      role: "SERVICE_PROVIDER",
+      organizationName: "Vanguard Real Estate Law LLP",
+      province: "ON",
+      providerId: providers["vanguard-real-estate-law"].id,
+    },
+  });
+
+  console.log("Seeded 38 Canadian CRE providers, 4 projects, 23 Information Exchange packages, and 3 demo accounts.");
 }
 
 main()

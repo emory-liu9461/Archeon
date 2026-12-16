@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 import { generateServiceBlueprint } from "@/lib/service-blueprint";
 import { generateDefaultProjectDocuments } from "@/lib/information-exchange";
 import type { AssetClass, DealType } from "@/lib/constants";
@@ -128,12 +129,14 @@ export async function POST(req: Request) {
       0
     );
 
+    const currentUser = await getCurrentUser();
     const project = await prisma.project.create({
       data: {
         code,
         name: data.name,
         sponsorName: data.sponsorName,
         sponsorContact: data.sponsorContact,
+        ownerUserId: currentUser?.id ?? null,
         dealType: data.dealType,
         assetClass: data.assetClass,
         propertyCategory: data.propertyCategory,

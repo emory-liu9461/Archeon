@@ -31,6 +31,7 @@ import {
 } from "@/lib/constants";
 import { DOCUMENT_TYPE_MAP, type DocumentType } from "@/lib/information-exchange";
 import { CategoryTag, MatchScorePill, StatusBadge } from "@/components/ui";
+import { useAuth } from "@/components/AuthProvider";
 import type {
   SerializedBid,
   SerializedProjectDocument,
@@ -112,12 +113,16 @@ interface ProviderPortalClientProps {
 
 export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps) {
   const searchParams = useSearchParams();
+  const { user } = useAuth();
+  const queryId = searchParams.get("id");
   const initialProviderId =
-    searchParams.get("id") && allProviders.some((p) => p.id === searchParams.get("id"))
-      ? searchParams.get("id")!
-      : allProviders.find((p) => p.slug === "meridian-commercial-debt")?.id ??
-        allProviders[0]?.id ??
-        "";
+    queryId && allProviders.some((p) => p.id === queryId)
+      ? queryId
+      : user?.providerId && allProviders.some((p) => p.id === user.providerId)
+        ? user.providerId
+        : allProviders.find((p) => p.slug === "meridian-commercial-debt")?.id ??
+          allProviders[0]?.id ??
+          "";
 
   const [selectedProviderId, setSelectedProviderId] = useState(initialProviderId);
   const [provider, setProvider] = useState<

@@ -35,6 +35,7 @@ import {
 import { DOCUMENT_TYPE_CATALOG, type DocumentType } from "@/lib/information-exchange";
 import { parseProjectDocumentText } from "@/lib/document-parser";
 import { CategoryTag, MatchScorePill, StatusBadge } from "@/components/ui";
+import { useAuth } from "@/components/AuthProvider";
 
 interface LiveMatchedProvider {
   id: string;
@@ -70,6 +71,7 @@ interface EnrichedBlueprintItem {
 
 export default function NewProjectPage() {
   const router = useRouter();
+  const { user } = useAuth();
   const [submitting, setSubmitting] = useState(false);
   const [loadingMatches, setLoadingMatches] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -81,8 +83,14 @@ export default function NewProjectPage() {
 
   // Project identity
   const [name, setName] = useState("Cambie Corridor Mixed-Use Infill Development");
-  const [sponsorName, setSponsorName] = useState("Northbridge Capital Partners");
-  const [sponsorContact, setSponsorContact] = useState("Elena Vance, Managing Principal");
+  const [sponsorName, setSponsorName] = useState(
+    user?.role === "PROJECT_OWNER" ? user.organizationName : "Northbridge Capital Partners"
+  );
+  const [sponsorContact, setSponsorContact] = useState(
+    user?.role === "PROJECT_OWNER"
+      ? `${user.name}${user.title ? `, ${user.title}` : ""}`
+      : "Elena Vance, Managing Principal"
+  );
 
   // Location (Canada)
   const [address, setAddress] = useState("3450 Cambie Street");

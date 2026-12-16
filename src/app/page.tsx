@@ -94,13 +94,19 @@ export default async function HomePage() {
               Select Existing Commercial, Industrial, or Residential Development Land and enter site/building statistics (lot area, GFA, FSR, storeys). Archeon suggests required lawyers, insurance, lenders, appraisers, architects, and planners with live match counts.
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-4">
             <Link
               href="/projects/new"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-pine hover:text-pine-hover"
             >
               Enter a New Project & Match Parties
               <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              href="/signup?role=owner"
+              className="text-xs font-medium text-ink-secondary hover:text-ink underline underline-offset-2"
+            >
+              Sign up as Project Owner
             </Link>
           </div>
         </div>
@@ -117,7 +123,7 @@ export default async function HomePage() {
               View the services your firm provides, provincial coverage, and deal-size appetite alongside the exact project types and live Canadian deals needing your expertise — then submit normalized term sheets or fee proposals.
             </p>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <Link
               href="/provider"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-pine hover:text-pine-hover"
@@ -126,10 +132,10 @@ export default async function HomePage() {
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
             <Link
-              href="/marketplace"
-              className="text-xs font-medium text-ink-secondary hover:text-ink"
+              href="/signup?role=provider"
+              className="text-xs font-medium text-ink-secondary hover:text-ink underline underline-offset-2"
             >
-              Browse {providerCount} Canadian Firms
+              Sign up as Service Provider
             </Link>
           </div>
         </div>
