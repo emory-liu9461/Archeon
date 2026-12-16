@@ -410,7 +410,92 @@ export function generateServiceBlueprint(input: BlueprintInput): BlueprintRequir
     });
   }
 
+  // Additional recommended technical & execution consultants by deal profile
+  if (dealType === "GROUND_UP_DEVELOPMENT") {
+    add({
+      category: "TRAFFIC_CONSULTANT",
+      title: "Transportation & Traffic Impact Study (TIS)",
+      priority: "RECOMMENDED",
+      scopeSummary:
+        "Municipal Traffic Impact Study, parking ratio justification, site access geometry, and loading turning templates for rezoning/SPA.",
+      targetBudget: 18500,
+      daysBeforeClose: 45,
+      selectedByDefault: false,
+    });
+    add({
+      category: "CIVIL_ENGINEER",
+      title: "Functional Servicing & Stormwater Management (SWM)",
+      priority: "RECOMMENDED",
+      scopeSummary:
+        "Municipal water/sanitary capacity verification, Stormwater Management (SWM) report, and site grading plan.",
+      targetBudget: 24000,
+      daysBeforeClose: 45,
+      selectedByDefault: false,
+    });
+    add({
+      category: "GEOTECHNICAL",
+      title: "Geotechnical & Hydrogeology Investigation",
+      priority: "RECOMMENDED",
+      scopeSummary:
+        "Borehole soil testing, foundation bearing capacity, excavation shoring design, and dewatering review.",
+      targetBudget: 21000,
+      daysBeforeClose: 40,
+      selectedByDefault: false,
+    });
+    add({
+      category: "ENERGY_CONSULTANT",
+      title: "Energy Modelling & Green Building Code Compliance",
+      priority: "RECOMMENDED",
+      scopeSummary:
+        "Whole-building energy model for CMHC MLI Select points, Toronto Green Standard, or BC Energy Step Code compliance.",
+      targetBudget: 14500,
+      daysBeforeClose: 35,
+      selectedByDefault: false,
+    });
+    add({
+      category: "GENERAL_CONTRACTOR",
+      title: "Pre-Construction Pricing & CCDC Construction Manager",
+      priority: "OPTIONAL",
+      scopeSummary:
+        "Class B/A trade tender validation, constructability review, and CCDC 5B / CCDC 2 construction management proposal.",
+      targetBudget: null,
+      daysBeforeClose: 30,
+      selectedByDefault: false,
+    });
+  }
+
+  if (dealType === "VALUE_ADD_REHAB" || dealType === "DISPOSITION") {
+    add({
+      category: "COMMERCIAL_BROKER",
+      title:
+        dealType === "DISPOSITION"
+          ? "Commercial Investment Sales Brokerage"
+          : "Commercial Leasing & Repositioning Agent",
+      priority: "RECOMMENDED",
+      scopeSummary:
+        dealType === "DISPOSITION"
+          ? "Broker Opinion of Value (BOV), Offering Memorandum preparation, and institutional buyer marketing."
+          : "Post-rehab tenant marketing, commercial lease-up strategy, and market net-rent benchmarking.",
+      targetBudget: null,
+      daysBeforeClose: 25,
+      selectedByDefault: false,
+    });
+  }
+
   // Flag-driven additions
+  if (hasFlag("CMHC_MLI_SELECT")) {
+    add({
+      category: "ENERGY_CONSULTANT",
+      title: "CMHC MLI Select Energy Efficiency & Decarbonization Audit",
+      priority: "RECOMMENDED",
+      scopeSummary:
+        "ASHRAE / Hot2000 energy modelling and greenhouse-gas reduction verification to qualify for 50–100 CMHC MLI Select points.",
+      targetBudget: 12500,
+      daysBeforeClose: 28,
+      selectedByDefault: true,
+    });
+  }
+
   if (hasFlag("REZONING_REQUIRED")) {
     add({
       category: "PLANNER",
@@ -421,6 +506,16 @@ export function generateServiceBlueprint(input: BlueprintInput): BlueprintRequir
       targetBudget: 26000,
       daysBeforeClose: 35,
       selectedByDefault: true,
+    });
+    add({
+      category: "TRAFFIC_CONSULTANT",
+      title: "Rezoning Traffic Impact & Parking Study",
+      priority: "RECOMMENDED",
+      scopeSummary:
+        "Trip generation analysis, parking reduction justification, and municipal transportation sign-off.",
+      targetBudget: 16500,
+      daysBeforeClose: 35,
+      selectedByDefault: false,
     });
   }
 
@@ -433,6 +528,16 @@ export function generateServiceBlueprint(input: BlueprintInput): BlueprintRequir
       targetBudget: 45000,
       daysBeforeClose: 30,
       selectedByDefault: true,
+    });
+    add({
+      category: "HERITAGE_CONSULTANT",
+      title: "Heritage Impact Assessment (HIA) & Conservation Plan",
+      priority: "RECOMMENDED",
+      scopeSummary:
+        "CAHP-certified Heritage Impact Assessment, municipal heritage board submission, and facade conservation spec.",
+      targetBudget: 18000,
+      daysBeforeClose: 30,
+      selectedByDefault: false,
     });
   }
 

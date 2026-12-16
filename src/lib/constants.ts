@@ -28,7 +28,19 @@ export type ServiceCategory =
   | "ARCHITECT"
   | "COST_CONSULTANT"
   | "TAX_ADVISOR"
-  | "PROPERTY_MANAGER";
+  | "PROPERTY_MANAGER"
+  | "COMMERCIAL_BROKER"
+  | "MORTGAGE_BROKER"
+  | "TRAFFIC_CONSULTANT"
+  | "ENERGY_CONSULTANT"
+  | "GEOTECHNICAL"
+  | "STRUCTURAL_ENGINEER"
+  | "MEP_ENGINEER"
+  | "CIVIL_ENGINEER"
+  | "GENERAL_CONTRACTOR"
+  | "PROJECT_MANAGER"
+  | "ACOUSTIC_CONSULTANT"
+  | "HERITAGE_CONSULTANT";
 
 export type MilestonePhase =
   | "FINANCING"
@@ -246,6 +258,90 @@ export const SERVICE_CATEGORIES: Record<
     detailLabel: "Commercial Property Management & Operations (CPM / RPA)",
     phase: "CLOSING",
     description: "Ongoing asset operations, commercial lease administration, operating bills & tax uploads on behalf of owners, and inter-party coordination.",
+  },
+  COMMERCIAL_BROKER: {
+    label: "Commercial Agent / Broker",
+    shortLabel: "Commercial Broker",
+    detailLabel: "Commercial Real Estate Sales & Leasing Brokerage",
+    phase: "CLOSING",
+    description: "Investment sales advisory, landlord & tenant leasing representation, BOV/OM marketing, and lease-up execution.",
+  },
+  MORTGAGE_BROKER: {
+    label: "Mortgage Broker",
+    shortLabel: "Mortgage Broker",
+    detailLabel: "Commercial Debt Advisory & CMHC Mortgage Brokerage",
+    phase: "FINANCING",
+    description: "Capital stack structuring, CMHC MLI Select underwriting packages, and multi-lender bid placement across banks, LifeCos, and debt funds.",
+  },
+  TRAFFIC_CONSULTANT: {
+    label: "Traffic Consultant",
+    shortLabel: "Traffic Consultant",
+    detailLabel: "Transportation & Traffic Impact Engineer (TIS / P.Eng.)",
+    phase: "ENTITLEMENTS_PLANNING",
+    description: "Municipal Transportation Impact Studies (TIS), parking ratio justifications, loading dock turning templates, and TDM plans.",
+  },
+  ENERGY_CONSULTANT: {
+    label: "Energy Consultant",
+    shortLabel: "Energy Consultant",
+    detailLabel: "Building Energy Modelling & Decarbonization Advisor (CMHC / TGS / BC Step)",
+    phase: "VALUATION_TECHNICAL",
+    description: "CMHC MLI Select energy-efficiency scoring, ASHRAE Level II/III audits, Toronto Green Standard / BC Step Code, and net-zero retrofit roadmaps.",
+  },
+  GEOTECHNICAL: {
+    label: "Geotechnical Engineer",
+    shortLabel: "Geotechnical Engineer",
+    detailLabel: "Geotechnical, Hydrogeology & Shoring Engineer (P.Eng.)",
+    phase: "VALUATION_TECHNICAL",
+    description: "Soil borehole testing, bearing capacity, excavation shoring, groundwater dewatering, and deep foundation recommendations.",
+  },
+  STRUCTURAL_ENGINEER: {
+    label: "Structural Engineer",
+    shortLabel: "Structural Engineer",
+    detailLabel: "Commercial Structural & Seismic Engineer (P.Eng. / Struct.Eng.)",
+    phase: "ENTITLEMENTS_PLANNING",
+    description: "Concrete, steel, and mass-timber structural engineering, BC seismic PML upgrades, slab load certifications, and adaptive reuse modifications.",
+  },
+  MEP_ENGINEER: {
+    label: "MEP Engineer",
+    shortLabel: "MEP Engineer",
+    detailLabel: "Mechanical, Electrical, Plumbing & Fire Protection Engineer (P.Eng.)",
+    phase: "ENTITLEMENTS_PLANNING",
+    description: "HVAC electrification, electrical service capacity upgrades, plumbing/domestic water, and NFPA sprinkler & life-safety design.",
+  },
+  CIVIL_ENGINEER: {
+    label: "Civil Engineer",
+    shortLabel: "Civil Engineer",
+    detailLabel: "Civil Site Servicing & Stormwater Engineer (P.Eng.)",
+    phase: "ENTITLEMENTS_PLANNING",
+    description: "Municipal water/sanitary servicing capacity, Stormwater Management (SWM) reports, site grading, and functional servicing briefs.",
+  },
+  GENERAL_CONTRACTOR: {
+    label: "General Contractor",
+    shortLabel: "General Contractor",
+    detailLabel: "Commercial General Contractor & Construction Manager (CCDC)",
+    phase: "CLOSING",
+    description: "Pre-construction pricing, CCDC 2 / CCDC 5B construction management, ground-up execution, and turnkey tenant improvements.",
+  },
+  PROJECT_MANAGER: {
+    label: "Project Manager",
+    shortLabel: "Project Manager",
+    detailLabel: "Owner's Representative & Development Manager (PMP)",
+    phase: "CLOSING",
+    description: "End-to-end owner representation, consultant coordination, municipal permit tracking, construction schedule & budget oversight.",
+  },
+  ACOUSTIC_CONSULTANT: {
+    label: "Acoustic Consultant",
+    shortLabel: "Acoustic Consultant",
+    detailLabel: "Acoustics, Noise & Vibration Engineer (P.Eng.)",
+    phase: "ENTITLEMENTS_PLANNING",
+    description: "Municipal environmental noise & vibration impact studies (rail, highway, HVAC), STC/IIC soundproofing, and Ontario NPC-300 compliance.",
+  },
+  HERITAGE_CONSULTANT: {
+    label: "Heritage Consultant",
+    shortLabel: "Heritage Consultant",
+    detailLabel: "Heritage Impact & Conservation Specialist (CAHP)",
+    phase: "ENTITLEMENTS_PLANNING",
+    description: "Heritage Impact Assessments (HIA), facade conservation plans, municipal heritage board approvals, and adaptive reuse compliance.",
   },
 };
 

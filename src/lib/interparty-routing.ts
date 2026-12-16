@@ -252,6 +252,46 @@ export function getPrimaryDeliverableForCategory(category: string): {
         label: "Title Opinion & Closing Requisitions",
         autoRoutesTo: ["LENDER", "TITLE_ESCROW"],
       };
+    case "ENERGY_CONSULTANT":
+      return {
+        docType: "CAPEX_ENGINEERING",
+        label: "Energy Model & CMHC / Green Building Report",
+        autoRoutesTo: ["LENDER", "ARCHITECT", "ENGINEERING_PCA"],
+      };
+    case "TRAFFIC_CONSULTANT":
+      return {
+        docType: "ZONING_APPROVAL_NOTES",
+        label: "Traffic Impact & Parking Justification Study",
+        autoRoutesTo: ["PLANNER", "ARCHITECT", "LENDER"],
+      };
+    case "GEOTECHNICAL":
+    case "CIVIL_ENGINEER":
+    case "STRUCTURAL_ENGINEER":
+    case "MEP_ENGINEER":
+      return {
+        docType: "SITE_PLANS_SURVEY",
+        label: "Technical Engineering Report & Drawings",
+        autoRoutesTo: ["ARCHITECT", "COST_CONSULTANT", "GENERAL_CONTRACTOR", "LENDER"],
+      };
+    case "COMMERCIAL_BROKER":
+      return {
+        docType: "LEASES_ESTOPPELS",
+        label: "Leasing Update / Market Rent & BOV Package",
+        autoRoutesTo: ["LENDER", "APPRAISER", "LEGAL_COUNSEL"],
+      };
+    case "MORTGAGE_BROKER":
+      return {
+        docType: "RENT_ROLL_T12",
+        label: "Underwriting Package & Lender Term Summary",
+        autoRoutesTo: ["LENDER", "APPRAISER", "LEGAL_COUNSEL"],
+      };
+    case "HERITAGE_CONSULTANT":
+    case "ACOUSTIC_CONSULTANT":
+      return {
+        docType: "ZONING_APPROVAL_NOTES",
+        label: "Specialist Municipal Compliance Study",
+        autoRoutesTo: ["PLANNER", "ARCHITECT", "LENDER"],
+      };
     default:
       return {
         docType: "RENT_ROLL_T12",

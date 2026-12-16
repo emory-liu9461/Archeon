@@ -38,7 +38,13 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "Current unit/tenant rent roll, occupancy, WALT, trailing 12-month operating income/expenses, and pro-forma NOI.",
     placeholder:
       "e.g., 148 units · 97.3% occupied · Avg rent CA$2,840/mo · T12 NOI: CA$2.91M",
-    relevantCategories: ["LENDER", "APPRAISER", "TAX_ADVISOR"],
+    relevantCategories: [
+      "LENDER",
+      "MORTGAGE_BROKER",
+      "APPRAISER",
+      "COMMERCIAL_BROKER",
+      "TAX_ADVISOR",
+    ],
     defaultProducerCategory: "PROPERTY_MANAGER",
   },
   {
@@ -49,7 +55,14 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "Executed NNN/gross commercial leases, renewal options, SNDAs, and tenant estoppel certificates uploaded by Owner or Property Manager.",
     placeholder:
       "e.g., 2 investment-grade 3PL tenants · 6.5-yr WALT · Full NNN recoveries + 3.5% annual escalations",
-    relevantCategories: ["LENDER", "LEGAL_COUNSEL", "APPRAISER", "INSURANCE"],
+    relevantCategories: [
+      "LENDER",
+      "MORTGAGE_BROKER",
+      "LEGAL_COUNSEL",
+      "APPRAISER",
+      "COMMERCIAL_BROKER",
+      "INSURANCE",
+    ],
     defaultProducerCategory: "PROPERTY_MANAGER",
   },
   {
@@ -60,7 +73,13 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "Property tax bills, hydro/gas/water utility statements, snow/landscaping and maintenance invoices uploaded by Property Manager on behalf of the owner.",
     placeholder:
       "e.g., Q1 2026 Property Tax CA$103K · Hydro/Gas CA$18.4K/mo · CAM recoveries 100% pass-through",
-    relevantCategories: ["LENDER", "APPRAISER", "TAX_ADVISOR", "ENGINEERING_PCA"],
+    relevantCategories: [
+      "LENDER",
+      "APPRAISER",
+      "TAX_ADVISOR",
+      "ENGINEERING_PCA",
+      "ENERGY_CONSULTANT",
+    ],
     defaultProducerCategory: "PROPERTY_MANAGER",
   },
   {
@@ -71,7 +90,18 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "Official municipal zoning approval, Committee of Adjustment / rezoning notes, permitted FSR/density, and development conditions from the Land Planner.",
     placeholder:
       "e.g., Rezoning approved at 5.4x FSR · 14 storeys · Section 37 / CAC conditions finalized for Lender & Architect",
-    relevantCategories: ["LENDER", "ARCHITECT", "LEGAL_COUNSEL", "APPRAISER", "COST_CONSULTANT"],
+    relevantCategories: [
+      "LENDER",
+      "ARCHITECT",
+      "LEGAL_COUNSEL",
+      "APPRAISER",
+      "COST_CONSULTANT",
+      "TRAFFIC_CONSULTANT",
+      "CIVIL_ENGINEER",
+      "HERITAGE_CONSULTANT",
+      "ACOUSTIC_CONSULTANT",
+      "PROJECT_MANAGER",
+    ],
     defaultProducerCategory: "PLANNER",
   },
   {
@@ -82,7 +112,15 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "Independent PQS Class A/B/C construction budget review, cost-to-complete certification, and draw schedule issued for Lender underwriting.",
     placeholder:
       "e.g., Hard costs verified at CA$41.2M (CA$427/SF) · 8.5% contingency sufficient · Recommended for Lender draw approval",
-    relevantCategories: ["LENDER", "ARCHITECT", "INSURANCE", "APPRAISER"],
+    relevantCategories: [
+      "LENDER",
+      "MORTGAGE_BROKER",
+      "ARCHITECT",
+      "GENERAL_CONTRACTOR",
+      "PROJECT_MANAGER",
+      "INSURANCE",
+      "APPRAISER",
+    ],
     defaultProducerCategory: "COST_CONSULTANT",
   },
   {
