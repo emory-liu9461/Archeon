@@ -191,6 +191,51 @@ export interface SerializedAccessRequest {
   updatedAt: string;
 }
 
+export interface SerializedGuarantorProfile {
+  id: string;
+  fullName: string;
+  title: string | null;
+  organizationName: string;
+  email: string | null;
+  phone: string | null;
+  city: string;
+  province: string;
+  residencyStatus: string;
+  entityRole: string;
+  netWorth: number;
+  liquidAssets: number;
+  realEstateEquity: number | null;
+  contingentLiabilities: number | null;
+  annualIncome: number | null;
+  creditScoreBand: string;
+  existingPropertiesCount: number | null;
+  aumManaged: number | null;
+  yearsCreExperience: number | null;
+  bio: string | null;
+  pfsFileName: string | null;
+  pfsFileUrl: string | null;
+  pfsUpdatedAt: string | null;
+  noaFileName: string | null;
+  noaFileUrl: string | null;
+  sreoFileName: string | null;
+  sreoFileUrl: string | null;
+  idKycVerified: boolean;
+  bankruptcyOrDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SerializedProjectGuarantor {
+  id: string;
+  projectId: string;
+  guarantorId: string;
+  guaranteeType: string;
+  guaranteePct: number | null;
+  shareWithLenders: boolean;
+  createdAt: string;
+  guarantor: SerializedGuarantorProfile;
+}
+
 export interface SerializedProject {
   id: string;
   code: string;
@@ -243,6 +288,7 @@ export interface SerializedProject {
   interPartyRequests: SerializedInterPartyRequest[];
   portfolioRecords: SerializedPortfolioRecord[];
   accessRequests?: SerializedAccessRequest[];
+  projectGuarantors?: SerializedProjectGuarantor[];
 }
 
 export interface SerializedMatchResult {

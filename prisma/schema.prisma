@@ -89,6 +89,7 @@ model Project {
   interPartyRequests         InterPartyRequest[]
   portfolioRecords           PortfolioRecord[]
   accessRequests             ProjectAccessRequest[]
+  projectGuarantors          ProjectGuarantor[]
 }
 
 model ServiceRequirement {
@@ -316,6 +317,58 @@ model ProjectAccessRequest {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 }
+
+model GuarantorProfile {
+  id                      String             @id @default(cuid())
+  ownerUserId             String?
+  fullName                String
+  title                   String?
+  organizationName        String
+  email                   String?
+  phone                   String?
+  city                    String             @default("Toronto")
+  province                String             @default("ON")
+  residencyStatus         String             @default("Canadian Resident")
+  entityRole              String             @default("Principal / Managing Partner")
+  netWorth                Float              @default(0)
+  liquidAssets            Float              @default(0)
+  realEstateEquity        Float?
+  contingentLiabilities   Float?
+  annualIncome            Float?
+  creditScoreBand         String             @default("760+ (Prime)")
+  existingPropertiesCount Int?
+  aumManaged              Float?
+  yearsCreExperience      Int?
+  bio                     String?
+  pfsFileName             String?
+  pfsFileUrl              String?
+  pfsUpdatedAt            DateTime?
+  noaFileName             String?
+  noaFileUrl              String?
+  sreoFileName            String?
+  sreoFileUrl             String?
+  idKycVerified           Boolean            @default(true)
+  bankruptcyOrDefault     Boolean            @default(false)
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
+
+  projectLinks            ProjectGuarantor[]
+}
+
+model ProjectGuarantor {
+  id               String           @id @default(cuid())
+  projectId        String
+  project          Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  guarantorId      String
+  guarantor        GuarantorProfile @relation(fields: [guarantorId], references: [id], onDelete: Cascade)
+  guaranteeType    String           @default("LIMITED_RECOURSE") // FULL_RECOURSE | LIMITED_RECOURSE | NON_RECOURSE_CARVEOUT | COMPLETION_GUARANTEE | SPONSOR_ONLY
+  guaranteePct     Float?           // e.g. 50 or 100
+  shareWithLenders Boolean          @default(true)
+  createdAt        DateTime         @default(now())
+
+  @@unique([projectId, guarantorId])
+}
+
 
 
 

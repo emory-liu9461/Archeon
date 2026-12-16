@@ -2,7 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, Briefcase, Compass, LogIn, LogOut, Plus, UserPlus, Users } from "lucide-react";
+import {
+  Building2,
+  Briefcase,
+  Compass,
+  Landmark,
+  LogIn,
+  LogOut,
+  Plus,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { useAuth } from "./AuthProvider";
 
 const NAV_ITEMS = [
@@ -17,6 +27,12 @@ const NAV_ITEMS = [
     label: "Consultants",
     icon: Users,
     match: (p: string) => p.startsWith("/consultants"),
+  },
+  {
+    href: "/guarantors",
+    label: "Guarantors",
+    icon: Landmark,
+    match: (p: string) => p.startsWith("/guarantors"),
   },
   {
     href: "/marketplace",

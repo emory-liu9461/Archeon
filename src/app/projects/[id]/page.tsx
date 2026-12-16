@@ -48,6 +48,10 @@ export default async function ProjectDetailPage({
       accessRequests: {
         orderBy: { createdAt: "desc" },
       },
+      projectGuarantors: {
+        orderBy: { createdAt: "asc" },
+        include: { guarantor: true },
+      },
     },
   });
 

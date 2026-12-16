@@ -12,12 +12,15 @@ import {
   EyeOff,
   FileText,
   FolderLock,
+  Landmark,
   Lock,
   Plus,
   Receipt,
   Share2,
+  ShieldCheck,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import {
   SERVICE_CATEGORIES,
@@ -39,7 +42,11 @@ import {
 } from "@/lib/interparty-routing";
 import { parseProjectDocumentText } from "@/lib/document-parser";
 import { CategoryTag, StatusBadge } from "@/components/ui";
-import type { SerializedProject, SerializedProjectDocument } from "./types";
+import type {
+  SerializedGuarantorProfile,
+  SerializedProject,
+  SerializedProjectDocument,
+} from "./types";
 
 interface DataRoomTabProps {
   project: SerializedProject;
@@ -60,6 +67,60 @@ export function DataRoomTab({
 }: DataRoomTabProps) {
   const [disciplineView, setDisciplineView] = useState<string>(initialDiscipline || "ALL");
   const [showAddForm, setShowAddForm] = useState(false);
+
+  // Reusable Guarantor Profile attachment state
+  const [savedGuarantors, setSavedGuarantors] = useState<SerializedGuarantorProfile[]>([]);
+  const [showAttachGuarantor, setShowAttachGuarantor] = useState(false);
+  const [selectedGuarantorId, setSelectedGuarantorId] = useState("");
+  const [guaranteeType, setGuaranteeType] = useState("LIMITED_RECOURSE");
+  const [guaranteePct, setGuaranteePct] = useState("50");
+  const [attachingGuarantor, setAttachingGuarantor] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/guarantors", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.guarantors) setSavedGuarantors(data.guarantors);
+      })
+      .catch(() => {});
+  }, []);
+
+  async function handleAttachGuarantor() {
+    if (!selectedGuarantorId) return;
+    setAttachingGuarantor(true);
+    try {
+      const res = await fetch(`/api/projects/${project.id}/guarantors`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          guarantorId: selectedGuarantorId,
+          guaranteeType,
+          guaranteePct: guaranteePct ? Number(guaranteePct) : null,
+          shareWithLenders: true,
+        }),
+      });
+      if (res.ok) {
+        setShowAttachGuarantor(false);
+        setSelectedGuarantorId("");
+        await onRefresh();
+      }
+    } finally {
+      setAttachingGuarantor(false);
+    }
+  }
+
+  async function handleDetachGuarantor(guarantorId: string) {
+    setBusyId(`guar-${guarantorId}`);
+    try {
+      await fetch(
+        `/api/projects/${project.id}/guarantors?guarantorId=${encodeURIComponent(guarantorId)}`,
+        { method: "DELETE" }
+      );
+      await onRefresh();
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   // New document form state
   const [docType, setDocType] = useState<DocumentType>("RENT_ROLL_T12");
@@ -839,6 +900,185 @@ export function DataRoomTab({
           </div>
         )}
       </section>
+
+      {/* Reusable Financing Sponsors & Guarantors Panel */}
+      {(() => {
+        const attached = project.projectGuarantors ?? [];
+        const attachedIds = new Set(attached.map((a) => a.guarantorId));
+        const unattachedProfiles = savedGuarantors.filter((g) => !attachedIds.has(g.id));
+        const combinedPnw = attached.reduce((s, a) => s + (a.guarantor.netWorth || 0), 0);
+        const combinedLiq = attached.reduce((s, a) => s + (a.guarantor.liquidAssets || 0), 0);
+
+        return (
+          <section className="arch-card rounded-xl p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-mono uppercase tracking-wider text-pine font-medium flex items-center gap-1.5">
+                  <Landmark className="w-3.5 h-3.5" />
+                  Lender Financing Package · Reusable Sponsor &amp; Guarantor Profiles
+                </p>
+                <h3 className="text-base font-semibold text-ink mt-0.5">
+                  {attached.length > 0
+                    ? `${attached.length} Guarantor${attached.length === 1 ? "" : "s"} Attached · Combined Net Worth ${formatCurrency(
+                        combinedPnw,
+                        "CAD",
+                        true
+                      )} · Liquid ${formatCurrency(combinedLiq, "CAD", true)}`
+                    : "Attach saved individual guarantor profiles to reuse across financing applications"}
+                </h3>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAttachGuarantor((v) => !v);
+                    if (unattachedProfiles[0] && !selectedGuarantorId) {
+                      setSelectedGuarantorId(unattachedProfiles[0].id);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  {showAttachGuarantor ? "Close" : "Attach Saved Profile"}
+                </button>
+                <Link
+                  href="/guarantors"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-medium bg-surface border border-hairline text-ink hover:border-pine"
+                >
+                  Manage Profiles
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </div>
+
+            {showAttachGuarantor && (
+              <div className="p-3.5 rounded-lg bg-canvas border border-pine/40 space-y-2.5">
+                {unattachedProfiles.length === 0 ? (
+                  <p className="text-xs text-ink-muted">
+                    All saved individual profiles are already attached here.{" "}
+                    <Link href="/guarantors" className="text-pine font-semibold hover:underline">
+                      Create a new profile →
+                    </Link>
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                    <select
+                      value={selectedGuarantorId}
+                      onChange={(e) => setSelectedGuarantorId(e.target.value)}
+                      className="sm:col-span-5 px-2.5 py-1.5 text-xs rounded border border-hairline bg-surface text-ink"
+                    >
+                      <option value="">Select individual guarantor...</option>
+                      {unattachedProfiles.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.fullName} ({g.organizationName} · PNW{" "}
+                          {formatCurrency(g.netWorth, "CAD", true)})
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={guaranteeType}
+                      onChange={(e) => setGuaranteeType(e.target.value)}
+                      className="sm:col-span-4 px-2.5 py-1.5 text-xs rounded border border-hairline bg-surface text-ink"
+                    >
+                      <option value="FULL_RECOURSE">Full Recourse (100%)</option>
+                      <option value="LIMITED_RECOURSE">Limited Recourse</option>
+                      <option value="NON_RECOURSE_CARVEOUT">Non-Recourse Carve-Out</option>
+                      <option value="COMPLETION_GUARANTEE">Completion Guarantee</option>
+                      <option value="SPONSOR_ONLY">Sponsor Track Record Only</option>
+                    </select>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={guaranteePct}
+                      onChange={(e) => setGuaranteePct(e.target.value)}
+                      placeholder="%"
+                      className="sm:col-span-1 px-2 py-1.5 text-xs font-mono rounded border border-hairline bg-surface text-ink"
+                    />
+                    <button
+                      type="button"
+                      disabled={!selectedGuarantorId || attachingGuarantor}
+                      onClick={handleAttachGuarantor}
+                      className="sm:col-span-2 px-3 py-1.5 rounded text-xs font-semibold bg-pine text-white hover:bg-pine-hover disabled:opacity-50"
+                    >
+                      {attachingGuarantor ? "Syncing..." : "Attach & Sync"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {attached.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {attached.map((link) => {
+                  const g = link.guarantor;
+                  return (
+                    <div
+                      key={link.id}
+                      className="p-3.5 rounded-lg bg-canvas border border-hairline space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-sm font-semibold text-ink">{g.fullName}</span>
+                            {g.idKycVerified && (
+                              <ShieldCheck className="w-3.5 h-3.5 text-pine shrink-0" />
+                            )}
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-pine-soft text-pine">
+                              {link.guaranteeType.replaceAll("_", " ")}
+                              {link.guaranteePct ? ` · ${link.guaranteePct}%` : ""}
+                            </span>
+                          </div>
+                          <p className="text-xs text-ink-secondary truncate">
+                            {g.title ? `${g.title} · ` : ""}
+                            {g.organizationName} ({g.city}, {g.province})
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={busyId === `guar-${g.id}`}
+                          onClick={() => handleDetachGuarantor(g.id)}
+                          className="p-1 text-ink-muted hover:text-[#a63a2b]"
+                          title="Detach from this project"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono text-ink">
+                        <span>PNW: {formatCurrency(g.netWorth, "CAD", true)}</span>
+                        <span className="text-pine">
+                          Liquid: {formatCurrency(g.liquidAssets, "CAD", true)}
+                        </span>
+                        <span className="text-ink-muted">{g.creditScoreBand}</span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        {g.pfsFileName && (
+                          <span className="px-2 py-0.5 rounded bg-surface border border-hairline text-ink-secondary">
+                            PFS ✓ ({g.pfsFileName})
+                          </span>
+                        )}
+                        {g.noaFileName && (
+                          <span className="px-2 py-0.5 rounded bg-surface border border-hairline text-ink-secondary">
+                            CRA NOA ✓
+                          </span>
+                        )}
+                        {g.sreoFileName && (
+                          <span className="px-2 py-0.5 rounded bg-surface border border-hairline text-ink-secondary">
+                            SREO ✓
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        );
+      })()}
 
       {/* Portfolio Leases & Operating Bills Ledger (Owner & Property Manager) */}
       {(leases.length > 0 || bills.length > 0) && (

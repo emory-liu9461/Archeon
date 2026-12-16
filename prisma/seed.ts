@@ -18,6 +18,9 @@ function daysFromNow(days: number): Date {
 async function main() {
   console.log("Seeding Archeon Canadian CRE database...");
 
+  await prisma.projectGuarantor.deleteMany();
+  await prisma.guarantorProfile.deleteMany();
+  await prisma.projectAccessRequest.deleteMany();
   await prisma.portfolioRecord.deleteMany();
   await prisma.interPartyRequest.deleteMany();
   await prisma.projectDocument.deleteMany();
@@ -3778,8 +3781,163 @@ async function main() {
     ],
   });
 
+  // ---------------------------------------------------------------------------
+  // 10. REUSABLE INDIVIDUAL GUARANTOR & SPONSOR PROFILES (LENDER UNDERWRITING)
+  // ---------------------------------------------------------------------------
+  const gElena = await prisma.guarantorProfile.create({
+    data: {
+      fullName: "Elena Vance",
+      title: "Managing Principal, CPA",
+      organizationName: "Northbridge Capital Partners",
+      email: "elena.vance@northbridge.ca",
+      phone: "416-555-0142",
+      city: "Toronto",
+      province: "ON",
+      residencyStatus: "Canadian Resident",
+      entityRole: "Principal / Managing Partner",
+      netWorth: 64_500_000,
+      liquidAssets: 11_200_000,
+      realEstateEquity: 46_800_000,
+      contingentLiabilities: 34_000_000,
+      annualIncome: 2_850_000,
+      creditScoreBand: "780+ (Prime)",
+      existingPropertiesCount: 14,
+      aumManaged: 680_000_000,
+      yearsCreExperience: 19,
+      bio: "Managing Principal of Northbridge Capital Partners with 19 years acquiring, repositioning, and refinancing purpose-built rental and urban mixed-use assets across Ontario and BC. Approved borrower across all 5 Canadian Schedule I banks and CMHC MLI Select.",
+      pfsFileName: "Elena_Vance_Statement_of_Net_Worth_Q4_2026.pdf",
+      pfsUpdatedAt: daysFromNow(-12),
+      noaFileName: "Elena_Vance_CRA_NOA_2025.pdf",
+      sreoFileName: "Northbridge_Schedule_of_Real_Estate_Owned_2026.xlsx",
+      idKycVerified: true,
+      bankruptcyOrDefault: false,
+    },
+  });
+
+  const gMarcus = await prisma.guarantorProfile.create({
+    data: {
+      fullName: "Marcus Chen, CFA",
+      title: "Co-Managing Partner",
+      organizationName: "Northbridge Capital Partners",
+      email: "m.chen@northbridge.ca",
+      phone: "416-555-0198",
+      city: "Toronto",
+      province: "ON",
+      residencyStatus: "Canadian Resident",
+      entityRole: "Co-GP Guarantor",
+      netWorth: 47_500_000,
+      liquidAssets: 7_200_000,
+      realEstateEquity: 35_100_000,
+      contingentLiabilities: 26_500_000,
+      annualIncome: 2_100_000,
+      creditScoreBand: "780+ (Prime)",
+      existingPropertiesCount: 14,
+      aumManaged: 680_000_000,
+      yearsCreExperience: 16,
+      bio: "Co-Managing Partner leading debt structuring, institutional JV capital, and CMHC underwriting across GTA and Vancouver multifamily portfolios.",
+      pfsFileName: "Marcus_Chen_PFS_Q4_2026.pdf",
+      pfsUpdatedAt: daysFromNow(-15),
+      noaFileName: "Marcus_Chen_CRA_NOA_2025.pdf",
+      sreoFileName: "Northbridge_Schedule_of_Real_Estate_Owned_2026.xlsx",
+      idKycVerified: true,
+      bankruptcyOrDefault: false,
+    },
+  });
+
+  const gDaniela = await prisma.guarantorProfile.create({
+    data: {
+      fullName: "Daniela Reyes",
+      title: "VP Acquisitions & Co-GP",
+      organizationName: "Redwood Industrial Partners",
+      email: "dreyes@redwoodindustrial.ca",
+      phone: "905-555-0174",
+      city: "Oakville",
+      province: "ON",
+      residencyStatus: "Canadian Resident",
+      entityRole: "Key Principal",
+      netWorth: 31_000_000,
+      liquidAssets: 6_400_000,
+      realEstateEquity: 21_500_000,
+      contingentLiabilities: 18_200_000,
+      annualIncome: 1_450_000,
+      creditScoreBand: "740–779 (Strong)",
+      existingPropertiesCount: 9,
+      aumManaged: 340_000_000,
+      yearsCreExperience: 14,
+      bio: "Principal sponsor focused on GTA West & Highway 401 corridor Class-A logistics and light-industrial properties leased to national 3PL and food-grade tenants.",
+      pfsFileName: "Daniela_Reyes_PFS_2026.pdf",
+      pfsUpdatedAt: daysFromNow(-21),
+      noaFileName: "Daniela_Reyes_CRA_NOA_2025.pdf",
+      idKycVerified: true,
+      bankruptcyOrDefault: false,
+    },
+  });
+
+  const gLiam = await prisma.guarantorProfile.create({
+    data: {
+      fullName: "Liam Sutherland",
+      title: "Principal & Development Lead",
+      organizationName: "Aldergrove Urban Developments",
+      email: "liam@aldergrovedev.ca",
+      phone: "604-555-0133",
+      city: "Vancouver",
+      province: "BC",
+      residencyStatus: "Canadian Resident",
+      entityRole: "Principal / Managing Partner",
+      netWorth: 52_000_000,
+      liquidAssets: 9_800_000,
+      realEstateEquity: 38_400_000,
+      contingentLiabilities: 41_000_000,
+      annualIncome: 2_300_000,
+      creditScoreBand: "780+ (Prime)",
+      existingPropertiesCount: 8,
+      aumManaged: 490_000_000,
+      yearsCreExperience: 17,
+      bio: "Vancouver-based infill rental and mass-timber developer with 8 completed Metro Vancouver mid-rise projects and established construction completion track record.",
+      pfsFileName: "Liam_Sutherland_Statement_of_Net_Worth_2026.pdf",
+      pfsUpdatedAt: daysFromNow(-9),
+      noaFileName: "Liam_Sutherland_CRA_NOA_2025.pdf",
+      sreoFileName: "Aldergrove_Dev_SREO_2026.xlsx",
+      idKycVerified: true,
+      bankruptcyOrDefault: false,
+    },
+  });
+
+  await prisma.projectGuarantor.createMany({
+    data: [
+      {
+        projectId: p1.id,
+        guarantorId: gElena.id,
+        guaranteeType: "LIMITED_RECOURSE",
+        guaranteePct: 50,
+        shareWithLenders: true,
+      },
+      {
+        projectId: p1.id,
+        guarantorId: gMarcus.id,
+        guaranteeType: "LIMITED_RECOURSE",
+        guaranteePct: 50,
+        shareWithLenders: true,
+      },
+      {
+        projectId: p2.id,
+        guarantorId: gDaniela.id,
+        guaranteeType: "NON_RECOURSE_CARVEOUT",
+        guaranteePct: 100,
+        shareWithLenders: true,
+      },
+      {
+        projectId: p3.id,
+        guarantorId: gLiam.id,
+        guaranteeType: "COMPLETION_GUARANTEE",
+        guaranteePct: 100,
+        shareWithLenders: true,
+      },
+    ],
+  });
+
   console.log(
-    "Seeded 66 Canadian CRE providers across 26 disciplines, 4 portfolio assets, 28 Information Exchange docs, 8 leases/bills, 9 inter-party workflows, 2 info access requests, and 4 demo accounts."
+    "Seeded 66 Canadian CRE providers across 26 disciplines, 4 portfolio assets, 4 reusable guarantor profiles, 28 Information Exchange docs, 8 leases/bills, 9 inter-party workflows, 2 info access requests, and 4 demo accounts."
   );
 }
 

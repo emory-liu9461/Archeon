@@ -42,6 +42,10 @@ export async function GET(
         accessRequests: {
           orderBy: { createdAt: "desc" },
         },
+        projectGuarantors: {
+          orderBy: { createdAt: "asc" },
+          include: { guarantor: true },
+        },
       },
     });
 

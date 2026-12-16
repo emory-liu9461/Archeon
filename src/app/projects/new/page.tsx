@@ -154,6 +154,35 @@ export default function NewProjectPage() {
   const [infoRequestUnlockLevel, setInfoRequestUnlockLevel] =
     useState<InfoRequestUnlockLevel>("PROJECT_DETAILS");
 
+  // Reusable Guarantor & Sponsor Profiles
+  const [savedGuarantors, setSavedGuarantors] = useState<
+    {
+      id: string;
+      fullName: string;
+      title: string | null;
+      organizationName: string;
+      netWorth: number;
+      liquidAssets: number;
+      province: string;
+    }[]
+  >([]);
+  const [selectedGuarantorIds, setSelectedGuarantorIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    fetch("/api/guarantors", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.guarantors) setSavedGuarantors(data.guarantors);
+      })
+      .catch(() => {});
+  }, []);
+
+  function toggleGuarantorSelection(id: string) {
+    setSelectedGuarantorIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }
+
   function applyDisclosurePreset(presetVal: Exclude<MarketDisclosureLevel, "CUSTOM">) {
     const preset = MARKET_DISCLOSURE_PRESETS.find((p) => p.value === presetVal);
     if (!preset) return;
@@ -447,6 +476,7 @@ export default function NewProjectPage() {
           targetCloseDate,
           description,
           specialFlags,
+          guarantorIds: selectedGuarantorIds,
           connectionsByCategory: activeConnections,
           requirements: enabledItems.map((item) => ({
             category: item.category,
@@ -971,7 +1001,7 @@ export default function NewProjectPage() {
 
               <div className="sm:col-span-2">
                 <label htmlFor="sponsor-contact" className="block text-xs font-medium text-ink-secondary mb-1">
-                  Lead Contact Name & Title
+                  Lead Contact Name &amp; Title
                 </label>
                 <input
                   id="sponsor-contact"
@@ -981,6 +1011,62 @@ export default function NewProjectPage() {
                   className="w-full px-3.5 py-2 rounded-md border border-hairline bg-surface text-sm text-ink focus:outline-none focus:border-pine"
                 />
               </div>
+
+              {savedGuarantors.length > 0 && (
+                <div className="sm:col-span-2 p-3.5 rounded-lg bg-canvas border border-hairline space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold text-ink">
+                        Attach Saved Guarantor &amp; Sponsor Profiles (Reused Across Financing Applications)
+                      </p>
+                      <p className="text-[11px] text-ink-muted">
+                        Selected profiles automatically populate Net Worth, Liquidity &amp; PFS/NOA files for matched Lenders.
+                      </p>
+                    </div>
+                    <Link
+                      href="/guarantors"
+                      className="text-[11px] font-semibold text-pine hover:underline"
+                    >
+                      Manage Profiles →
+                    </Link>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {savedGuarantors.map((g) => {
+                      const active = selectedGuarantorIds.includes(g.id);
+                      return (
+                        <button
+                          key={g.id}
+                          type="button"
+                          onClick={() => toggleGuarantorSelection(g.id)}
+                          className={`text-left p-2.5 rounded-lg border flex items-start gap-2 transition-colors ${
+                            active
+                              ? "border-pine bg-pine-soft/60"
+                              : "border-hairline bg-surface hover:border-border-strong"
+                          }`}
+                        >
+                          {active ? (
+                            <CheckSquare className="w-4 h-4 text-pine shrink-0 mt-0.5" />
+                          ) : (
+                            <Square className="w-4 h-4 text-ink-muted shrink-0 mt-0.5" />
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-ink truncate">
+                              {g.fullName}
+                            </p>
+                            <p className="text-[11px] text-ink-secondary truncate">
+                              {g.organizationName} ({g.province})
+                            </p>
+                            <p className="text-[10px] font-mono text-pine">
+                              PNW {formatCurrency(g.netWorth, "CAD", true)} · Liquid{" "}
+                              {formatCurrency(g.liquidAssets, "CAD", true)}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div className="sm:col-span-2">
                 <label htmlFor="description" className="block text-xs font-medium text-ink-secondary mb-1">

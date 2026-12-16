@@ -61,6 +61,7 @@ const createProjectSchema = z.object({
   description: z.string().min(10),
   specialFlags: z.array(z.string()).default([]),
   imageUrl: z.string().optional(),
+  guarantorIds: z.array(z.string()).optional(),
   connectionsByCategory: z.record(z.string(), z.array(z.string())).optional(),
   requirements: z
     .array(
@@ -341,6 +342,17 @@ export async function POST(req: Request) {
             uploadedBy: data.sponsorContact,
           })),
         },
+        ...(data.guarantorIds && data.guarantorIds.length > 0
+          ? {
+              projectGuarantors: {
+                create: data.guarantorIds.map((gid) => ({
+                  guarantorId: gid,
+                  guaranteeType: "LIMITED_RECOURSE",
+                  shareWithLenders: true,
+                })),
+              },
+            }
+          : {}),
       },
       include: {
         requirements: {
@@ -348,8 +360,39 @@ export async function POST(req: Request) {
         },
         milestones: true,
         documents: true,
+        projectGuarantors: {
+          include: { guarantor: true },
+        },
       },
     });
+
+    if (project.projectGuarantors.length > 0) {
+      const totalNetWorth = project.projectGuarantors.reduce(
+        (sum, l) => sum + (l.guarantor.netWorth || 0),
+        0
+      );
+      const totalLiquidity = project.projectGuarantors.reduce(
+        (sum, l) => sum + (l.guarantor.liquidAssets || 0),
+        0
+      );
+      const names = project.projectGuarantors
+        .map((l) => `${l.guarantor.fullName} (${l.guarantor.organizationName})`)
+        .join("; ");
+      const ownerDoc = project.documents.find((d) => d.docType === "OWNER_SPONSOR_INFO");
+      if (ownerDoc) {
+        await prisma.projectDocument.update({
+          where: { id: ownerDoc.id },
+          data: {
+            status: "VERIFIED",
+            summaryData: `Attached ${project.projectGuarantors.length} reusable Canadian guarantor profile${
+              project.projectGuarantors.length === 1 ? "" : "s"
+            }: ${names}. Combined Personal Net Worth: CA$${(totalNetWorth / 1_000_000).toFixed(
+              1
+            )}M · Combined Unencumbered Liquidity: CA$${(totalLiquidity / 1_000_000).toFixed(1)}M.`,
+          },
+        });
+      }
+    }
 
     return NextResponse.json({ project }, { status: 201 });
   } catch (error) {
