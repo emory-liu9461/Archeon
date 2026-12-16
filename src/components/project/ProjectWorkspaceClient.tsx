@@ -23,7 +23,9 @@ import {
   formatCurrency,
   formatDate,
   parseJsonArray,
+  type ServiceCategory,
 } from "@/lib/constants";
+import type { DocumentType } from "@/lib/information-exchange";
 import { StatusBadge } from "@/components/ui";
 import { MatchingTab } from "./MatchingTab";
 import { BidComparisonTab } from "./BidComparisonTab";
@@ -61,7 +63,16 @@ export function ProjectWorkspaceClient({
     useState<Record<string, SerializedMatchResult[]>>(initialMatches);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(defaultTab);
   const [focusedBidReqId, setFocusedBidReqId] = useState<string | null>(null);
+  const [dataRoomIntent, setDataRoomIntent] = useState<{
+    category: ServiceCategory;
+    docType?: DocumentType;
+    editDocId?: string;
+  } | null>(null);
   const [updatingStage, setUpdatingStage] = useState(false);
+
+  const clearDataRoomIntent = useCallback(() => {
+    setDataRoomIntent(null);
+  }, []);
 
   const refreshProject = useCallback(async () => {
     const res = await fetch(`/api/projects/${project.id}`, { cache: "no-store" });
@@ -424,7 +435,14 @@ export function ProjectWorkspaceClient({
       {/* Active Tab Content */}
       <div>
         {activeTab === "dataroom" && (
-          <DataRoomTab project={project} onRefresh={refreshProject} />
+          <DataRoomTab
+            project={project}
+            onRefresh={refreshProject}
+            initialDiscipline={dataRoomIntent?.category}
+            prefillDocType={dataRoomIntent?.docType ?? null}
+            editDocId={dataRoomIntent?.editDocId ?? null}
+            onConsumeIntent={clearDataRoomIntent}
+          />
         )}
 
         {activeTab === "interparty" && (
@@ -439,6 +457,10 @@ export function ProjectWorkspaceClient({
             onOpenBidsForRequirement={(reqId) => {
               setFocusedBidReqId(reqId);
               setActiveTab("bids");
+            }}
+            onOpenDataRoom={(opts) => {
+              setDataRoomIntent(opts);
+              setActiveTab("dataroom");
             }}
           />
         )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -30,6 +30,7 @@ import {
 import {
   DOCUMENT_TYPE_CATALOG,
   DOCUMENT_TYPE_MAP,
+  getProviderFileChecklist,
   type DocumentType,
 } from "@/lib/information-exchange";
 import {
@@ -43,23 +44,21 @@ import type { SerializedProject, SerializedProjectDocument } from "./types";
 interface DataRoomTabProps {
   project: SerializedProject;
   onRefresh: () => Promise<void>;
+  initialDiscipline?: ServiceCategory | "ALL";
+  prefillDocType?: DocumentType | null;
+  editDocId?: string | null;
+  onConsumeIntent?: () => void;
 }
 
-const PREVIEW_DISCIPLINES: { value: string; label: string }[] = [
-  { value: "ALL", label: "All Files" },
-  { value: "LENDER", label: "Lender View" },
-  { value: "LEGAL_COUNSEL", label: "Legal View" },
-  { value: "APPRAISER", label: "Appraiser View" },
-  { value: "ARCHITECT", label: "Architect View" },
-  { value: "PLANNER", label: "Planner View" },
-  { value: "COST_CONSULTANT", label: "QS View" },
-  { value: "ENVIRONMENTAL", label: "Environmental View" },
-  { value: "ENGINEERING_PCA", label: "PCA View" },
-  { value: "INSURANCE", label: "Insurance View" },
-];
-
-export function DataRoomTab({ project, onRefresh }: DataRoomTabProps) {
-  const [disciplineView, setDisciplineView] = useState<string>("ALL");
+export function DataRoomTab({
+  project,
+  onRefresh,
+  initialDiscipline,
+  prefillDocType,
+  editDocId,
+  onConsumeIntent,
+}: DataRoomTabProps) {
+  const [disciplineView, setDisciplineView] = useState<string>(initialDiscipline || "ALL");
   const [showAddForm, setShowAddForm] = useState(false);
 
   // New document form state
@@ -98,18 +97,101 @@ export function DataRoomTab({ project, onRefresh }: DataRoomTabProps) {
   const [savingEdit, setSavingEdit] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const docs = project.documents ?? [];
+  const docs = useMemo(() => project.documents ?? [], [project.documents]);
+
+  // Active service provider roles configured on this project
+  const projectRoleCategories = useMemo(() => {
+    const seen = new Set<ServiceCategory>();
+    for (const req of project.requirements) {
+      const cat = req.category as ServiceCategory;
+      if (SERVICE_CATEGORIES[cat]) seen.add(cat);
+    }
+    return Array.from(seen);
+  }, [project.requirements]);
+
+  // Handle deep-link intents from MatchingTab ("Upload & Share" or "Provide Info")
+  useEffect(() => {
+    if (!initialDiscipline && !prefillDocType && !editDocId) return;
+    if (initialDiscipline) {
+      setDisciplineView(initialDiscipline);
+    }
+    if (editDocId) {
+      const target = docs.find((d) => d.id === editDocId);
+      if (target) {
+        setShowAddForm(false);
+        setEditingId(target.id);
+        setEditSummary(target.summaryData);
+        setEditStatus(target.status === "REQUESTED" ? "PROVIDED" : target.status);
+        setEditFile(null);
+      }
+    } else if (prefillDocType && DOCUMENT_TYPE_MAP[prefillDocType]) {
+      const meta = DOCUMENT_TYPE_MAP[prefillDocType];
+      setDocType(prefillDocType);
+      setTitle(meta.label);
+      const cats =
+        initialDiscipline &&
+        initialDiscipline !== "ALL" &&
+        !meta.relevantCategories.includes(initialDiscipline)
+          ? [...meta.relevantCategories, initialDiscipline]
+          : meta.relevantCategories;
+      setSelectedCategories(cats);
+      setShareWithInvited(true);
+      setAccessScope(
+        project.defaultFileAccess === "OWNER_ONLY"
+          ? "DISCIPLINE_SCOPED"
+          : project.defaultFileAccess || "DISCIPLINE_SCOPED"
+      );
+      setShowAddForm(true);
+    }
+    onConsumeIntent?.();
+  }, [initialDiscipline, prefillDocType, editDocId, docs, project.defaultFileAccess, onConsumeIntent]);
+
+  function isDocVisibleToRole(doc: SerializedProjectDocument, role: string): boolean {
+    const scope = doc.accessScope || project.defaultFileAccess || "DISCIPLINE_SCOPED";
+    if (scope === "OWNER_ONLY") return false;
+    if (scope === "OWNER_AND_PM") return role === "PROPERTY_MANAGER";
+    if (!doc.shareWithInvited) return false;
+    if (scope === "ALL_PARTIES") return true;
+    return (
+      parseJsonArray(doc.relevantCategories).includes(role) ||
+      parseJsonArray(doc.autoRoutedTo).includes(role)
+    );
+  }
+
   const filteredDocs =
     disciplineView === "ALL"
       ? docs
-      : docs.filter((d) => {
-          if (d.accessScope === "OWNER_ONLY" || d.accessScope === "OWNER_AND_PM") return false;
-          if (d.accessScope === "ALL_PARTIES") return true;
-          return (
-            parseJsonArray(d.relevantCategories).includes(disciplineView) ||
-            parseJsonArray(d.autoRoutedTo).includes(disciplineView)
-          );
-        });
+      : docs.filter((d) => isDocVisibleToRole(d, disciplineView));
+
+  const selectedChecklist = useMemo(() => {
+    if (disciplineView === "ALL" || !SERVICE_CATEGORIES[disciplineView as ServiceCategory]) {
+      return [];
+    }
+    return getProviderFileChecklist(
+      disciplineView as ServiceCategory,
+      docs,
+      project.defaultFileAccess || "DISCIPLINE_SCOPED",
+      project.dealType
+    );
+  }, [disciplineView, docs, project.defaultFileAccess, project.dealType]);
+
+  const roleReadinessSummary = useMemo(() => {
+    return projectRoleCategories.map((cat) => {
+      const checklist = getProviderFileChecklist(
+        cat,
+        docs,
+        project.defaultFileAccess || "DISCIPLINE_SCOPED",
+        project.dealType
+      );
+      const shared = checklist.filter((i) => i.state === "SHARED").length;
+      return {
+        category: cat,
+        label: SERVICE_CATEGORIES[cat]?.shortLabel ?? cat,
+        shared,
+        total: checklist.length,
+      };
+    });
+  }, [projectRoleCategories, docs, project.defaultFileAccess, project.dealType]);
 
   const readyCount = docs.filter(
     (d) => (d.status === "PROVIDED" || d.status === "VERIFIED") && d.shareWithInvited
@@ -120,6 +202,41 @@ export function DataRoomTab({ project, onRefresh }: DataRoomTabProps) {
   const portfolioRecords = project.portfolioRecords ?? [];
   const leases = portfolioRecords.filter((r) => r.recordType === "LEASE");
   const bills = portfolioRecords.filter((r) => r.recordType === "OPERATING_BILL");
+
+  function openPrefilledAddForm(targetDocType: DocumentType, targetRole?: ServiceCategory) {
+    const meta = DOCUMENT_TYPE_MAP[targetDocType];
+    if (!meta) return;
+    setDocType(targetDocType);
+    setTitle(meta.label);
+    const cats =
+      targetRole && !meta.relevantCategories.includes(targetRole)
+        ? [...meta.relevantCategories, targetRole]
+        : meta.relevantCategories;
+    setSelectedCategories(cats);
+    setShareWithInvited(true);
+    setAccessScope(
+      project.defaultFileAccess === "OWNER_ONLY"
+        ? "DISCIPLINE_SCOPED"
+        : project.defaultFileAccess || "DISCIPLINE_SCOPED"
+    );
+    setShowAddForm(true);
+  }
+
+  async function quickShareDocWithRole(docId: string, role: ServiceCategory) {
+    const doc = docs.find((d) => d.id === docId);
+    if (!doc) return;
+    const existingCats = parseJsonArray(doc.relevantCategories);
+    const nextCats = existingCats.includes(role) ? existingCats : [...existingCats, role];
+    const nextScope =
+      doc.accessScope === "OWNER_ONLY" || doc.accessScope === "OWNER_AND_PM"
+        ? "DISCIPLINE_SCOPED"
+        : doc.accessScope || "DISCIPLINE_SCOPED";
+    await updateDocPermission(docId, {
+      relevantCategories: nextCats,
+      accessScope: nextScope,
+      shareWithInvited: true,
+    });
+  }
 
   function handleSelectDocType(nextType: DocumentType) {
     setDocType(nextType);
@@ -542,44 +659,186 @@ export function DataRoomTab({ project, onRefresh }: DataRoomTabProps) {
         </form>
       )}
 
-      {/* Discipline Perspective Filter Bar */}
-      <div className="space-y-2">
-        <p className="text-xs font-medium text-ink-muted">
-          Preview what each service provider sees in their portal:
-        </p>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {PREVIEW_DISCIPLINES.map((d) => {
-            const count =
-              d.value === "ALL"
-                ? docs.length
-                : docs.filter((doc) =>
-                    parseJsonArray(doc.relevantCategories).includes(d.value)
-                  ).length;
-            const active = disciplineView === d.value;
-            return (
-              <button
-                key={d.value}
-                type="button"
-                onClick={() => setDisciplineView(d.value)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                  active
-                    ? "bg-pine text-white border-pine"
-                    : "bg-surface text-ink-secondary border-hairline hover:text-ink"
-                }`}
-              >
-                <span>{d.label}</span>
-                <span
-                  className={`font-mono text-[10px] px-1.5 py-0.5 rounded ${
-                    active ? "bg-white/20 text-white" : "bg-subtle text-ink-muted"
+      {/* Service Provider File Checklist & Role Filter */}
+      <section className="arch-card rounded-xl p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div className="space-y-1">
+            <p className="text-[11px] font-mono uppercase tracking-wider text-pine font-medium">
+              Suggested Files by Service Provider
+            </p>
+            <h3 className="text-sm font-semibold text-ink">
+              {disciplineView === "ALL"
+                ? "Select a service provider role to see suggested files to share and what they can view"
+                : `Suggested files to share with ${
+                    SERVICE_CATEGORIES[disciplineView as ServiceCategory]?.shortLabel ??
+                    disciplineView
                   }`}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
+            </h3>
+          </div>
+
+          <div className="w-full sm:w-72 shrink-0">
+            <label
+              htmlFor="dataroom-role-filter"
+              className="block text-[11px] font-medium text-ink-muted mb-1"
+            >
+              Service Provider Role
+            </label>
+            <select
+              id="dataroom-role-filter"
+              value={disciplineView}
+              onChange={(e) => setDisciplineView(e.target.value)}
+              className="w-full px-3 py-2 text-xs font-medium rounded-md border border-hairline bg-canvas text-ink focus:outline-none focus:border-pine"
+            >
+              <option value="ALL">All Files ({docs.length})</option>
+              {roleReadinessSummary.length > 0 && (
+                <optgroup label="Active Roles on This Project">
+                  {roleReadinessSummary.map((item) => (
+                    <option key={`proj-${item.category}`} value={item.category}>
+                      {item.label} ({item.shared}/{item.total} suggested shared)
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              <optgroup label="All Canadian CRE Service Providers (26)">
+                {SERVICE_CATEGORY_LIST.filter(
+                  (c) => !projectRoleCategories.includes(c.value)
+                ).map((c) => {
+                  const visibleCount = docs.filter((d) => isDocVisibleToRole(d, c.value)).length;
+                  return (
+                    <option key={c.value} value={c.value}>
+                      {c.shortLabel} ({visibleCount} shared)
+                    </option>
+                  );
+                })}
+              </optgroup>
+            </select>
+          </div>
         </div>
-      </div>
+
+        {/* All-Files Mode: Quick Readiness Overview per Project Provider */}
+        {disciplineView === "ALL" && roleReadinessSummary.length > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 pt-1">
+            {roleReadinessSummary.map((r) => {
+              const complete = r.total > 0 && r.shared >= r.total;
+              return (
+                <button
+                  key={r.category}
+                  type="button"
+                  onClick={() => setDisciplineView(r.category)}
+                  className="text-left px-3 py-2.5 rounded-lg bg-canvas border border-hairline hover:border-pine transition-colors flex items-center justify-between gap-2"
+                >
+                  <span className="text-xs font-medium text-ink truncate">{r.label}</span>
+                  <span
+                    className={`font-mono text-[11px] px-1.5 py-0.5 rounded shrink-0 ${
+                      complete
+                        ? "bg-pine-soft text-pine font-semibold"
+                        : "bg-brass-soft text-brass font-medium"
+                    }`}
+                  >
+                    {r.shared}/{r.total}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Specific Provider Role Mode: Actionable Suggested Files Checklist */}
+        {disciplineView !== "ALL" && selectedChecklist.length > 0 && (
+          <div className="space-y-2.5 pt-2 border-t border-hairline">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-ink-secondary">
+                Recommended deal documents for{" "}
+                <strong className="text-ink">
+                  {SERVICE_CATEGORIES[disciplineView as ServiceCategory]?.shortLabel}
+                </strong>{" "}
+                ({selectedChecklist.filter((i) => i.state === "SHARED").length} of{" "}
+                {selectedChecklist.length} shared)
+              </span>
+              <button
+                type="button"
+                onClick={() => setDisciplineView("ALL")}
+                className="text-[11px] font-medium text-ink-muted hover:text-ink underline"
+              >
+                Show all files
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {selectedChecklist.map((item) => {
+                const roleCat = disciplineView as ServiceCategory;
+                return (
+                  <div
+                    key={item.meta.type}
+                    className={`p-3 rounded-lg border flex items-start justify-between gap-3 ${
+                      item.state === "SHARED"
+                        ? "bg-pine-soft/45 border-[#c3dad2]"
+                        : "bg-canvas border-hairline"
+                    }`}
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-1.5">
+                        {item.state === "SHARED" ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-pine shrink-0" />
+                        ) : item.state === "RESTRICTED" ? (
+                          <Lock className="w-3.5 h-3.5 text-brass shrink-0" />
+                        ) : (
+                          <Upload className="w-3.5 h-3.5 text-brass shrink-0" />
+                        )}
+                        <p className="text-xs font-semibold text-ink truncate">
+                          {item.meta.shortLabel}
+                        </p>
+                      </div>
+                      <p className="text-[11px] text-ink-muted leading-snug line-clamp-2">
+                        {item.state === "SHARED" ? item.reasonHint : item.meta.description}
+                      </p>
+                    </div>
+
+                    <div className="shrink-0">
+                      {item.state === "SHARED" ? (
+                        <span className="inline-flex items-center px-2 py-1 rounded text-[10px] font-semibold bg-pine text-white">
+                          Shared
+                        </span>
+                      ) : item.state === "RESTRICTED" && item.docId ? (
+                        <button
+                          type="button"
+                          disabled={busyId === item.docId}
+                          onClick={() => quickShareDocWithRole(item.docId!, roleCat)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-brass-soft text-brass border border-[#e4d3b3] hover:bg-[#efe3cd]"
+                        >
+                          <Share2 className="w-3 h-3" />
+                          Share
+                        </button>
+                      ) : item.state === "REQUESTED" && item.docId ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const existing = docs.find((d) => d.id === item.docId);
+                            if (existing) startEditing(existing);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-surface text-pine border border-pine hover:bg-pine-soft"
+                        >
+                          <Edit3 className="w-3 h-3" />
+                          Provide
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => openPrefilledAddForm(item.meta.type, roleCat)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-pine text-white hover:bg-pine-hover"
+                        >
+                          <Plus className="w-3 h-3" />
+                          Upload
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* Portfolio Leases & Operating Bills Ledger (Owner & Property Manager) */}
       {(leases.length > 0 || bills.length > 0) && (

@@ -31,8 +31,13 @@ import {
   type AssetClass,
   type DealType,
   type PropertyCategory,
+  type ServiceCategory,
 } from "@/lib/constants";
-import { DOCUMENT_TYPE_CATALOG, type DocumentType } from "@/lib/information-exchange";
+import {
+  DOCUMENT_TYPE_CATALOG,
+  getSuggestedDocumentTypesForCategory,
+  type DocumentType,
+} from "@/lib/information-exchange";
 import { parseProjectDocumentText } from "@/lib/document-parser";
 import { CategoryTag, MatchScorePill, StatusBadge } from "@/components/ui";
 import { useAuth } from "@/components/AuthProvider";
@@ -1091,7 +1096,42 @@ export default function NewProjectPage() {
 
                       {/* Expandable Matched Canadian Firms List */}
                       {item.enabled && isExpanded && item.topMatches.length > 0 && (
-                        <div className="mt-3 pl-7 space-y-2">
+                        <div className="mt-3 pl-7 space-y-2.5">
+                          {(() => {
+                            const suggestedDocs = getSuggestedDocumentTypesForCategory(
+                              item.category as ServiceCategory,
+                              dealType
+                            );
+                            if (suggestedDocs.length === 0) return null;
+                            const stagedTypes = new Set(intakeFiles.map((f) => f.docType));
+                            return (
+                              <div className="p-2.5 rounded-lg bg-canvas border border-hairline space-y-1.5">
+                                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted flex items-center gap-1">
+                                  <FileText className="w-3 h-3 text-pine" />
+                                  Suggested files to share with {item.shortLabel}:
+                                </p>
+                                <div className="flex flex-wrap gap-1">
+                                  {suggestedDocs.slice(0, 6).map((d) => {
+                                    const staged = stagedTypes.has(d.type);
+                                    return (
+                                      <span
+                                        key={d.type}
+                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium ${
+                                          staged
+                                            ? "bg-pine-soft text-pine border border-[#c3dad2]"
+                                            : "bg-surface text-ink-secondary border border-hairline"
+                                        }`}
+                                      >
+                                        {staged && <Check className="w-2.5 h-2.5" />}
+                                        {d.shortLabel}
+                                      </span>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            );
+                          })()}
+
                           {item.topMatches.map((m) => {
                             const isSelected = chosenIds.includes(m.id);
                             return (

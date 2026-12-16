@@ -9,11 +9,14 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  FolderLock,
+  Lock,
   MapPin,
   Plus,
   Send,
   ShieldCheck,
   Star,
+  Upload,
 } from "lucide-react";
 import {
   SERVICE_CATEGORIES,
@@ -23,6 +26,10 @@ import {
   parseJsonArray,
   type ServiceCategory,
 } from "@/lib/constants";
+import {
+  getProviderFileChecklist,
+  type DocumentType,
+} from "@/lib/information-exchange";
 import { CategoryTag, StatusBadge } from "@/components/ui";
 import type {
   SerializedMatchResult,
@@ -35,6 +42,11 @@ interface MatchingTabProps {
   matchesByRequirement: Record<string, SerializedMatchResult[]>;
   onRefresh: () => Promise<void>;
   onOpenBidsForRequirement: (requirementId: string) => void;
+  onOpenDataRoom?: (opts: {
+    category: ServiceCategory;
+    docType?: DocumentType;
+    editDocId?: string;
+  }) => void;
 }
 
 export function MatchingTab({
@@ -42,6 +54,7 @@ export function MatchingTab({
   matchesByRequirement,
   onRefresh,
   onOpenBidsForRequirement,
+  onOpenDataRoom,
 }: MatchingTabProps) {
   const [selectedReqId, setSelectedReqId] = useState<string>(
     project.requirements[0]?.id ?? ""
@@ -51,6 +64,7 @@ export function MatchingTab({
   const [batchSending, setBatchSending] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [expandedProviderId, setExpandedProviderId] = useState<string | null>(null);
+  const [sharingDocId, setSharingDocId] = useState<string | null>(null);
 
   // Add custom service modal inline state
   const [showAddService, setShowAddService] = useState(false);
@@ -67,6 +81,49 @@ export function MatchingTab({
   const uninvitedStrongMatches = matches.filter(
     (m) => !m.alreadyInvited && !m.hasBid && m.score >= 70
   );
+
+  const selectedCategory = selectedReq?.category as ServiceCategory | undefined;
+  const selectedRoleLabel = selectedCategory
+    ? SERVICE_CATEGORIES[selectedCategory]?.shortLabel ?? selectedCategory
+    : "";
+  const fileChecklist = selectedCategory
+    ? getProviderFileChecklist(
+        selectedCategory,
+        project.documents ?? [],
+        project.defaultFileAccess || "DISCIPLINE_SCOPED",
+        project.dealType
+      )
+    : [];
+  const sharedChecklistCount = fileChecklist.filter((i) => i.state === "SHARED").length;
+
+  async function quickShareWithRole(docId: string, category: ServiceCategory) {
+    const doc = (project.documents ?? []).find((d) => d.id === docId);
+    if (!doc) return;
+    setSharingDocId(docId);
+    try {
+      const existingCats = parseJsonArray(doc.relevantCategories);
+      const nextCats = existingCats.includes(category)
+        ? existingCats
+        : [...existingCats, category];
+      const nextScope =
+        doc.accessScope === "OWNER_ONLY" || doc.accessScope === "OWNER_AND_PM"
+          ? "DISCIPLINE_SCOPED"
+          : doc.accessScope || "DISCIPLINE_SCOPED";
+
+      await fetch(`/api/documents/${docId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          relevantCategories: nextCats,
+          accessScope: nextScope,
+          shareWithInvited: true,
+        }),
+      });
+      await onRefresh();
+    } finally {
+      setSharingDocId(null);
+    }
+  }
 
   async function sendRfp(providerIds: string[], singleProviderId?: string) {
     if (!selectedReq || providerIds.length === 0) return;
@@ -326,6 +383,96 @@ export function MatchingTab({
                   RFPs Sent: <strong className="font-mono text-ink">{selectedReq.invitations.length}</strong>
                 </span>
               </div>
+
+              {/* Suggested Files to Share with this Service Provider Role */}
+              {selectedCategory && fileChecklist.length > 0 && (
+                <div className="p-3.5 rounded-lg bg-canvas border border-hairline space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <FolderLock className="w-3.5 h-3.5 text-pine shrink-0" />
+                      <span className="text-xs font-semibold text-ink">
+                        Suggested Files to Share with {selectedRoleLabel}
+                      </span>
+                      <span
+                        className={`font-mono text-[11px] px-2 py-0.5 rounded font-medium ${
+                          sharedChecklistCount === fileChecklist.length
+                            ? "bg-pine-soft text-pine"
+                            : "bg-brass-soft text-brass"
+                        }`}
+                      >
+                        {sharedChecklistCount}/{fileChecklist.length} shared
+                      </span>
+                    </div>
+                    {onOpenDataRoom && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenDataRoom({ category: selectedCategory })}
+                        className="text-[11px] font-medium text-pine hover:underline"
+                      >
+                        Manage in Vault →
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {fileChecklist.map((item) => {
+                      if (item.state === "SHARED") {
+                        return (
+                          <span
+                            key={item.meta.type}
+                            title={item.reasonHint}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-pine-soft/80 text-pine border border-[#c3dad2]"
+                          >
+                            <CheckCircle2 className="w-3 h-3 shrink-0" />
+                            <span>{item.meta.shortLabel}</span>
+                          </span>
+                        );
+                      }
+
+                      if (item.state === "RESTRICTED" && item.docId) {
+                        return (
+                          <button
+                            key={item.meta.type}
+                            type="button"
+                            disabled={sharingDocId === item.docId}
+                            onClick={() => quickShareWithRole(item.docId!, selectedCategory)}
+                            title={`${item.reasonHint} — click to share with ${selectedRoleLabel}`}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-brass-soft text-brass border border-[#e4d3b3] hover:bg-[#efe3cd] transition-colors"
+                          >
+                            <Lock className="w-3 h-3 shrink-0" />
+                            <span>{item.meta.shortLabel}</span>
+                            <span className="underline font-semibold">
+                              {sharingDocId === item.docId ? "Sharing..." : "Share"}
+                            </span>
+                          </button>
+                        );
+                      }
+
+                      return (
+                        <button
+                          key={item.meta.type}
+                          type="button"
+                          onClick={() =>
+                            onOpenDataRoom?.({
+                              category: selectedCategory,
+                              docType: item.meta.type,
+                              editDocId: item.state === "REQUESTED" ? item.docId : undefined,
+                            })
+                          }
+                          title={`${item.meta.description} (${item.reasonHint})`}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-surface text-ink-secondary border border-dashed border-border-strong hover:border-pine hover:text-pine transition-colors"
+                        >
+                          <Upload className="w-3 h-3 shrink-0 text-brass" />
+                          <span>{item.meta.shortLabel}</span>
+                          <span className="text-[10px] font-semibold text-pine">
+                            {item.state === "REQUESTED" ? "Provide" : "+ Upload"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Optional RFP custom note */}
               {selectedReq.status !== "AWARDED" && (

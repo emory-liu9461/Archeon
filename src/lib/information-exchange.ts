@@ -44,6 +44,7 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "EQUITY_RAISER",
       "APPRAISER",
       "COMMERCIAL_BROKER",
+      "PROPERTY_MANAGER",
       "TAX_ADVISOR",
     ],
     defaultProducerCategory: "PROPERTY_MANAGER",
@@ -59,9 +60,11 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
     relevantCategories: [
       "LENDER",
       "MORTGAGE_BROKER",
+      "EQUITY_RAISER",
       "LEGAL_COUNSEL",
       "APPRAISER",
       "COMMERCIAL_BROKER",
+      "PROPERTY_MANAGER",
       "INSURANCE",
     ],
     defaultProducerCategory: "PROPERTY_MANAGER",
@@ -78,8 +81,11 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "LENDER",
       "APPRAISER",
       "TAX_ADVISOR",
+      "COMMERCIAL_BROKER",
+      "PROPERTY_MANAGER",
       "ENGINEERING_PCA",
       "ENERGY_CONSULTANT",
+      "MEP_ENGINEER",
     ],
     defaultProducerCategory: "PROPERTY_MANAGER",
   },
@@ -93,14 +99,18 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "e.g., Rezoning approved at 5.4x FSR · 14 storeys · Section 37 / CAC conditions finalized for Lender & Architect",
     relevantCategories: [
       "LENDER",
+      "MORTGAGE_BROKER",
+      "EQUITY_RAISER",
       "ARCHITECT",
       "LEGAL_COUNSEL",
       "APPRAISER",
       "COST_CONSULTANT",
       "TRAFFIC_CONSULTANT",
       "CIVIL_ENGINEER",
+      "STRUCTURAL_ENGINEER",
       "HERITAGE_CONSULTANT",
       "ACOUSTIC_CONSULTANT",
+      "GENERAL_CONTRACTOR",
       "PROJECT_MANAGER",
     ],
     defaultProducerCategory: "PLANNER",
@@ -116,6 +126,7 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
     relevantCategories: [
       "LENDER",
       "MORTGAGE_BROKER",
+      "EQUITY_RAISER",
       "ARCHITECT",
       "GENERAL_CONTRACTOR",
       "PROJECT_MANAGER",
@@ -132,7 +143,16 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "Completed CSA Z768/Z769 Phase I/II Environmental Site Assessment with reliance letter issued directly to the Lender and Legal Counsel.",
     placeholder:
       "e.g., Clean CSA Z768 Phase I ESA · Zero RECs identified · Reliance letter issued to Lender",
-    relevantCategories: ["LENDER", "LEGAL_COUNSEL", "INSURANCE", "ENGINEERING_PCA"],
+    relevantCategories: [
+      "LENDER",
+      "MORTGAGE_BROKER",
+      "LEGAL_COUNSEL",
+      "INSURANCE",
+      "ENGINEERING_PCA",
+      "GEOTECHNICAL",
+      "CIVIL_ENGINEER",
+      "PROJECT_MANAGER",
+    ],
     defaultProducerCategory: "ENVIRONMENTAL",
   },
   {
@@ -143,7 +163,13 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "CUSPAP-compliant AACI As-Is / As-Complete market valuation report with cap rate comps routed directly to the Lender for LTV sign-off.",
     placeholder:
       "e.g., As-Is Value CA$49.2M (5.92% cap) · Supports 75% LTV CMHC financing · Reliance addressed to Lender",
-    relevantCategories: ["LENDER", "LEGAL_COUNSEL", "TAX_ADVISOR"],
+    relevantCategories: [
+      "LENDER",
+      "MORTGAGE_BROKER",
+      "EQUITY_RAISER",
+      "LEGAL_COUNSEL",
+      "TAX_ADVISOR",
+    ],
     defaultProducerCategory: "APPRAISER",
   },
   {
@@ -154,7 +180,14 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "Articles of incorporation, LP/bare-trust agreement, organizational chart, signing authority, and beneficial ownership (KYC).",
     placeholder:
       "e.g., Northbridge King West LP (Ontario LP) · Bare Trustee Corp · Beneficial Ownership Schedule attached",
-    relevantCategories: ["LENDER", "LEGAL_COUNSEL", "TITLE_ESCROW", "TAX_ADVISOR"],
+    relevantCategories: [
+      "LENDER",
+      "MORTGAGE_BROKER",
+      "EQUITY_RAISER",
+      "LEGAL_COUNSEL",
+      "TITLE_ESCROW",
+      "TAX_ADVISOR",
+    ],
     defaultProducerCategory: "PROJECT_OWNER",
   },
   {
@@ -165,7 +198,13 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "Sponsor track record, principal bios, statement of net worth / liquidity summary, and guarantor profile for lender credit underwriting.",
     placeholder:
       "e.g., CA$420M Canadian AUM · 14 completed GTA/BC deals · Combined guarantor net worth > CA$85M",
-    relevantCategories: ["LENDER", "LEGAL_COUNSEL", "INSURANCE"],
+    relevantCategories: [
+      "LENDER",
+      "MORTGAGE_BROKER",
+      "EQUITY_RAISER",
+      "LEGAL_COUNSEL",
+      "INSURANCE",
+    ],
     defaultProducerCategory: "PROJECT_OWNER",
   },
   {
@@ -176,7 +215,17 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "Signed Agreement of Purchase and Sale (or LOI), deposit schedule, conditional diligence waiver dates, and closing adjustments.",
     placeholder:
       "e.g., Executed APS @ CA$48.5M · 30-day diligence period · Closing in 42 days",
-    relevantCategories: ["LENDER", "LEGAL_COUNSEL", "APPRAISER", "TITLE_ESCROW", "TAX_ADVISOR"],
+    relevantCategories: [
+      "LENDER",
+      "MORTGAGE_BROKER",
+      "EQUITY_RAISER",
+      "LEGAL_COUNSEL",
+      "APPRAISER",
+      "COMMERCIAL_BROKER",
+      "TITLE_ESCROW",
+      "TAX_ADVISOR",
+      "PROJECT_MANAGER",
+    ],
     defaultProducerCategory: "PROJECT_OWNER",
   },
   {
@@ -194,8 +243,19 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "LEGAL_COUNSEL",
       "TITLE_ESCROW",
       "APPRAISER",
+      "COMMERCIAL_BROKER",
       "ENVIRONMENTAL",
       "COST_CONSULTANT",
+      "TRAFFIC_CONSULTANT",
+      "ENERGY_CONSULTANT",
+      "GEOTECHNICAL",
+      "STRUCTURAL_ENGINEER",
+      "MEP_ENGINEER",
+      "CIVIL_ENGINEER",
+      "GENERAL_CONTRACTOR",
+      "PROJECT_MANAGER",
+      "ACOUSTIC_CONSULTANT",
+      "HERITAGE_CONSULTANT",
     ],
     defaultProducerCategory: "ARCHITECT",
   },
@@ -207,7 +267,19 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "Current municipal zoning by-law designation, permitted FSR/height, heritage overlays, and municipal pre-consultation notes.",
     placeholder:
       "e.g., CD-1 Broadway Plan · Target 5.4x FSR · Pre-application staff feedback supportive",
-    relevantCategories: ["PLANNER", "ARCHITECT", "LEGAL_COUNSEL", "APPRAISER", "LENDER"],
+    relevantCategories: [
+      "PLANNER",
+      "ARCHITECT",
+      "LEGAL_COUNSEL",
+      "APPRAISER",
+      "LENDER",
+      "EQUITY_RAISER",
+      "COMMERCIAL_BROKER",
+      "TRAFFIC_CONSULTANT",
+      "CIVIL_ENGINEER",
+      "HERITAGE_CONSULTANT",
+      "ACOUSTIC_CONSULTANT",
+    ],
     defaultProducerCategory: "PLANNER",
   },
   {
@@ -218,7 +290,22 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "Class B/C hard & soft cost budget, CCDC contractor tender summary, CapEx draw schedule, and contingency reserve.",
     placeholder:
       "e.g., CA$41.2M hard costs (CA$427/SF) · 24-month mass-timber schedule · 8% contingency",
-    relevantCategories: ["LENDER", "COST_CONSULTANT", "ARCHITECT", "APPRAISER", "INSURANCE"],
+    relevantCategories: [
+      "LENDER",
+      "MORTGAGE_BROKER",
+      "EQUITY_RAISER",
+      "COST_CONSULTANT",
+      "ARCHITECT",
+      "APPRAISER",
+      "INSURANCE",
+      "GENERAL_CONTRACTOR",
+      "PROJECT_MANAGER",
+      "STRUCTURAL_ENGINEER",
+      "MEP_ENGINEER",
+      "CIVIL_ENGINEER",
+      "GEOTECHNICAL",
+      "ENERGY_CONSULTANT",
+    ],
     defaultProducerCategory: "COST_CONSULTANT",
   },
   {
@@ -229,7 +316,15 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "Historical Phase I/II ESA reports, provincial Record of Site Condition (RSC) filings, soil logs, and hazardous materials disclosures.",
     placeholder:
       "e.g., 2018 O.Reg. 153/04 RSC filed prior to redevelopment · Zero known tanks or dry-cleaning history",
-    relevantCategories: ["ENVIRONMENTAL", "LENDER", "LEGAL_COUNSEL", "ENGINEERING_PCA"],
+    relevantCategories: [
+      "ENVIRONMENTAL",
+      "GEOTECHNICAL",
+      "CIVIL_ENGINEER",
+      "GENERAL_CONTRACTOR",
+      "LENDER",
+      "LEGAL_COUNSEL",
+      "ENGINEERING_PCA",
+    ],
     defaultProducerCategory: "PROJECT_OWNER",
   },
   {
@@ -240,7 +335,19 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "Roof warranty, HVAC/elevator service records, 24-month utility consumption (for CMHC energy modelling), and historical CapEx.",
     placeholder:
       "e.g., 2019 TPO roof under 20-yr warranty · 24-mo gas/hydro bills uploaded for CMHC MLI Select audit",
-    relevantCategories: ["ENGINEERING_PCA", "APPRAISER", "INSURANCE", "LENDER"],
+    relevantCategories: [
+      "ENGINEERING_PCA",
+      "ENERGY_CONSULTANT",
+      "STRUCTURAL_ENGINEER",
+      "MEP_ENGINEER",
+      "ACOUSTIC_CONSULTANT",
+      "HERITAGE_CONSULTANT",
+      "PROPERTY_MANAGER",
+      "COMMERCIAL_BROKER",
+      "APPRAISER",
+      "INSURANCE",
+      "LENDER",
+    ],
     defaultProducerCategory: "PROPERTY_MANAGER",
   },
   {
@@ -251,7 +358,14 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "Current property coverage schedule, building construction class (concrete/steel/mass timber), sprinkler specs, and 5-year claims history.",
     placeholder:
       "e.g., Concrete & brick mid-rise · Full NFPA 13 sprinklers · Zero claims in past 5 years",
-    relevantCategories: ["INSURANCE", "LENDER"],
+    relevantCategories: [
+      "INSURANCE",
+      "LENDER",
+      "MORTGAGE_BROKER",
+      "PROPERTY_MANAGER",
+      "GENERAL_CONTRACTOR",
+      "PROJECT_MANAGER",
+    ],
     defaultProducerCategory: "PROPERTY_MANAGER",
   },
   {
@@ -262,7 +376,14 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "Current municipal property tax assessments, GST/HST registration status, and LP/investor tax residency breakdown.",
     placeholder:
       "e.g., 2026 Municipal Tax Bill: CA$412,000 · 100% Canadian resident LP investors · Commercial GST/HST registered",
-    relevantCategories: ["TAX_ADVISOR", "LEGAL_COUNSEL", "APPRAISER", "LENDER"],
+    relevantCategories: [
+      "TAX_ADVISOR",
+      "EQUITY_RAISER",
+      "LEGAL_COUNSEL",
+      "APPRAISER",
+      "COMMERCIAL_BROKER",
+      "LENDER",
+    ],
     defaultProducerCategory: "PROPERTY_MANAGER",
   },
 ];
@@ -270,6 +391,179 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
 export const DOCUMENT_TYPE_MAP = Object.fromEntries(
   DOCUMENT_TYPE_CATALOG.map((d) => [d.type, d])
 ) as Record<DocumentType, DocumentTypeMeta>;
+
+export type SuggestedDocShareState = "SHARED" | "REQUESTED" | "RESTRICTED" | "MISSING";
+
+export interface SuggestedDocChecklistItem {
+  meta: DocumentTypeMeta;
+  state: SuggestedDocShareState;
+  docId?: string;
+  docTitle?: string;
+  fileName?: string | null;
+  accessScope?: string;
+  reasonHint: string;
+}
+
+const SPECIALIST_OUTPUT_DOC_TYPES: Partial<Record<DocumentType, ServiceCategory>> = {
+  ZONING_APPROVAL_NOTES: "PLANNER",
+  QS_COSTING_REPORT: "COST_CONSULTANT",
+  ENVIRONMENTAL_REPORT: "ENVIRONMENTAL",
+  APPRAISAL_REPORT: "APPRAISER",
+};
+
+const DEVELOPMENT_ONLY_DOC_TYPES = new Set<DocumentType>([
+  "CONSTRUCTION_BUDGET",
+  "QS_COSTING_REPORT",
+  "ZONING_APPROVAL_NOTES",
+]);
+
+const STABILIZED_ONLY_DOC_TYPES = new Set<DocumentType>([
+  "RENT_ROLL_T12",
+  "LEASES_ESTOPPELS",
+  "OPERATING_BILLS",
+]);
+
+/**
+ * Returns the canonical list of suggested document packages a Project Owner
+ * should share with a given service provider discipline, optionally tailored
+ * to the project's dealType so stabilized acquisitions aren't asked for
+ * ground-up construction budgets and raw land developments aren't asked for
+ * in-place rent rolls.
+ */
+export function getSuggestedDocumentTypesForCategory(
+  category: ServiceCategory,
+  dealType?: DealType | string
+): DocumentTypeMeta[] {
+  const base = DOCUMENT_TYPE_CATALOG.filter(
+    (d) =>
+      d.relevantCategories.includes(category) &&
+      SPECIALIST_OUTPUT_DOC_TYPES[d.type] !== category
+  );
+
+  if (!dealType) return base;
+
+  const filtered = base.filter((d) => {
+    if (
+      dealType === "GROUND_UP_DEVELOPMENT" &&
+      STABILIZED_ONLY_DOC_TYPES.has(d.type)
+    ) {
+      return false;
+    }
+    if (
+      (dealType === "ACQUISITION" ||
+        dealType === "REFINANCE" ||
+        dealType === "DISPOSITION") &&
+      DEVELOPMENT_ONLY_DOC_TYPES.has(d.type)
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  // Always fall back to base if deal-type filtering removed every document for a dev-specific role
+  return filtered.length > 0 ? filtered : base;
+}
+
+/**
+ * Computes live readiness & sharing state for each suggested document
+ * for a given service provider category against a project's current Data Room.
+ */
+export function getProviderFileChecklist(
+  category: ServiceCategory,
+  documents: {
+    id: string;
+    docType: string;
+    title: string;
+    status: string;
+    fileName?: string | null;
+    relevantCategories: string;
+    autoRoutedTo?: string | null;
+    shareWithInvited: boolean;
+    accessScope?: string | null;
+  }[],
+  defaultFileAccess = "DISCIPLINE_SCOPED",
+  dealType?: DealType | string
+): SuggestedDocChecklistItem[] {
+  const suggestedMetas = getSuggestedDocumentTypesForCategory(category, dealType);
+
+  const parseList = (raw?: string | null): string[] => {
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch {
+      return [];
+    }
+  };
+
+  return suggestedMetas.map((meta) => {
+    // Prefer a PROVIDED/VERIFIED doc of this type if multiple exist
+    const matchingDocs = documents.filter((d) => d.docType === meta.type);
+    const bestDoc =
+      matchingDocs.find((d) => d.status === "VERIFIED") ??
+      matchingDocs.find((d) => d.status === "PROVIDED") ??
+      matchingDocs[0];
+
+    if (!bestDoc) {
+      return {
+        meta,
+        state: "MISSING",
+        reasonHint: "Not in Data Room yet",
+      };
+    }
+
+    const scope = bestDoc.accessScope || defaultFileAccess;
+    const relCats = parseList(bestDoc.relevantCategories);
+    const routedCats = parseList(bestDoc.autoRoutedTo);
+    const isVisibleToCategory =
+      scope === "OWNER_AND_PM"
+        ? category === "PROPERTY_MANAGER"
+        : bestDoc.shareWithInvited &&
+          scope !== "OWNER_ONLY" &&
+          (scope === "ALL_PARTIES" ||
+            relCats.includes(category) ||
+            routedCats.includes(category));
+
+    if (bestDoc.status === "REQUESTED") {
+      return {
+        meta,
+        state: "REQUESTED",
+        docId: bestDoc.id,
+        docTitle: bestDoc.title,
+        fileName: bestDoc.fileName,
+        accessScope: scope,
+        reasonHint: "Placeholder created — upload file or details",
+      };
+    }
+
+    if (!isVisibleToCategory) {
+      return {
+        meta,
+        state: "RESTRICTED",
+        docId: bestDoc.id,
+        docTitle: bestDoc.title,
+        fileName: bestDoc.fileName,
+        accessScope: scope,
+        reasonHint:
+          scope === "OWNER_ONLY"
+            ? "Private to Owner"
+            : scope === "OWNER_AND_PM"
+              ? "Owner & PM only"
+              : "Not yet shared with this role",
+      };
+    }
+
+    return {
+      meta,
+      state: "SHARED",
+      docId: bestDoc.id,
+      docTitle: bestDoc.title,
+      fileName: bestDoc.fileName,
+      accessScope: scope,
+      reasonHint: bestDoc.fileName ? `Shared (${bestDoc.fileName})` : "Shared with this role",
+    };
+  });
+}
 
 /**
  * Generates the default Information Exchange checklist for a newly created project
