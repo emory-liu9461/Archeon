@@ -5,6 +5,7 @@ import { getCurrentUser, isPropertyManagerProvider } from "@/lib/auth";
 import { scoreProviderForRequirement } from "@/lib/matching";
 import { SERVICE_CATEGORIES, parseJsonArray, type ServiceCategory } from "@/lib/constants";
 import { canProviderViewDocument } from "@/lib/interparty-routing";
+import { redactProjectForViewer, type ViewerAccessTier } from "@/lib/project-privacy";
 
 const updateProviderSchema = z.object({
   tagline: z.string().min(5).optional(),
@@ -76,6 +77,10 @@ export async function GET(
             interPartyRequests: {
               orderBy: { createdAt: "desc" },
             },
+            accessRequests: {
+              where: { providerId: id },
+              orderBy: { createdAt: "desc" },
+            },
             requirements: {
               include: {
                 bids: { include: { provider: true } },
@@ -108,10 +113,47 @@ export async function GET(
 
         const catsToCheck = Array.from(new Set([...providerCatList, reqItem.category]));
 
+        // Determine this provider's staged disclosure tier on this project
+        const isEngaged =
+          reqItem.bids.some((b) => b.status === "AWARDED") ||
+          reqItem.project.requirements.some((sibling) =>
+            sibling.bids.some((b) => b.providerId === id && b.status === "AWARDED")
+          );
+        const isInvitedOnProject =
+          reqItem.invitations.length > 0 ||
+          reqItem.project.requirements.some((sibling) =>
+            sibling.invitations.some((inv) => inv.providerId === id)
+          );
+        const providerAccessReq = reqItem.project.accessRequests[0] ?? null;
+
+        let accessTier: ViewerAccessTier = "MARKET";
+        if (isEngaged) {
+          accessTier = "ENGAGED";
+        } else if (providerAccessReq?.status === "APPROVED" || isInvitedOnProject) {
+          accessTier = "INFO_APPROVED";
+        }
+
+        const redactedProject = redactProjectForViewer(reqItem.project, {
+          accessTier,
+          requestStatus:
+            (providerAccessReq?.status as "PENDING" | "APPROVED" | "DECLINED") ?? "NONE",
+          grantedLevel:
+            providerAccessReq?.status === "APPROVED"
+              ? (providerAccessReq.grantedLevel as "INFO_APPROVED" | "FULL_DATA")
+              : null,
+        });
+
         // Enforce Owner file viewing & sharing permissions strictly
-        const relevantDocuments = reqItem.project.documents.filter((doc) =>
+        const rolePermittedDocs = reqItem.project.documents.filter((doc) =>
           canProviderViewDocument(doc, catsToCheck, reqItem.project.defaultFileAccess)
         );
+        // Gate Data Room files until info request is approved, provider is invited/engaged, or owner enabled full public stats
+        const canSeeDocs =
+          accessTier === "ENGAGED" ||
+          accessTier === "INFO_APPROVED" ||
+          redactedProject.privacyMeta.visibleFields.detailedStats;
+        const relevantDocuments = canSeeDocs ? rolePermittedDocs : [];
+        const lockedDocumentCount = canSeeDocs ? 0 : rolePermittedDocs.length;
 
         // Build related parties list respecting Owner's partyVisibilityMode
         const isConnected = reqItem.project.partyVisibilityMode === "CONNECTED";
@@ -206,41 +248,56 @@ export async function GET(
             dueDate: reqItem.dueDate,
           },
           project: {
-            id: reqItem.project.id,
-            code: reqItem.project.code,
-            name: reqItem.project.name,
-            sponsorName: reqItem.project.sponsorName,
-            sponsorContact: reqItem.project.sponsorContact,
-            propertyManagerName: reqItem.project.propertyManagerName,
-            propertyManagerContact: reqItem.project.propertyManagerContact,
+            id: redactedProject.id,
+            code: redactedProject.code,
+            name: redactedProject.name,
+            sponsorName: redactedProject.sponsorName,
+            sponsorContact: redactedProject.sponsorContact,
+            address: redactedProject.address,
+            propertyManagerName:
+              accessTier === "MARKET" && !redactedProject.privacyMeta.visibleFields.ownerName
+                ? null
+                : reqItem.project.propertyManagerName,
+            propertyManagerContact:
+              accessTier === "MARKET" && !redactedProject.privacyMeta.visibleFields.ownerName
+                ? null
+                : reqItem.project.propertyManagerContact,
             partyVisibilityMode: reqItem.project.partyVisibilityMode,
             allowInterPartyContact: reqItem.project.allowInterPartyContact,
             allowCrossProviderRequests: reqItem.project.allowCrossProviderRequests,
             autoRouteDeliverables: reqItem.project.autoRouteDeliverables,
             defaultFileAccess: reqItem.project.defaultFileAccess,
-            city: reqItem.project.city,
-            region: reqItem.project.region,
+            city: redactedProject.city,
+            region: redactedProject.region,
             country: reqItem.project.country,
             currency: reqItem.project.currency,
-            dealType: reqItem.project.dealType,
-            assetClass: reqItem.project.assetClass,
+            dealType: redactedProject.dealType,
+            assetClass: redactedProject.assetClass,
             propertyCategory: reqItem.project.propertyCategory,
-            purchasePrice: reqItem.project.purchasePrice,
-            loanAmount: reqItem.project.loanAmount,
-            squareFeet: reqItem.project.squareFeet,
-            lotAreaSqFt: reqItem.project.lotAreaSqFt,
-            storeys: reqItem.project.storeys,
-            units: reqItem.project.units,
-            zoningCode: reqItem.project.zoningCode,
-            inPlaceNoi: reqItem.project.inPlaceNoi,
-            occupancyPct: reqItem.project.occupancyPct,
-            waltYears: reqItem.project.waltYears,
+            purchasePrice: redactedProject.purchasePrice,
+            loanAmount: redactedProject.loanAmount,
+            squareFeet: redactedProject.squareFeet,
+            lotAreaSqFt: redactedProject.lotAreaSqFt,
+            storeys: redactedProject.storeys,
+            units: redactedProject.units,
+            zoningCode: redactedProject.zoningCode,
+            inPlaceNoi: redactedProject.inPlaceNoi,
+            occupancyPct: redactedProject.occupancyPct,
+            waltYears: redactedProject.waltYears,
             statsVerifiedFromDocs: reqItem.project.statsVerifiedFromDocs,
             targetCloseDate: reqItem.project.targetCloseDate,
+            privacyMeta: redactedProject.privacyMeta,
           },
           relevantDocuments,
-          relatedParties: Array.from(partyMap.values()),
-          interPartyRequests: interPartyItems,
+          lockedDocumentCount,
+          relatedParties:
+            accessTier === "ENGAGED" || accessTier === "INFO_APPROVED"
+              ? Array.from(partyMap.values())
+              : [],
+          interPartyRequests:
+            accessTier === "ENGAGED" || accessTier === "INFO_APPROVED"
+              ? interPartyItems
+              : [],
           invitation: reqItem.invitations[0] ?? null,
           existingBid: reqItem.bids[0] ?? null,
           matchScore: match.score,

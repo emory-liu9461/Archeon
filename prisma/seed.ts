@@ -2555,6 +2555,11 @@ async function main() {
         "Six-storey ground-up mass-timber mixed-use development featuring 72 purpose-built rental residences over 18,000 SF of neighbourhood retail and creative workspace near the Broadway Subway extension.",
       specialFlags: JSON.stringify(["REZONING_REQUIRED", "CMHC_MLI_SELECT"]),
       imageUrl: "/images/vancouver-mixeduse.jpg",
+      marketDisclosureLevel: "SUMMARY_LISTING",
+      showOwnerNameToMarket: false,
+      showProjectNameToMarket: true,
+      showAddressToMarket: false,
+      showDetailedStatsToMarket: false,
     },
   });
 
@@ -2766,6 +2771,11 @@ async function main() {
         "Acquisition and CA$4.6M boutique CapEx repositioning of a 1912 limestone-and-heavy-timber heritage loft building in Old Montréal. Upgrading lobby, rooftop terrace, HVAC electrification, and turnkey creative suites.",
       specialFlags: JSON.stringify(["HERITAGE_OR_CONVERSION", "ENVIRONMENTAL_HISTORY"]),
       imageUrl: "/images/chicago-adaptive.jpg",
+      marketDisclosureLevel: "FULL_PUBLIC",
+      showOwnerNameToMarket: true,
+      showProjectNameToMarket: true,
+      showAddressToMarket: true,
+      showDetailedStatsToMarket: true,
     },
   });
 
@@ -3734,8 +3744,42 @@ async function main() {
     ],
   });
 
+  // ---------------------------------------------------------------------------
+  // 9. STAGED INFORMATION ACCESS REQUESTS (OWNER MARKET PRIVACY DEMO)
+  // ---------------------------------------------------------------------------
+  await prisma.projectAccessRequest.createMany({
+    data: [
+      {
+        projectId: p1.id,
+        providerId: providers["maplecrest-equity-partners"]?.id ?? null,
+        requesterName: "Jonathan Brooks, CFA",
+        requesterFirm: "MapleCrest Equity Partners (EMD)",
+        requesterRole: "EQUITY_RAISER",
+        requesterEmail: "jbrooks@maplecrestequity.ca",
+        message:
+          "Interested in co-GP / LP equity sizing for the Toronto residential rental building. Happy to sign your NDA and review rent roll & address.",
+        ndaAccepted: true,
+        status: "PENDING",
+        grantedLevel: "INFO_APPROVED",
+      },
+      {
+        projectId: p3.id,
+        providerId: providers["cascade-commercial-advisors"]?.id ?? null,
+        requesterName: "Devon Wu",
+        requesterFirm: "Cascade Commercial Capital Advisors",
+        requesterRole: "MORTGAGE_BROKER",
+        requesterEmail: "dwu@cascadecommercial.ca",
+        message:
+          "Requesting project address and core pro-forma figures to prepare CMHC MLI Select construction debt quotes.",
+        ndaAccepted: true,
+        status: "APPROVED",
+        grantedLevel: "INFO_APPROVED",
+      },
+    ],
+  });
+
   console.log(
-    "Seeded 66 Canadian CRE providers across 26 disciplines, 4 portfolio assets, 28 Information Exchange docs, 8 leases/bills, 9 inter-party workflows, and 4 demo accounts."
+    "Seeded 66 Canadian CRE providers across 26 disciplines, 4 portfolio assets, 28 Information Exchange docs, 8 leases/bills, 9 inter-party workflows, 2 info access requests, and 4 demo accounts."
   );
 }
 

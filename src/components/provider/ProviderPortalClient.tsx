@@ -48,6 +48,7 @@ import {
   PropertyManagerOperationsSection,
   type ManagedPropertyItem,
 } from "./PropertyManagerOperationsSection";
+import type { PrivacyViewMetadata } from "@/lib/project-privacy";
 import type {
   SerializedBid,
   SerializedInterPartyRequest,
@@ -90,6 +91,7 @@ interface ProviderOpportunity {
     name: string;
     sponsorName: string;
     sponsorContact?: string;
+    address?: string;
     propertyManagerName?: string | null;
     propertyManagerContact?: string | null;
     partyVisibilityMode?: string;
@@ -114,8 +116,10 @@ interface ProviderOpportunity {
     waltYears?: number | null;
     statsVerifiedFromDocs?: boolean;
     targetCloseDate: string;
+    privacyMeta?: PrivacyViewMetadata;
   };
   relevantDocuments: SerializedProjectDocument[];
+  lockedDocumentCount?: number;
   relatedParties?: RelatedPartySummary[];
   interPartyRequests?: SerializedInterPartyRequest[];
   invitation: {
@@ -172,6 +176,7 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
   const [expandedDocsReqId, setExpandedDocsReqId] = useState<string | null>(null);
   const [expandedNetworkReqId, setExpandedNetworkReqId] = useState<string | null>(null);
   const [requestingProjectId, setRequestingProjectId] = useState<string | null>(null);
+  const [requestingAccessProjectId, setRequestingAccessProjectId] = useState<string | null>(null);
   const [reqDocTitle, setReqDocTitle] = useState("");
   const [reqDocNotes, setReqDocNotes] = useState("");
   const [sendingInfoReq, setSendingInfoReq] = useState(false);
@@ -285,6 +290,35 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
     setBidSuccess(null);
     setProfileSaved(false);
   }, [selectedProviderId, loadProvider]);
+
+  async function requestProjectInfoAccess(projectId: string, roleCategory: string) {
+    if (!provider) return;
+    setRequestingAccessProjectId(projectId);
+    setNetworkBanner(null);
+    try {
+      const res = await fetch(`/api/projects/${projectId}/access-requests`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          providerId: provider.id,
+          requesterName: provider.contactName,
+          requesterFirm: provider.name,
+          requesterRole: roleCategory || provider.category,
+          requesterEmail: provider.contactEmail,
+          message: `Requesting expanded project information and deal statistics to evaluate and price this ${roleCategory} mandate.`,
+          ndaAccepted: true,
+        }),
+      });
+      if (res.ok) {
+        setNetworkBanner(
+          `Information request sent to the Building Owner for ${provider.name}. Project details unlock once approved.`
+        );
+        await loadProvider(selectedProviderId);
+      }
+    } finally {
+      setRequestingAccessProjectId(null);
+    }
+  }
 
   function openBidComposer(opp: ProviderOpportunity) {
     setBiddingOpp(opp);
@@ -881,23 +915,54 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
             filteredOpportunities.map((opp) => {
               const isComposing = biddingOpp?.requirement.id === opp.requirement.id;
               const isLender = opp.requirement.category === "LENDER";
+              const pm = opp.project.privacyMeta;
+              const vis = pm?.visibleFields ?? {
+                ownerName: true,
+                projectName: true,
+                address: true,
+                detailedStats: true,
+                operatingFinancials: true,
+              };
+              const isRestricted =
+                !vis.ownerName || !vis.projectName || !vis.address || !vis.detailedStats;
               const fsr =
-                opp.project.lotAreaSqFt && opp.project.lotAreaSqFt > 0
+                vis.detailedStats && opp.project.lotAreaSqFt && opp.project.lotAreaSqFt > 0
                   ? (opp.project.squareFeet / opp.project.lotAreaSqFt).toFixed(1)
                   : null;
 
               return (
                 <article key={opp.requirement.id} className="arch-card rounded-xl overflow-hidden">
                   <div className="p-5 space-y-4">
-                    {/* Band 1: Project & Mandate Title + Primary Action */}
+                    {/* Band 1: Project & Mandate Title + Privacy Tier + Primary Action */}
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <h2 className="text-lg font-semibold text-ink tracking-tight leading-snug">
                             {opp.project.name}
                           </h2>
+                          {pm?.accessTier === "ENGAGED" ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-pine text-white font-semibold text-[10px]">
+                              <CheckCircle2 className="w-3 h-3" />
+                              Engaged · Full Data
+                            </span>
+                          ) : pm?.accessTier === "INFO_APPROVED" ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-pine-soft text-pine font-semibold text-[10px]">
+                              <CheckCircle2 className="w-3 h-3" />
+                              Info Unlocked
+                            </span>
+                          ) : pm?.requestStatus === "PENDING" ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-brass-soft text-brass border border-[#e4d3b3] font-semibold text-[10px]">
+                              <Lock className="w-3 h-3" />
+                              Info Request Pending
+                            </span>
+                          ) : isRestricted ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-subtle text-ink-secondary border border-hairline font-medium text-[10px]">
+                              <EyeOff className="w-3 h-3 text-pine" />
+                              {!vis.projectName ? "Blind Teaser" : "Summary Listing"}
+                            </span>
+                          ) : null}
                           {opp.invitation && <StatusBadge status={opp.invitation.status} />}
-                          {opp.project.statsVerifiedFromDocs && (
+                          {vis.detailedStats && opp.project.statsVerifiedFromDocs && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-pine-soft text-pine font-medium text-[10px]">
                               <CheckCircle2 className="w-3 h-3" />
                               Doc-Verified
@@ -909,7 +974,13 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
                           <span className="text-ink-muted">·</span>
                           <span className="inline-flex items-center gap-1 text-ink-muted">
                             <MapPin className="w-3 h-3" />
-                            {opp.project.city}, {opp.project.region}
+                            {vis.address && opp.project.address
+                              ? `${opp.project.address}, ${opp.project.city}, ${opp.project.region}`
+                              : `${opp.project.city}, ${opp.project.region}`}
+                          </span>
+                          <span className="text-ink-muted">·</span>
+                          <span className="text-ink-muted">
+                            {vis.ownerName ? opp.project.sponsorName : "Confidential Owner"}
                           </span>
                           <span className="text-ink-muted">·</span>
                           <span className="text-ink-muted">
@@ -920,7 +991,22 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
                         </p>
                       </div>
 
-                      <div className="shrink-0">
+                      <div className="shrink-0 flex flex-wrap items-center gap-2">
+                        {isRestricted && pm?.requestStatus !== "PENDING" && !opp.existingBid && (
+                          <button
+                            type="button"
+                            disabled={requestingAccessProjectId === opp.project.id}
+                            onClick={() =>
+                              requestProjectInfoAccess(opp.project.id, opp.requirement.category)
+                            }
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold bg-surface text-pine border border-pine hover:bg-pine-soft disabled:opacity-50 transition-colors"
+                          >
+                            <Lock className="w-3.5 h-3.5" />
+                            {requestingAccessProjectId === opp.project.id
+                              ? "Requesting..."
+                              : "Request Project Info"}
+                          </button>
+                        )}
                         {opp.existingBid ? (
                           <div className="flex sm:flex-col items-end gap-1">
                             <StatusBadge status={opp.existingBid.status} />
@@ -955,39 +1041,64 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-lg bg-canvas border border-hairline">
                       <div>
                         <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted block">
-                          {isLender ? "Requested Debt" : "Project Value"}
+                          {vis.detailedStats
+                            ? isLender
+                              ? "Requested Debt"
+                              : "Project Value"
+                            : "Est. Value Band"}
                         </span>
                         <span className="mt-0.5 text-sm font-mono font-semibold text-ink block tabular-nums">
-                          {isLender && opp.project.loanAmount > 0
-                            ? formatCurrency(opp.project.loanAmount, "CAD", true)
-                            : formatCurrency(opp.project.purchasePrice, "CAD", true)}
+                          {vis.detailedStats
+                            ? isLender && opp.project.loanAmount > 0
+                              ? formatCurrency(opp.project.loanAmount, "CAD", true)
+                              : formatCurrency(opp.project.purchasePrice, "CAD", true)
+                            : pm?.priceBand || "Confidential"}
                         </span>
-                        {isLender && opp.project.purchasePrice > 0 && opp.project.loanAmount > 0 && (
-                          <span className="text-[11px] font-mono text-ink-muted">
-                            {Math.round((opp.project.loanAmount / opp.project.purchasePrice) * 100)}% LTV ·{" "}
-                            {formatCurrency(opp.project.purchasePrice, "CAD", true)} value
-                          </span>
-                        )}
+                        {vis.detailedStats &&
+                          isLender &&
+                          opp.project.purchasePrice > 0 &&
+                          opp.project.loanAmount > 0 && (
+                            <span className="text-[11px] font-mono text-ink-muted">
+                              {Math.round((opp.project.loanAmount / opp.project.purchasePrice) * 100)}% LTV ·{" "}
+                              {formatCurrency(opp.project.purchasePrice, "CAD", true)} value
+                            </span>
+                          )}
                       </div>
 
                       <div className="sm:border-l sm:border-hairline sm:pl-3.5">
                         <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted block">
-                          Building & NOI
+                          {vis.detailedStats ? "Building & NOI" : "Approx. Size"}
                         </span>
-                        <span className="mt-0.5 text-xs font-mono font-semibold text-ink block">
-                          {opp.project.squareFeet.toLocaleString("en-CA")} SF
-                          {opp.project.storeys ? ` · ${opp.project.storeys}F` : ""}
-                          {fsr ? ` · ${fsr}x` : ""}
-                        </span>
-                        <span className="text-[11px] font-mono text-ink-muted block truncate">
-                          {opp.project.inPlaceNoi
-                            ? `NOI ${formatCurrency(opp.project.inPlaceNoi, "CAD", true)}`
-                            : opp.project.zoningCode || "Specs attached"}
-                          {opp.project.occupancyPct !== null &&
-                          opp.project.occupancyPct !== undefined
-                            ? ` · ${opp.project.occupancyPct.toFixed(1)}% occ`
-                            : ""}
-                        </span>
+                        {vis.detailedStats ? (
+                          <>
+                            <span className="mt-0.5 text-xs font-mono font-semibold text-ink block">
+                              {opp.project.squareFeet.toLocaleString("en-CA")} SF
+                              {opp.project.storeys ? ` · ${opp.project.storeys}F` : ""}
+                              {fsr ? ` · ${fsr}x` : ""}
+                            </span>
+                            <span className="text-[11px] font-mono text-ink-muted block truncate">
+                              {vis.operatingFinancials && opp.project.inPlaceNoi
+                                ? `NOI ${formatCurrency(opp.project.inPlaceNoi, "CAD", true)}`
+                                : !vis.operatingFinancials
+                                  ? "Full financials on engagement"
+                                  : opp.project.zoningCode || "Specs attached"}
+                              {vis.operatingFinancials &&
+                              opp.project.occupancyPct !== null &&
+                              opp.project.occupancyPct !== undefined
+                                ? ` · ${opp.project.occupancyPct.toFixed(1)}% occ`
+                                : ""}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="mt-0.5 text-xs font-mono font-semibold text-ink block">
+                              {pm?.areaBand || "Confidential"}
+                            </span>
+                            <span className="text-[11px] text-ink-muted block">
+                              Detailed stats on info approval
+                            </span>
+                          </>
+                        )}
                       </div>
 
                       <div className="sm:border-l sm:border-hairline sm:pl-3.5">
@@ -1046,11 +1157,42 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
                   {/* Discipline-Filtered Relevant Information Package from Project Owner */}
                   {(() => {
                     const docs = opp.relevantDocuments ?? [];
+                    const lockedCount = opp.lockedDocumentCount ?? 0;
                     const readyDocs = docs.filter((d) => d.status !== "REQUESTED").length;
                     const isDocsExpanded = expandedDocsReqId === opp.requirement.id;
                     const disciplineLabel =
                       SERVICE_CATEGORIES[opp.requirement.category as ServiceCategory]?.shortLabel ??
                       opp.requirement.category;
+
+                    if (lockedCount > 0 && docs.length === 0) {
+                      return (
+                        <div className="border-t border-hairline bg-canvas/70 px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <span className="inline-flex items-center gap-2 text-ink-secondary">
+                            <Lock className="w-3.5 h-3.5 text-brass shrink-0" />
+                            <span>
+                              <strong className="text-ink">{lockedCount} confidential {disciplineLabel} file{lockedCount === 1 ? "" : "s"}</strong>{" "}
+                              locked by Building Owner —{" "}
+                              {pm?.requestStatus === "PENDING"
+                                ? "awaiting owner approval of your information request."
+                                : "request project info to unlock deal files."}
+                            </span>
+                          </span>
+                          {pm?.requestStatus !== "PENDING" && (
+                            <button
+                              type="button"
+                              disabled={requestingAccessProjectId === opp.project.id}
+                              onClick={() =>
+                                requestProjectInfoAccess(opp.project.id, opp.requirement.category)
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold bg-pine text-white hover:bg-pine-hover disabled:opacity-50"
+                            >
+                              <Lock className="w-3 h-3" />
+                              Request Project Info
+                            </button>
+                          )}
+                        </div>
+                      );
+                    }
 
                     return (
                       <div className="border-t border-hairline bg-canvas/55">

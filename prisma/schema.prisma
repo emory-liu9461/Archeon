@@ -47,6 +47,14 @@ model Project {
   autoRouteDeliverables      Boolean              @default(true)
   defaultFileAccess          String               @default("DISCIPLINE_SCOPED") // DISCIPLINE_SCOPED | ALL_PARTIES | OWNER_ONLY
 
+  // Building Owner Market Privacy & Staged Disclosure Settings
+  marketDisclosureLevel      String               @default("ANONYMOUS_TEASER") // ANONYMOUS_TEASER | SUMMARY_LISTING | FULL_PUBLIC | CUSTOM
+  showOwnerNameToMarket      Boolean              @default(false)
+  showProjectNameToMarket    Boolean              @default(false)
+  showAddressToMarket        Boolean              @default(false)
+  showDetailedStatsToMarket  Boolean              @default(false)
+  infoRequestUnlockLevel     String               @default("PROJECT_DETAILS") // PROJECT_DETAILS | FULL_DATA
+
   dealType                   String               // ACQUISITION | REFINANCE | GROUND_UP_DEVELOPMENT | VALUE_ADD_REHAB | DISPOSITION
   assetClass                 String               // MULTIFAMILY | INDUSTRIAL | OFFICE | RETAIL | MIXED_USE | HOSPITALITY | SELF_STORAGE | DATA_CENTER
   propertyCategory           String               @default("EXISTING_COMMERCIAL") // EXISTING_COMMERCIAL | INDUSTRIAL | LAND_FOR_DEVELOPMENT | MULTIFAMILY_EXISTING | VALUE_ADD_CONVERSION
@@ -80,6 +88,7 @@ model Project {
   documents                  ProjectDocument[]
   interPartyRequests         InterPartyRequest[]
   portfolioRecords           PortfolioRecord[]
+  accessRequests             ProjectAccessRequest[]
 }
 
 model ServiceRequirement {
@@ -141,6 +150,7 @@ model Provider {
   invitations           RfpInvitation[]
   bids                  Bid[]
   user                  User?
+  accessRequests        ProjectAccessRequest[]
 }
 
 model RfpInvitation {
@@ -287,5 +297,25 @@ model PortfolioRecord {
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 }
+
+model ProjectAccessRequest {
+  id             String    @id @default(cuid())
+  projectId      String
+  project        Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  providerId     String?
+  provider       Provider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  requesterName  String
+  requesterFirm  String
+  requesterRole  String?   // ServiceCategory
+  requesterEmail String?
+  message        String?
+  ndaAccepted    Boolean   @default(true)
+  status         String    @default("PENDING") // PENDING | APPROVED | DECLINED
+  grantedLevel   String    @default("INFO_APPROVED") // INFO_APPROVED | FULL_DATA
+  ownerNote      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
 
 

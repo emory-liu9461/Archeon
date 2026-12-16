@@ -45,6 +45,9 @@ export default async function ProjectDetailPage({
       portfolioRecords: {
         orderBy: { createdAt: "desc" },
       },
+      accessRequests: {
+        orderBy: { createdAt: "desc" },
+      },
     },
   });
 

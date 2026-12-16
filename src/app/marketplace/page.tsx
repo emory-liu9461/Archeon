@@ -12,6 +12,8 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  EyeOff,
+  Lock,
   MapPin,
   Plus,
   Search,
@@ -33,6 +35,7 @@ import {
   parseJsonArray,
   type ServiceCategory,
 } from "@/lib/constants";
+import type { PrivacyViewMetadata } from "@/lib/project-privacy";
 import { CategoryTag, StatusBadge } from "@/components/ui";
 import { useAuth } from "@/components/AuthProvider";
 import type { SerializedProvider } from "@/components/project/types";
@@ -56,6 +59,7 @@ interface MarketplaceProject {
   name: string;
   sponsorName: string;
   sponsorContact: string;
+  address?: string;
   dealType: string;
   assetClass: string;
   propertyCategory: string;
@@ -70,6 +74,7 @@ interface MarketplaceProject {
   targetCloseDate: string;
   description: string;
   requirements: MarketplaceRequirement[];
+  privacyMeta?: PrivacyViewMetadata;
 }
 
 type MarketplaceView = "providers" | "projects";
@@ -110,6 +115,17 @@ function MarketplaceContent() {
 
   // Expanded project mandates details
   const [expandedProjectId, setExpandedProjectId] = useState<string | null>(null);
+
+  // Staged Information Request form state (for Blind Teaser / Redacted projects)
+  const [requestingInfoProjId, setRequestingInfoProjId] = useState<string | null>(null);
+  const [reqName, setReqName] = useState("");
+  const [reqFirm, setReqFirm] = useState("");
+  const [reqEmail, setReqEmail] = useState("");
+  const [reqRole, setReqRole] = useState<string>("LENDER");
+  const [reqMessage, setReqMessage] = useState("");
+  const [reqNda, setReqNda] = useState(true);
+  const [submittingInfoReq, setSubmittingInfoReq] = useState(false);
+  const [infoReqFeedback, setInfoReqFeedback] = useState<string | null>(null);
 
   // Quick "Invite to Project" inline picker on Provider cards (Owner side)
   const [invitingProviderId, setInvitingProviderId] = useState<string | null>(null);
@@ -154,7 +170,7 @@ function MarketplaceContent() {
   const fetchProjects = useCallback(async () => {
     setLoadingProjects(true);
     try {
-      const res = await fetch("/api/projects", { cache: "no-store" });
+      const res = await fetch("/api/projects?audience=market", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         setProjects(data.projects ?? []);
@@ -168,6 +184,47 @@ function MarketplaceContent() {
     fetchProviders();
     fetchProjects();
   }, [fetchProviders, fetchProjects]);
+
+  function openInfoRequestForm(projId: string) {
+    setRequestingInfoProjId(requestingInfoProjId === projId ? null : projId);
+    setReqName(user?.name || "");
+    setReqFirm(user?.organizationName || "");
+    setReqEmail(user?.email || "");
+    setReqRole(user?.providerCategory || "LENDER");
+    setReqMessage("");
+    setReqNda(true);
+    setInfoReqFeedback(null);
+  }
+
+  async function handleSubmitInfoRequest(e: React.FormEvent, projId: string) {
+    e.preventDefault();
+    if (!reqName.trim() || !reqFirm.trim()) return;
+    setSubmittingInfoReq(true);
+    try {
+      const res = await fetch(`/api/projects/${projId}/access-requests`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          providerId: user?.providerId ?? null,
+          requesterName: reqName.trim(),
+          requesterFirm: reqFirm.trim(),
+          requesterRole: reqRole,
+          requesterEmail: reqEmail.trim() || null,
+          message: reqMessage.trim() || null,
+          ndaAccepted: reqNda,
+        }),
+      });
+      if (res.ok) {
+        setRequestingInfoProjId(null);
+        setInfoReqFeedback(
+          "Information request sent to the Building Owner. Once approved in their Privacy settings, project details will unlock."
+        );
+        await fetchProjects();
+      }
+    } finally {
+      setSubmittingInfoReq(false);
+    }
+  }
 
   const dealTypeMap = useMemo(
     () => Object.fromEntries(DEAL_TYPES.map((d) => [d.value, d.shortLabel])),
@@ -829,6 +886,22 @@ function MarketplaceContent() {
             )}
           </div>
 
+          {infoReqFeedback && (
+            <div className="flex items-center justify-between gap-2 text-xs text-pine bg-pine-soft px-4 py-2.5 rounded-lg border border-[#c3dad2]">
+              <span className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                {infoReqFeedback}
+              </span>
+              <button
+                type="button"
+                onClick={() => setInfoReqFeedback(null)}
+                className="text-pine hover:underline"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
           {loadingProjects ? (
             <div className="py-12 text-center text-sm text-ink-muted">
               Loading active Canadian owner projects...
@@ -847,8 +920,19 @@ function MarketplaceContent() {
               {filteredProjects.map((proj) => {
                 const daysLeft = daysUntil(proj.targetCloseDate);
                 const isExpanded = expandedProjectId === proj.id;
+                const pm = proj.privacyMeta;
+                const vis = pm?.visibleFields ?? {
+                  ownerName: true,
+                  projectName: true,
+                  address: true,
+                  detailedStats: true,
+                  operatingFinancials: true,
+                };
+                const isRestricted =
+                  !vis.ownerName || !vis.projectName || !vis.address || !vis.detailedStats;
+                const isRequestingThis = requestingInfoProjId === proj.id;
                 const ltv =
-                  proj.purchasePrice > 0 && proj.loanAmount > 0
+                  vis.detailedStats && proj.purchasePrice > 0 && proj.loanAmount > 0
                     ? Math.round((proj.loanAmount / proj.purchasePrice) * 100)
                     : 0;
 
@@ -857,15 +941,43 @@ function MarketplaceContent() {
                     key={proj.id}
                     className="arch-card arch-card-hover rounded-xl p-5 space-y-4"
                   >
-                    {/* Band 1: Project Owner + Project Name + CTA */}
+                    {/* Band 1: Privacy Tier + Project Owner + Project Title + CTA */}
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                       <div className="space-y-1.5 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-pine-soft text-pine">
-                            <Users className="w-3 h-3" />
-                            Owner: {proj.sponsorName}
-                          </span>
-                          <span className="text-xs text-ink-muted">{proj.sponsorContact}</span>
+                          {pm?.accessTier === "ENGAGED" ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-pine text-white">
+                              <ShieldCheck className="w-3 h-3" />
+                              Engaged · Full Data
+                            </span>
+                          ) : pm?.accessTier === "INFO_APPROVED" ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-pine-soft text-pine">
+                              <CheckCircle2 className="w-3 h-3" />
+                              Info Unlocked
+                            </span>
+                          ) : pm?.requestStatus === "PENDING" ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-brass-soft text-brass border border-[#e4d3b3]">
+                              <Clock className="w-3 h-3" />
+                              Info Request Pending
+                            </span>
+                          ) : isRestricted ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-subtle text-ink-secondary border border-hairline">
+                              <EyeOff className="w-3 h-3 text-pine" />
+                              {!vis.projectName ? "Blind Market Teaser" : "Summary Listing"}
+                            </span>
+                          ) : null}
+
+                          {vis.ownerName ? (
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-pine-soft text-pine">
+                              <Users className="w-3 h-3" />
+                              Owner: {proj.sponsorName}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-0.5 rounded-full bg-canvas border border-hairline text-ink-muted">
+                              <Lock className="w-3 h-3" />
+                              Owner Confidential
+                            </span>
+                          )}
                           <StatusBadge status={proj.status} />
                         </div>
 
@@ -876,7 +988,9 @@ function MarketplaceContent() {
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-secondary">
                           <span className="inline-flex items-center gap-1 text-ink-muted">
                             <MapPin className="w-3.5 h-3.5" />
-                            {proj.city}, {proj.region}
+                            {vis.address && proj.address
+                              ? `${proj.address}, ${proj.city}, ${proj.region}`
+                              : `${proj.city}, ${proj.region}${!vis.address ? " (Exact address hidden)" : ""}`}
                           </span>
                           <span className="text-ink-muted">·</span>
                           <span>{assetClassMap[proj.assetClass] ?? proj.assetClass}</span>
@@ -886,54 +1000,173 @@ function MarketplaceContent() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <Link
-                          href="/provider"
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover transition-colors shadow-xs"
-                        >
-                          <Send className="w-3.5 h-3.5" />
-                          Submit Proposal
-                        </Link>
-                        <Link
-                          href={`/projects/${proj.id}`}
-                          className="inline-flex items-center gap-1 px-3 py-2 rounded-md text-xs font-medium bg-surface border border-hairline text-ink hover:border-border-strong"
-                        >
-                          Project Details
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </Link>
+                        {isRestricted && pm?.requestStatus !== "PENDING" && (
+                          <button
+                            type="button"
+                            onClick={() => openInfoRequestForm(proj.id)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover transition-colors shadow-xs"
+                          >
+                            <Lock className="w-3.5 h-3.5" />
+                            {isRequestingThis ? "Close Request" : "Request Project Info"}
+                          </button>
+                        )}
+                        {(!isRestricted || pm?.accessTier === "INFO_APPROVED" || pm?.accessTier === "ENGAGED") && (
+                          <Link
+                            href="/provider"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover transition-colors shadow-xs"
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                            Submit Proposal
+                          </Link>
+                        )}
+                        {(!isRestricted || user?.role === "PROJECT_OWNER") && (
+                          <Link
+                            href={`/projects/${proj.id}`}
+                            className="inline-flex items-center gap-1 px-3 py-2 rounded-md text-xs font-medium bg-surface border border-hairline text-ink hover:border-border-strong"
+                          >
+                            {user?.role === "PROJECT_OWNER" ? "Owner Workspace" : "Project Details"}
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        )}
                       </div>
                     </div>
 
-                    {/* Band 2: Highlighted Key Terms Strip */}
+                    {/* Inline Request Project Info Form */}
+                    {isRequestingThis && (
+                      <form
+                        onSubmit={(e) => handleSubmitInfoRequest(e, proj.id)}
+                        className="p-4 rounded-lg bg-canvas border border-pine/40 space-y-3"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="text-xs font-semibold text-ink">
+                              Request Expanded Project Information
+                            </p>
+                            <p className="text-[11px] text-ink-muted">
+                              The Building Owner will review your request to unlock project name,
+                              owner identity, street address, and deal statistics. Full data unlocks
+                              upon engagement.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setRequestingInfoProjId(null)}
+                            className="text-xs text-ink-muted hover:text-ink"
+                          >
+                            Close
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                          <input
+                            required
+                            value={reqName}
+                            onChange={(e) => setReqName(e.target.value)}
+                            placeholder="Your full name"
+                            className="px-2.5 py-1.5 text-xs rounded border border-hairline bg-surface text-ink"
+                          />
+                          <input
+                            required
+                            value={reqFirm}
+                            onChange={(e) => setReqFirm(e.target.value)}
+                            placeholder="Your firm name"
+                            className="px-2.5 py-1.5 text-xs rounded border border-hairline bg-surface text-ink"
+                          />
+                          <select
+                            value={reqRole}
+                            onChange={(e) => setReqRole(e.target.value)}
+                            className="px-2.5 py-1.5 text-xs rounded border border-hairline bg-surface text-ink"
+                          >
+                            {SERVICE_CATEGORY_LIST.map((c) => (
+                              <option key={c.value} value={c.value}>
+                                {c.shortLabel}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="email"
+                            value={reqEmail}
+                            onChange={(e) => setReqEmail(e.target.value)}
+                            placeholder="Work email (optional)"
+                            className="px-2.5 py-1.5 text-xs rounded border border-hairline bg-surface text-ink"
+                          />
+                        </div>
+
+                        <input
+                          value={reqMessage}
+                          onChange={(e) => setReqMessage(e.target.value)}
+                          placeholder="Brief note to the building owner (e.g. relevant Canadian track record or mandate interest)..."
+                          className="w-full px-2.5 py-1.5 text-xs rounded border border-hairline bg-surface text-ink"
+                        />
+
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label className="inline-flex items-center gap-2 text-xs text-ink-secondary cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={reqNda}
+                              onChange={(e) => setReqNda(e.target.checked)}
+                              className="accent-pine rounded"
+                            />
+                            I agree to treat unlocked owner and building details as confidential.
+                          </label>
+                          <button
+                            type="submit"
+                            disabled={submittingInfoReq}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover disabled:opacity-50"
+                          >
+                            <Send className="w-3 h-3" />
+                            {submittingInfoReq ? "Submitting..." : "Send Info Request"}
+                          </button>
+                        </div>
+                      </form>
+                    )}
+
+                    {/* Band 2: Highlighted Key Terms Strip (Respects Detailed Stats Privacy) */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-lg bg-canvas border border-hairline">
                       <div>
                         <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted block">
-                          Project Value
+                          {vis.detailedStats ? "Project Value" : "Est. Value Band"}
                         </span>
                         <span className="mt-0.5 text-sm font-mono font-semibold text-ink block tabular-nums">
-                          {formatCurrency(proj.purchasePrice, "CAD", true)}
+                          {vis.detailedStats
+                            ? formatCurrency(proj.purchasePrice, "CAD", true)
+                            : pm?.priceBand || "Confidential"}
                         </span>
                       </div>
 
                       <div className="sm:border-l sm:border-hairline sm:pl-3.5">
                         <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted block">
-                          Target Debt
+                          {vis.detailedStats ? "Target Debt" : "Approx. Size"}
                         </span>
                         <span className="mt-0.5 text-sm font-mono font-semibold text-ink block tabular-nums">
-                          {proj.loanAmount > 0
-                            ? `${formatCurrency(proj.loanAmount, "CAD", true)} (${ltv}%)`
-                            : "All-Cash"}
+                          {vis.detailedStats
+                            ? proj.loanAmount > 0
+                              ? `${formatCurrency(proj.loanAmount, "CAD", true)} (${ltv}%)`
+                              : "All-Cash"
+                            : pm?.areaBand || "Confidential"}
                         </span>
                       </div>
 
                       <div className="sm:border-l sm:border-hairline sm:pl-3.5">
                         <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted block">
-                          Building & NOI
+                          Building &amp; NOI
                         </span>
                         <span className="mt-0.5 text-xs font-mono font-semibold text-ink block">
-                          {proj.squareFeet.toLocaleString("en-CA")} SF
-                          {proj.inPlaceNoi
-                            ? ` · ${formatCurrency(proj.inPlaceNoi, "CAD", true)} NOI`
-                            : ""}
+                          {vis.detailedStats ? (
+                            <>
+                              {proj.squareFeet.toLocaleString("en-CA")} SF
+                              {vis.operatingFinancials && proj.inPlaceNoi
+                                ? ` · ${formatCurrency(proj.inPlaceNoi, "CAD", true)} NOI`
+                                : !vis.operatingFinancials
+                                  ? " · NOI on engagement"
+                                  : ""}
+                            </>
+                          ) : (
+                            <span className="text-ink-muted font-sans font-normal inline-flex items-center gap-1">
+                              <Lock className="w-3 h-3" />
+                              Shared on info approval
+                            </span>
+                          )}
                         </span>
                       </div>
 

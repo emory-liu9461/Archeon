@@ -4,6 +4,11 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { generateServiceBlueprint } from "@/lib/service-blueprint";
 import { generateDefaultProjectDocuments } from "@/lib/information-exchange";
+import {
+  inferDisclosureLevelFromFlags,
+  redactProjectForViewer,
+  type ViewerAccessTier,
+} from "@/lib/project-privacy";
 import type { AssetClass, DealType } from "@/lib/constants";
 
 const createProjectSchema = z.object({
@@ -44,6 +49,14 @@ const createProjectSchema = z.object({
   occupancyPct: z.coerce.number().min(0).max(100).nullable().optional(),
   waltYears: z.coerce.number().min(0).nullable().optional(),
   statsVerifiedFromDocs: z.boolean().optional(),
+  marketDisclosureLevel: z
+    .enum(["ANONYMOUS_TEASER", "SUMMARY_LISTING", "FULL_PUBLIC", "CUSTOM"])
+    .optional(),
+  showOwnerNameToMarket: z.boolean().optional(),
+  showProjectNameToMarket: z.boolean().optional(),
+  showAddressToMarket: z.boolean().optional(),
+  showDetailedStatsToMarket: z.boolean().optional(),
+  infoRequestUnlockLevel: z.enum(["PROJECT_DETAILS", "FULL_DATA"]).optional(),
   targetCloseDate: z.string(),
   description: z.string().min(10),
   specialFlags: z.array(z.string()).default([]),
@@ -74,21 +87,85 @@ const ASSET_FALLBACK_IMAGES: Record<string, string> = {
   DATA_CENTER: "/images/dallas-industrial.jpg",
 };
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    const url = new URL(req.url);
+    const audience = url.searchParams.get("audience"); // "market" applies Building Owner privacy redaction
+    const queryProviderId = url.searchParams.get("providerId");
+    const currentUser = await getCurrentUser();
+    const viewerProviderId = queryProviderId || currentUser?.providerId || null;
+
     const projects = await prisma.project.findMany({
       orderBy: { createdAt: "desc" },
       include: {
         requirements: {
           include: {
             bids: { select: { id: true, status: true, providerId: true } },
-            invitations: { select: { id: true, status: true } },
+            invitations: { select: { id: true, status: true, providerId: true } },
           },
         },
         milestones: { select: { id: true, status: true } },
+        accessRequests: {
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            providerId: true,
+            requesterFirm: true,
+            requesterEmail: true,
+            status: true,
+            grantedLevel: true,
+          },
+        },
       },
     });
-    return NextResponse.json({ projects });
+
+    const shouldRedact =
+      audience === "market" ||
+      (audience !== "owner" && currentUser?.role === "SERVICE_PROVIDER");
+
+    const responseProjects = projects.map((proj) => {
+      if (!shouldRedact) {
+        return redactProjectForViewer(proj, { accessTier: "OWNER" });
+      }
+
+      // Check this provider's exact disclosure tier on this project
+      let isEngaged = false;
+      let isInvited = false;
+      if (viewerProviderId) {
+        for (const r of proj.requirements) {
+          if (r.bids.some((b) => b.providerId === viewerProviderId && b.status === "AWARDED")) {
+            isEngaged = true;
+          }
+          if (r.invitations.some((inv) => inv.providerId === viewerProviderId)) {
+            isInvited = true;
+          }
+        }
+      }
+
+      const matchingReq = proj.accessRequests.find(
+        (ar) =>
+          (viewerProviderId && ar.providerId === viewerProviderId) ||
+          (currentUser?.email && ar.requesterEmail === currentUser.email)
+      );
+
+      let accessTier: ViewerAccessTier = "MARKET";
+      if (isEngaged) {
+        accessTier = "ENGAGED";
+      } else if (matchingReq?.status === "APPROVED" || isInvited) {
+        accessTier = "INFO_APPROVED";
+      }
+
+      return redactProjectForViewer(proj, {
+        accessTier,
+        requestStatus: (matchingReq?.status as "PENDING" | "APPROVED" | "DECLINED") ?? "NONE",
+        grantedLevel:
+          matchingReq?.status === "APPROVED"
+            ? (matchingReq.grantedLevel as "INFO_APPROVED" | "FULL_DATA")
+            : null,
+      });
+    });
+
+    return NextResponse.json({ projects: responseProjects });
   } catch (error) {
     console.error("GET /api/projects error:", error);
     return NextResponse.json({ error: "Failed to fetch projects" }, { status: 500 });
@@ -129,6 +206,19 @@ export async function POST(req: Request) {
       0
     );
 
+    const showOwnerNameToMarket = data.showOwnerNameToMarket ?? false;
+    const showProjectNameToMarket = data.showProjectNameToMarket ?? false;
+    const showAddressToMarket = data.showAddressToMarket ?? false;
+    const showDetailedStatsToMarket = data.showDetailedStatsToMarket ?? false;
+    const marketDisclosureLevel =
+      data.marketDisclosureLevel ??
+      inferDisclosureLevelFromFlags({
+        showOwnerNameToMarket,
+        showProjectNameToMarket,
+        showAddressToMarket,
+        showDetailedStatsToMarket,
+      });
+
     const currentUser = await getCurrentUser();
     const project = await prisma.project.create({
       data: {
@@ -137,6 +227,12 @@ export async function POST(req: Request) {
         sponsorName: data.sponsorName,
         sponsorContact: data.sponsorContact,
         ownerUserId: currentUser?.id ?? null,
+        marketDisclosureLevel,
+        showOwnerNameToMarket,
+        showProjectNameToMarket,
+        showAddressToMarket,
+        showDetailedStatsToMarket,
+        infoRequestUnlockLevel: data.infoRequestUnlockLevel ?? "PROJECT_DETAILS",
         dealType: data.dealType,
         assetClass: data.assetClass,
         propertyCategory: data.propertyCategory,

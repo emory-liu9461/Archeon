@@ -174,6 +174,23 @@ export interface SerializedPortfolioRecord {
   updatedAt: string;
 }
 
+export interface SerializedAccessRequest {
+  id: string;
+  projectId: string;
+  providerId: string | null;
+  requesterName: string;
+  requesterFirm: string;
+  requesterRole: string | null;
+  requesterEmail: string | null;
+  message: string | null;
+  ndaAccepted: boolean;
+  status: string; // PENDING | APPROVED | DECLINED
+  grantedLevel: string; // INFO_APPROVED | FULL_DATA
+  ownerNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface SerializedProject {
   id: string;
   code: string;
@@ -189,6 +206,12 @@ export interface SerializedProject {
   allowPmUploads: boolean;
   autoRouteDeliverables: boolean;
   defaultFileAccess: string;
+  marketDisclosureLevel?: string;
+  showOwnerNameToMarket?: boolean;
+  showProjectNameToMarket?: boolean;
+  showAddressToMarket?: boolean;
+  showDetailedStatsToMarket?: boolean;
+  infoRequestUnlockLevel?: string;
   dealType: string;
   assetClass: string;
   propertyCategory: string;
@@ -219,6 +242,7 @@ export interface SerializedProject {
   documents: SerializedProjectDocument[];
   interPartyRequests: SerializedInterPartyRequest[];
   portfolioRecords: SerializedPortfolioRecord[];
+  accessRequests?: SerializedAccessRequest[];
 }
 
 export interface SerializedMatchResult {

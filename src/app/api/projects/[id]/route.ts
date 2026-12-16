@@ -39,6 +39,9 @@ export async function GET(
         portfolioRecords: {
           orderBy: { createdAt: "desc" },
         },
+        accessRequests: {
+          orderBy: { createdAt: "desc" },
+        },
       },
     });
 
@@ -124,6 +127,32 @@ export async function PATCH(
     ) {
       updateData.defaultFileAccess = body.defaultFileAccess;
     }
+    if (
+      body.marketDisclosureLevel === "ANONYMOUS_TEASER" ||
+      body.marketDisclosureLevel === "SUMMARY_LISTING" ||
+      body.marketDisclosureLevel === "FULL_PUBLIC" ||
+      body.marketDisclosureLevel === "CUSTOM"
+    ) {
+      updateData.marketDisclosureLevel = body.marketDisclosureLevel;
+    }
+    if (typeof body.showOwnerNameToMarket === "boolean") {
+      updateData.showOwnerNameToMarket = body.showOwnerNameToMarket;
+    }
+    if (typeof body.showProjectNameToMarket === "boolean") {
+      updateData.showProjectNameToMarket = body.showProjectNameToMarket;
+    }
+    if (typeof body.showAddressToMarket === "boolean") {
+      updateData.showAddressToMarket = body.showAddressToMarket;
+    }
+    if (typeof body.showDetailedStatsToMarket === "boolean") {
+      updateData.showDetailedStatsToMarket = body.showDetailedStatsToMarket;
+    }
+    if (
+      body.infoRequestUnlockLevel === "PROJECT_DETAILS" ||
+      body.infoRequestUnlockLevel === "FULL_DATA"
+    ) {
+      updateData.infoRequestUnlockLevel = body.infoRequestUnlockLevel;
+    }
     if (typeof body.propertyManagerName === "string") {
       updateData.propertyManagerName = body.propertyManagerName.trim() || null;
     }
@@ -142,14 +171,19 @@ export async function PATCH(
     if (
       body.partyVisibilityMode !== undefined ||
       body.allowInterPartyContact !== undefined ||
-      body.defaultFileAccess !== undefined
+      body.defaultFileAccess !== undefined ||
+      body.marketDisclosureLevel !== undefined ||
+      body.showOwnerNameToMarket !== undefined ||
+      body.showProjectNameToMarket !== undefined ||
+      body.showAddressToMarket !== undefined ||
+      body.showDetailedStatsToMarket !== undefined
     ) {
       await prisma.dealNote.create({
         data: {
           projectId: id,
           authorName: updated.sponsorContact,
           authorRole: "SPONSOR",
-          content: `Updated governance settings: Party visibility = ${updated.partyVisibilityMode}, Direct inter-party contact = ${updated.allowInterPartyContact ? "Enabled" : "Disabled"}, Default file sharing = ${updated.defaultFileAccess}.`,
+          content: `Updated privacy & governance settings: Market disclosure = ${updated.marketDisclosureLevel}, Party visibility = ${updated.partyVisibilityMode}, Default file sharing = ${updated.defaultFileAccess}.`,
         },
       });
     }

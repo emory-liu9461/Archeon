@@ -13,9 +13,13 @@ import {
   ChevronDown,
   ChevronUp,
   Download,
+  Eye,
+  EyeOff,
   FileText,
   Link2,
+  Lock,
   MapPin,
+  Shield,
   Sparkles,
   Square,
   Upload,
@@ -38,6 +42,15 @@ import {
   getSuggestedDocumentTypesForCategory,
   type DocumentType,
 } from "@/lib/information-exchange";
+import {
+  MARKET_DISCLOSURE_PRESETS,
+  buildAnonymousTeaserTitle,
+  formatAreaBand,
+  formatPriceBand,
+  inferDisclosureLevelFromFlags,
+  type InfoRequestUnlockLevel,
+  type MarketDisclosureLevel,
+} from "@/lib/project-privacy";
 import { parseProjectDocumentText } from "@/lib/document-parser";
 import { CategoryTag, MatchScorePill, StatusBadge } from "@/components/ui";
 import { useAuth } from "@/components/AuthProvider";
@@ -130,6 +143,48 @@ export default function NewProjectPage() {
     "REZONING_REQUIRED",
     "CMHC_MLI_SELECT",
   ]);
+
+  // Building Owner Market Privacy & Staged Disclosure Settings (default: Blind Market Teaser)
+  const [marketDisclosureLevel, setMarketDisclosureLevel] =
+    useState<MarketDisclosureLevel>("ANONYMOUS_TEASER");
+  const [showOwnerNameToMarket, setShowOwnerNameToMarket] = useState(false);
+  const [showProjectNameToMarket, setShowProjectNameToMarket] = useState(false);
+  const [showAddressToMarket, setShowAddressToMarket] = useState(false);
+  const [showDetailedStatsToMarket, setShowDetailedStatsToMarket] = useState(false);
+  const [infoRequestUnlockLevel, setInfoRequestUnlockLevel] =
+    useState<InfoRequestUnlockLevel>("PROJECT_DETAILS");
+
+  function applyDisclosurePreset(presetVal: Exclude<MarketDisclosureLevel, "CUSTOM">) {
+    const preset = MARKET_DISCLOSURE_PRESETS.find((p) => p.value === presetVal);
+    if (!preset) return;
+    setMarketDisclosureLevel(presetVal);
+    setShowOwnerNameToMarket(preset.flags.showOwnerNameToMarket);
+    setShowProjectNameToMarket(preset.flags.showProjectNameToMarket);
+    setShowAddressToMarket(preset.flags.showAddressToMarket);
+    setShowDetailedStatsToMarket(preset.flags.showDetailedStatsToMarket);
+  }
+
+  function toggleMarketField(
+    field: "owner" | "projectName" | "address" | "detailedStats"
+  ) {
+    const next = {
+      showOwnerNameToMarket:
+        field === "owner" ? !showOwnerNameToMarket : showOwnerNameToMarket,
+      showProjectNameToMarket:
+        field === "projectName" ? !showProjectNameToMarket : showProjectNameToMarket,
+      showAddressToMarket:
+        field === "address" ? !showAddressToMarket : showAddressToMarket,
+      showDetailedStatsToMarket:
+        field === "detailedStats"
+          ? !showDetailedStatsToMarket
+          : showDetailedStatsToMarket,
+    };
+    setShowOwnerNameToMarket(next.showOwnerNameToMarket);
+    setShowProjectNameToMarket(next.showProjectNameToMarket);
+    setShowAddressToMarket(next.showAddressToMarket);
+    setShowDetailedStatsToMarket(next.showDetailedStatsToMarket);
+    setMarketDisclosureLevel(inferDisclosureLevelFromFlags(next));
+  }
 
   // Live matched blueprint & selected connections
   const [blueprint, setBlueprint] = useState<EnrichedBlueprintItem[]>([]);
@@ -383,6 +438,12 @@ export default function NewProjectPage() {
           occupancyPct: occupancyPct !== "" ? Number(occupancyPct) : null,
           waltYears: waltYears !== "" ? Number(waltYears) : null,
           statsVerifiedFromDocs: intakeFiles.length > 0,
+          marketDisclosureLevel,
+          showOwnerNameToMarket,
+          showProjectNameToMarket,
+          showAddressToMarket,
+          showDetailedStatsToMarket,
+          infoRequestUnlockLevel,
           targetCloseDate,
           description,
           specialFlags,
@@ -976,6 +1037,161 @@ export default function NewProjectPage() {
                   </button>
                 );
               })}
+            </div>
+          </section>
+
+          {/* 04 · Building Owner Privacy & Market Disclosure */}
+          <section className="arch-card rounded-xl p-6 space-y-4">
+            <div>
+              <span className="font-mono text-[11px] uppercase tracking-wider text-pine flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5" />
+                04 · Building Owner Privacy &amp; Market Disclosure
+              </span>
+              <h2 className="text-base font-semibold text-ink mt-0.5">
+                Choose how much the market sees before info approval &amp; engagement
+              </h2>
+              <p className="text-xs text-ink-secondary mt-0.5">
+                Start as private as a blind teaser (e.g. &ldquo;
+                {buildAnonymousTeaserTitle({
+                  city: city || "Toronto",
+                  assetClass,
+                  dealType,
+                })}
+                &rdquo;). More details unlock when you approve a provider&apos;s information
+                request, and full building &amp; financial data unlocks once they are engaged.
+              </p>
+            </div>
+
+            {/* 3 Quick Presets */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {MARKET_DISCLOSURE_PRESETS.map((preset) => {
+                const active = marketDisclosureLevel === preset.value;
+                return (
+                  <button
+                    key={preset.value}
+                    type="button"
+                    onClick={() => applyDisclosurePreset(preset.value)}
+                    className={`text-left p-3.5 rounded-lg border transition-all ${
+                      active
+                        ? "border-pine bg-pine-soft/60 ring-1 ring-pine/30"
+                        : "border-hairline bg-surface hover:border-border-strong"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-xs font-semibold text-ink">{preset.shortLabel}</span>
+                      {active && (
+                        <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-pine text-white">
+                          Selected
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-ink-secondary mt-1 leading-snug">
+                      {preset.description}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* 4 Granular Field Controls */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {[
+                {
+                  key: "owner" as const,
+                  label: "Owner Name",
+                  on: showOwnerNameToMarket,
+                },
+                {
+                  key: "projectName" as const,
+                  label: "Project Name",
+                  on: showProjectNameToMarket,
+                },
+                {
+                  key: "address" as const,
+                  label: "Street Address",
+                  on: showAddressToMarket,
+                },
+                {
+                  key: "detailedStats" as const,
+                  label: "Detailed Stats",
+                  on: showDetailedStatsToMarket,
+                },
+              ].map((toggle) => (
+                <button
+                  key={toggle.key}
+                  type="button"
+                  onClick={() => toggleMarketField(toggle.key)}
+                  className={`p-2.5 rounded-lg border text-left transition-colors flex items-center justify-between gap-2 ${
+                    toggle.on
+                      ? "bg-surface border-pine/50"
+                      : "bg-canvas border-hairline hover:border-border-strong"
+                  }`}
+                >
+                  <span className="text-xs font-medium text-ink">{toggle.label}</span>
+                  <span
+                    className={`inline-flex items-center gap-1 text-[10px] font-mono uppercase px-1.5 py-0.5 rounded font-semibold ${
+                      toggle.on ? "bg-pine-soft text-pine" : "bg-subtle text-ink-muted"
+                    }`}
+                  >
+                    {toggle.on ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                    {toggle.on ? "Shown" : "Hidden"}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            {/* Step-Up Unlock Setting + Live Market Preview */}
+            <div className="p-3.5 rounded-lg bg-canvas border border-hairline space-y-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-pine font-semibold flex items-center gap-1.5">
+                  <Shield className="w-3.5 h-3.5" />
+                  Live Market Preview (Unengaged Service Providers)
+                </span>
+                <select
+                  aria-label="Unlock level on approved info request"
+                  value={infoRequestUnlockLevel}
+                  onChange={(e) =>
+                    setInfoRequestUnlockLevel(e.target.value as InfoRequestUnlockLevel)
+                  }
+                  className="px-2.5 py-1 text-[11px] rounded border border-hairline bg-surface text-ink"
+                >
+                  <option value="PROJECT_DETAILS">
+                    On Info Approval: Unlock Name, Owner, Address &amp; Core Stats
+                  </option>
+                  <option value="FULL_DATA">
+                    On Info Approval: Unlock Full Data Immediately
+                  </option>
+                </select>
+              </div>
+              <div className="p-3 rounded-md bg-surface border border-hairline space-y-1 text-xs">
+                <p className="font-semibold text-ink">
+                  {showProjectNameToMarket
+                    ? name || "Untitled Project"
+                    : buildAnonymousTeaserTitle({
+                        city: city || "Toronto",
+                        assetClass,
+                        dealType,
+                      })}
+                </p>
+                <p className="text-[11px] text-ink-secondary">
+                  Owner:{" "}
+                  <strong className="text-ink">
+                    {showOwnerNameToMarket ? sponsorName : "Confidential Building Owner"}
+                  </strong>{" "}
+                  · Location:{" "}
+                  <strong className="text-ink">
+                    {showAddressToMarket
+                      ? `${address}, ${city}, ${region}`
+                      : `${city || "Toronto"}, ${region} (Address hidden)`}
+                  </strong>{" "}
+                  · Size:{" "}
+                  <strong className="font-mono text-ink">
+                    {showDetailedStatsToMarket
+                      ? `${formatCurrency(purchasePrice, "CAD", true)} · ${squareFeet.toLocaleString("en-CA")} SF`
+                      : `${formatPriceBand(purchasePrice)} · ${formatAreaBand(squareFeet)}`}
+                  </strong>
+                </p>
+              </div>
             </div>
           </section>
         </div>

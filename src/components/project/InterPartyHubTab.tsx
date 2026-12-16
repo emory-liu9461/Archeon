@@ -30,6 +30,14 @@ import {
   formatCategoryNames,
   type PartyVisibilityMode,
 } from "@/lib/interparty-routing";
+import {
+  MARKET_DISCLOSURE_PRESETS,
+  buildAnonymousTeaserTitle,
+  formatAreaBand,
+  formatPriceBand,
+  inferDisclosureLevelFromFlags,
+  type MarketDisclosureLevel,
+} from "@/lib/project-privacy";
 import { CategoryTag, StatusBadge } from "@/components/ui";
 import type { SerializedProject } from "./types";
 
@@ -51,6 +59,7 @@ interface ConnectedParty {
 export function InterPartyHubTab({ project, onRefresh }: InterPartyHubTabProps) {
   const [savingGovernance, setSavingGovernance] = useState(false);
   const [govFeedback, setGovFeedback] = useState<string | null>(null);
+  const [decidingReqId, setDecidingReqId] = useState<string | null>(null);
 
   // Property Manager inline assignment
   const [editingPm, setEditingPm] = useState(false);
@@ -68,6 +77,33 @@ export function InterPartyHubTab({ project, onRefresh }: InterPartyHubTabProps) 
   const [requestedDocType, setRequestedDocType] = useState("QS_COSTING_REPORT");
   const [sendingRequest, setSendingRequest] = useState(false);
   const [fulfillingId, setFulfillingId] = useState<string | null>(null);
+
+  async function decideAccessRequest(
+    reqId: string,
+    status: "APPROVED" | "DECLINED",
+    grantedLevel?: "INFO_APPROVED" | "FULL_DATA"
+  ) {
+    setDecidingReqId(reqId);
+    try {
+      const res = await fetch(`/api/access-requests/${reqId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status, grantedLevel }),
+      });
+      if (res.ok) {
+        await onRefresh();
+        setGovFeedback(
+          status === "APPROVED"
+            ? grantedLevel === "FULL_DATA"
+              ? "Granted full project data access to provider."
+              : "Approved information request — project details unlocked for provider."
+            : "Declined information access request."
+        );
+      }
+    } finally {
+      setDecidingReqId(null);
+    }
+  }
 
   // Build deduplicated roster of all related parties on this property
   const partyMap = new Map<string, ConnectedParty>();
@@ -249,9 +285,365 @@ export function InterPartyHubTab({ project, onRefresh }: InterPartyHubTabProps) 
   }
 
   const interPartyItems = project.interPartyRequests ?? [];
+  const accessRequests = project.accessRequests ?? [];
+  const pendingAccessRequests = accessRequests.filter((r) => r.status === "PENDING");
+
+  const marketOwnerVisible = Boolean(project.showOwnerNameToMarket);
+  const marketNameVisible = Boolean(project.showProjectNameToMarket);
+  const marketAddressVisible = Boolean(project.showAddressToMarket);
+  const marketStatsVisible = Boolean(project.showDetailedStatsToMarket);
+  const currentDisclosureLevel = (project.marketDisclosureLevel ||
+    inferDisclosureLevelFromFlags({
+      showOwnerNameToMarket: marketOwnerVisible,
+      showProjectNameToMarket: marketNameVisible,
+      showAddressToMarket: marketAddressVisible,
+      showDetailedStatsToMarket: marketStatsVisible,
+    })) as MarketDisclosureLevel;
+
+  const liveTeaserTitle = buildAnonymousTeaserTitle({
+    city: project.city,
+    assetClass: project.assetClass,
+    dealType: project.dealType,
+  });
+
+  function applyMarketPreset(presetVal: Exclude<MarketDisclosureLevel, "CUSTOM">) {
+    const preset = MARKET_DISCLOSURE_PRESETS.find((p) => p.value === presetVal);
+    if (!preset) return;
+    updateGovernance(
+      {
+        marketDisclosureLevel: presetVal,
+        ...preset.flags,
+      },
+      `Market privacy set to ${preset.shortLabel}.`
+    );
+  }
+
+  function toggleMarketVisibility(
+    field: "showOwnerNameToMarket" | "showProjectNameToMarket" | "showAddressToMarket" | "showDetailedStatsToMarket",
+    label: string
+  ) {
+    const nextFlags = {
+      showOwnerNameToMarket:
+        field === "showOwnerNameToMarket" ? !marketOwnerVisible : marketOwnerVisible,
+      showProjectNameToMarket:
+        field === "showProjectNameToMarket" ? !marketNameVisible : marketNameVisible,
+      showAddressToMarket:
+        field === "showAddressToMarket" ? !marketAddressVisible : marketAddressVisible,
+      showDetailedStatsToMarket:
+        field === "showDetailedStatsToMarket" ? !marketStatsVisible : marketStatsVisible,
+    };
+    updateGovernance(
+      {
+        ...nextFlags,
+        marketDisclosureLevel: inferDisclosureLevelFromFlags(nextFlags),
+      },
+      `${label} ${nextFlags[field] ? "visible to market" : "hidden from market"}.`
+    );
+  }
 
   return (
     <div className="space-y-6">
+      {/* 0. BUILDING OWNER MARKET PRIVACY & STAGED DISCLOSURE */}
+      <section className="arch-card rounded-xl p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Lock className="w-4 h-4 text-pine" />
+              <span className="font-mono text-[11px] uppercase tracking-wider text-pine font-medium">
+                Building Owner Privacy · Staged Market Disclosure
+              </span>
+            </div>
+            <h2 className="text-lg font-semibold text-ink">
+              Control what the market sees before info approval and engagement
+            </h2>
+            <p className="text-xs text-ink-secondary max-w-2xl">
+              Start as low as a blind market teaser (e.g. &ldquo;{liveTeaserTitle}&rdquo;), unlock
+              more details when you approve a provider&apos;s information request, and reveal full
+              building &amp; operating data once the provider is engaged.
+            </p>
+          </div>
+          {govFeedback && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-md bg-pine-soft text-pine shrink-0">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              {govFeedback}
+            </span>
+          )}
+        </div>
+
+        {/* 3 Disclosure Level Presets */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {MARKET_DISCLOSURE_PRESETS.map((preset) => {
+            const active = currentDisclosureLevel === preset.value;
+            return (
+              <button
+                key={preset.value}
+                id={`market-privacy-${preset.value.toLowerCase()}`}
+                type="button"
+                disabled={savingGovernance}
+                onClick={() => applyMarketPreset(preset.value)}
+                className={`text-left p-4 rounded-xl border transition-all ${
+                  active
+                    ? "bg-pine-soft/70 border-pine ring-1 ring-pine/30"
+                    : "bg-canvas border-hairline hover:border-border-strong"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-ink">{preset.shortLabel}</span>
+                  {active && (
+                    <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-pine text-white">
+                      Active
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1.5 text-xs text-ink-secondary leading-relaxed">
+                  {preset.description}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 4 Granular Market Visibility Levers */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-ink">
+              Field-Level Market Visibility (Before Info Request Approval)
+            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-ink-muted">When info request is approved, unlock:</span>
+              <select
+                aria-label="Info request unlock level"
+                disabled={savingGovernance}
+                value={project.infoRequestUnlockLevel || "PROJECT_DETAILS"}
+                onChange={(e) =>
+                  updateGovernance(
+                    { infoRequestUnlockLevel: e.target.value },
+                    "Updated info-request unlock tier."
+                  )
+                }
+                className="px-2.5 py-1 text-xs font-medium rounded border border-hairline bg-surface text-ink"
+              >
+                <option value="PROJECT_DETAILS">
+                  Project Name, Owner, Address &amp; Core Stats (Full Financials on Engagement)
+                </option>
+                <option value="FULL_DATA">Full Project Data Immediately Upon Approval</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {[
+              {
+                field: "showOwnerNameToMarket" as const,
+                label: "Owner / Sponsor Name",
+                value: marketOwnerVisible,
+                shown: project.sponsorName,
+                hidden: "Confidential Building Owner",
+              },
+              {
+                field: "showProjectNameToMarket" as const,
+                label: "Project Name",
+                value: marketNameVisible,
+                shown: project.name,
+                hidden: liveTeaserTitle,
+              },
+              {
+                field: "showAddressToMarket" as const,
+                label: "Project Street Address",
+                value: marketAddressVisible,
+                shown: `${project.address}, ${project.city}`,
+                hidden: `${project.city}, ${project.region} only`,
+              },
+              {
+                field: "showDetailedStatsToMarket" as const,
+                label: "Detailed Statistics",
+                value: marketStatsVisible,
+                shown: "Exact Price, NOI, Cap Rate, GFA",
+                hidden: `${formatPriceBand(project.purchasePrice)} · ${formatAreaBand(project.squareFeet)}`,
+              },
+            ].map((item) => (
+              <button
+                key={item.field}
+                type="button"
+                disabled={savingGovernance}
+                onClick={() => toggleMarketVisibility(item.field, item.label)}
+                className={`p-3 rounded-lg border text-left transition-colors space-y-1.5 ${
+                  item.value
+                    ? "bg-surface border-pine/50"
+                    : "bg-canvas border-hairline hover:border-border-strong"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-ink">{item.label}</span>
+                  <span
+                    className={`inline-flex items-center gap-1 text-[10px] font-mono uppercase px-1.5 py-0.5 rounded font-semibold ${
+                      item.value
+                        ? "bg-pine-soft text-pine"
+                        : "bg-subtle text-ink-muted"
+                    }`}
+                  >
+                    {item.value ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                    {item.value ? "Public" : "Hidden"}
+                  </span>
+                </div>
+                <p className="text-[11px] text-ink-muted truncate">
+                  Market sees: <strong className="text-ink-secondary">{item.value ? item.shown : item.hidden}</strong>
+                </p>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Live 3-Stage Disclosure Summary Bar */}
+        <div className="p-3.5 rounded-lg bg-canvas border border-hairline grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div className="space-y-0.5">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted font-semibold">
+              1. Unengaged Market Sees
+            </span>
+            <p className="font-semibold text-ink truncate">
+              {marketNameVisible ? project.name : liveTeaserTitle}
+            </p>
+            <p className="text-[11px] text-ink-secondary truncate">
+              {marketOwnerVisible ? project.sponsorName : "Confidential Owner"} ·{" "}
+              {marketAddressVisible ? project.address : `${project.city}, ${project.region}`} ·{" "}
+              {marketStatsVisible
+                ? `${project.squareFeet.toLocaleString("en-CA")} SF`
+                : formatPriceBand(project.purchasePrice)}
+            </p>
+          </div>
+          <div className="space-y-0.5 md:border-l md:border-hairline md:pl-3">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-brass font-semibold">
+              2. After Info Request Approved
+            </span>
+            <p className="font-semibold text-ink">
+              {project.infoRequestUnlockLevel === "FULL_DATA"
+                ? "Full Deal Data & Shared Docs"
+                : "Project Name, Owner, Address & Core Stats"}
+            </p>
+            <p className="text-[11px] text-ink-secondary">
+              Provider signs confidentiality note &amp; receives owner approval
+            </p>
+          </div>
+          <div className="space-y-0.5 md:border-l md:border-hairline md:pl-3">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-pine font-semibold">
+              3. When Engaged / Awarded
+            </span>
+            <p className="font-semibold text-ink">Full Project Data &amp; Role Data Room</p>
+            <p className="text-[11px] text-ink-secondary">
+              Full verified NOI, occupancy, leases, bills &amp; team deliverables
+            </p>
+          </div>
+        </div>
+
+        {/* Incoming Information Access Requests Queue */}
+        <div className="pt-3 border-t border-hairline space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <UserCheck className="w-4 h-4 text-pine" />
+              <h3 className="text-sm font-semibold text-ink">
+                Service Provider Information Requests ({accessRequests.length})
+              </h3>
+              {pendingAccessRequests.length > 0 && (
+                <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-brass-soft text-brass">
+                  {pendingAccessRequests.length} pending approval
+                </span>
+              )}
+            </div>
+            <Link
+              href="/marketplace?view=projects"
+              className="text-xs font-medium text-pine hover:underline"
+            >
+              Preview on Marketplace →
+            </Link>
+          </div>
+
+          {accessRequests.length === 0 ? (
+            <p className="text-xs text-ink-muted bg-canvas border border-hairline rounded-lg px-4 py-3">
+              No information requests yet. When unengaged service providers view your blind teaser on
+              the Marketplace or Provider Portal and click &ldquo;Request Project Info&rdquo;, their
+              requests will appear here for your approval.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {accessRequests.map((req) => (
+                <div
+                  key={req.id}
+                  className={`p-3.5 rounded-lg border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    req.status === "PENDING"
+                      ? "bg-brass-soft/45 border-[#e4d3b3]"
+                      : "bg-canvas border-hairline"
+                  }`}
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-ink">{req.requesterFirm}</span>
+                      {req.requesterRole && <CategoryTag category={req.requesterRole} />}
+                      <StatusBadge status={req.status} showDot={false} />
+                      {req.status === "APPROVED" && (
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-pine-soft text-pine">
+                          {req.grantedLevel === "FULL_DATA" ? "Full Data" : "Step-Up Info"}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-ink-secondary">
+                      {req.requesterName}
+                      {req.requesterEmail ? ` · ${req.requesterEmail}` : ""}
+                      {req.ndaAccepted ? " · Confidentiality acknowledged ✓" : ""}
+                    </p>
+                    {req.message && (
+                      <p className="text-xs text-ink-muted italic">&ldquo;{req.message}&rdquo;</p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    {req.status !== "APPROVED" && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={decidingReqId === req.id}
+                          onClick={() => decideAccessRequest(req.id, "APPROVED", "INFO_APPROVED")}
+                          className="px-2.5 py-1.5 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover disabled:opacity-50"
+                        >
+                          Approve Info
+                        </button>
+                        <button
+                          type="button"
+                          disabled={decidingReqId === req.id}
+                          onClick={() => decideAccessRequest(req.id, "APPROVED", "FULL_DATA")}
+                          className="px-2.5 py-1.5 rounded-md text-xs font-semibold bg-pine-soft text-pine border border-[#c3dad2] hover:bg-[#dcebe6] disabled:opacity-50"
+                        >
+                          Grant Full Data
+                        </button>
+                      </>
+                    )}
+                    {req.status === "APPROVED" && req.grantedLevel !== "FULL_DATA" && (
+                      <button
+                        type="button"
+                        disabled={decidingReqId === req.id}
+                        onClick={() => decideAccessRequest(req.id, "APPROVED", "FULL_DATA")}
+                        className="px-2.5 py-1.5 rounded-md text-xs font-semibold bg-pine-soft text-pine border border-[#c3dad2]"
+                      >
+                        Upgrade to Full Data
+                      </button>
+                    )}
+                    {req.status !== "DECLINED" && (
+                      <button
+                        type="button"
+                        disabled={decidingReqId === req.id}
+                        onClick={() => decideAccessRequest(req.id, "DECLINED")}
+                        className="px-2.5 py-1.5 rounded-md text-xs font-medium bg-surface border border-hairline text-ink-secondary hover:text-[#a63a2b]"
+                      >
+                        {req.status === "APPROVED" ? "Revoke" : "Decline"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* 1. OWNER PRIVACY, VISIBILITY & SHARING GOVERNANCE */}
       <section className="arch-card rounded-xl p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
@@ -263,18 +655,12 @@ export function InterPartyHubTab({ project, onRefresh }: InterPartyHubTabProps) 
               </span>
             </div>
             <h2 className="text-lg font-semibold text-ink">
-              Control whether parties know each other and how files route
+              Control whether engaged parties know each other and how files route
             </h2>
             <p className="text-xs text-ink-secondary max-w-2xl">
-              Changes take effect immediately across the Service Provider Portal, Property Manager Hub, and Portfolio Vault.
+              Changes take effect immediately across the Service Provider Portal and Portfolio Vault.
             </p>
           </div>
-          {govFeedback && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-md bg-pine-soft text-pine shrink-0">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              {govFeedback}
-            </span>
-          )}
         </div>
 
         {/* 3-Way Party Visibility Mode Selector */}
