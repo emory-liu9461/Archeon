@@ -1,0 +1,302 @@
+import type { DealType, ServiceCategory } from "./constants";
+
+export type DocumentType =
+  | "RENT_ROLL_T12"
+  | "CORPORATE_ENTITY"
+  | "OWNER_SPONSOR_INFO"
+  | "APS_CONTRACT"
+  | "LEASES_ESTOPPELS"
+  | "SITE_PLANS_SURVEY"
+  | "PRIOR_ENVIRONMENTAL"
+  | "CAPEX_ENGINEERING"
+  | "ZONING_ENTITLEMENTS"
+  | "INSURANCE_LOSS_RUNS"
+  | "CONSTRUCTION_BUDGET"
+  | "TAX_STRUCTURE";
+
+export interface DocumentTypeMeta {
+  type: DocumentType;
+  label: string;
+  shortLabel: string;
+  description: string;
+  placeholder: string;
+  relevantCategories: ServiceCategory[];
+}
+
+export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
+  {
+    type: "RENT_ROLL_T12",
+    label: "Rent Roll & T12 Operating Statement",
+    shortLabel: "Rent Roll & T12",
+    description:
+      "Current unit/tenant rent roll, occupancy, WALT, trailing 12-month operating income/expenses, and pro-forma NOI.",
+    placeholder:
+      "e.g., 148 units · 97.3% occupied · Avg rent CA$2,840/mo · T12 NOI: CA$2.91M",
+    relevantCategories: ["LENDER", "APPRAISER", "TAX_ADVISOR"],
+  },
+  {
+    type: "CORPORATE_ENTITY",
+    label: "Corporate & Borrower Entity Documents",
+    shortLabel: "Corporate Docs",
+    description:
+      "Articles of incorporation, LP/bare-trust agreement, organizational chart, signing authority, and beneficial ownership (KYC).",
+    placeholder:
+      "e.g., Northbridge King West LP (Ontario LP) · Bare Trustee Corp · Beneficial Ownership Schedule attached",
+    relevantCategories: ["LENDER", "LEGAL_COUNSEL", "TITLE_ESCROW", "TAX_ADVISOR"],
+  },
+  {
+    type: "OWNER_SPONSOR_INFO",
+    label: "Project Owner / Sponsor Profile & Net Worth",
+    shortLabel: "Owner Info & PFS",
+    description:
+      "Sponsor track record, principal bios, statement of net worth / liquidity summary, and guarantor profile for lender credit underwriting.",
+    placeholder:
+      "e.g., CA$420M Canadian AUM · 14 completed GTA/BC deals · Combined guarantor net worth > CA$85M",
+    relevantCategories: ["LENDER", "LEGAL_COUNSEL", "INSURANCE"],
+  },
+  {
+    type: "APS_CONTRACT",
+    label: "Executed APS / Land Purchase Agreement",
+    shortLabel: "Executed APS",
+    description:
+      "Signed Agreement of Purchase and Sale (or LOI), deposit schedule, conditional diligence waiver dates, and closing adjustments.",
+    placeholder:
+      "e.g., Executed APS @ CA$48.5M · 30-day diligence period · Closing in 42 days",
+    relevantCategories: ["LENDER", "LEGAL_COUNSEL", "APPRAISER", "TITLE_ESCROW", "TAX_ADVISOR"],
+  },
+  {
+    type: "LEASES_ESTOPPELS",
+    label: "Commercial Leases, Abstracts & Estoppels",
+    shortLabel: "Leases & Estoppels",
+    description:
+      "Executed NNN/gross commercial leases, renewal options, SNDAs, and tenant estoppel certificates.",
+    placeholder:
+      "e.g., 2 investment-grade 3PL tenants · 6.5-yr WALT · Full NNN recoveries + 3.5% annual escalations",
+    relevantCategories: ["LEGAL_COUNSEL", "LENDER", "APPRAISER", "INSURANCE"],
+  },
+  {
+    type: "SITE_PLANS_SURVEY",
+    label: "Legal Survey, Site Parcel & Floor Plans",
+    shortLabel: "Survey & Plans",
+    description:
+      "Existing OLS/BCLS Reference Plan, Real Property Report (RPR), architectural floor plates, and registered title easements.",
+    placeholder:
+      "e.g., 24,200 SF lot · Existing 2019 OLS Reference Plan & CAD floor plates available",
+    relevantCategories: [
+      "ARCHITECT",
+      "PLANNER",
+      "SURVEYOR",
+      "LEGAL_COUNSEL",
+      "TITLE_ESCROW",
+      "APPRAISER",
+      "ENVIRONMENTAL",
+    ],
+  },
+  {
+    type: "ZONING_ENTITLEMENTS",
+    label: "Zoning Extract, Official Plan & Entitlement Brief",
+    shortLabel: "Zoning & Planning",
+    description:
+      "Current municipal zoning by-law designation, permitted FSR/height, heritage overlays, and municipal pre-consultation notes.",
+    placeholder:
+      "e.g., CD-1 Broadway Plan · Target 5.4x FSR · Pre-application staff feedback supportive",
+    relevantCategories: ["PLANNER", "ARCHITECT", "LEGAL_COUNSEL", "APPRAISER", "LENDER"],
+  },
+  {
+    type: "CONSTRUCTION_BUDGET",
+    label: "Development Pro-Forma & Hard-Cost Construction Budget",
+    shortLabel: "Construction Budget",
+    description:
+      "Class B/C hard & soft cost budget, CCDC contractor tender summary, CapEx draw schedule, and contingency reserve.",
+    placeholder:
+      "e.g., CA$41.2M hard costs (CA$427/SF) · 24-month mass-timber schedule · 8% contingency",
+    relevantCategories: ["LENDER", "COST_CONSULTANT", "ARCHITECT", "APPRAISER", "INSURANCE"],
+  },
+  {
+    type: "PRIOR_ENVIRONMENTAL",
+    label: "Prior Environmental Reports (ESA / RSC / DSS)",
+    shortLabel: "Prior ESA / RSC",
+    description:
+      "Historical Phase I/II ESA reports, provincial Record of Site Condition (RSC) filings, soil logs, and hazardous materials disclosures.",
+    placeholder:
+      "e.g., 2018 O.Reg. 153/04 RSC filed prior to redevelopment · Zero known tanks or dry-cleaning history",
+    relevantCategories: ["ENVIRONMENTAL", "LENDER", "LEGAL_COUNSEL", "ENGINEERING_PCA"],
+  },
+  {
+    type: "CAPEX_ENGINEERING",
+    label: "Building Systems, Roof/MEP Logs & Utility History",
+    shortLabel: "Building & Utility Logs",
+    description:
+      "Roof warranty, HVAC/elevator service records, 24-month utility consumption (for CMHC energy modelling), and historical CapEx.",
+    placeholder:
+      "e.g., 2019 TPO roof under 20-yr warranty · 24-mo gas/hydro bills uploaded for CMHC MLI Select audit",
+    relevantCategories: ["ENGINEERING_PCA", "APPRAISER", "INSURANCE", "LENDER"],
+  },
+  {
+    type: "INSURANCE_LOSS_RUNS",
+    label: "Insurance Schedule, Construction Class & Loss Runs",
+    shortLabel: "Insurance & Loss Runs",
+    description:
+      "Current property coverage schedule, building construction class (concrete/steel/mass timber), sprinkler specs, and 5-year claims history.",
+    placeholder:
+      "e.g., Concrete & brick mid-rise · Full NFPA 13 sprinklers · Zero claims in past 5 years",
+    relevantCategories: ["INSURANCE", "LENDER"],
+  },
+  {
+    type: "TAX_STRUCTURE",
+    label: "Property Tax Bills, GST/HST & Ownership Tax Memo",
+    shortLabel: "Tax & Assessment",
+    description:
+      "Current municipal property tax assessments, GST/HST registration status, and LP/investor tax residency breakdown.",
+    placeholder:
+      "e.g., 2026 Municipal Tax Bill: CA$412,000 · 100% Canadian resident LP investors · Commercial GST/HST registered",
+    relevantCategories: ["TAX_ADVISOR", "LEGAL_COUNSEL", "APPRAISER", "LENDER"],
+  },
+];
+
+export const DOCUMENT_TYPE_MAP = Object.fromEntries(
+  DOCUMENT_TYPE_CATALOG.map((d) => [d.type, d])
+) as Record<DocumentType, DocumentTypeMeta>;
+
+/**
+ * Generates the default Information Exchange checklist for a newly created project
+ * based on deal type so the Project Owner knows exactly what info to provide.
+ */
+export function generateDefaultProjectDocuments(input: {
+  dealType: DealType;
+  projectName: string;
+  sponsorName: string;
+  sponsorContact: string;
+  purchasePrice: number;
+  squareFeet: number;
+  city: string;
+  region: string;
+  zoningCode?: string | null;
+}): {
+  docType: DocumentType;
+  title: string;
+  status: "REQUESTED" | "PROVIDED" | "VERIFIED";
+  summaryData: string;
+  relevantCategories: string;
+  shareWithInvited: boolean;
+}[] {
+  const { dealType, sponsorName, sponsorContact, purchasePrice, squareFeet, city, region, zoningCode } =
+    input;
+  const priceM = `CA$${(purchasePrice / 1_000_000).toFixed(1)}M`;
+
+  const docs: {
+    docType: DocumentType;
+    title: string;
+    status: "REQUESTED" | "PROVIDED" | "VERIFIED";
+    summaryData: string;
+    relevantCategories: string;
+    shareWithInvited: boolean;
+  }[] = [
+    {
+      docType: "OWNER_SPONSOR_INFO",
+      title: "Sponsor / Project Owner Profile & Guarantor Summary",
+      status: "PROVIDED",
+      summaryData: `${sponsorName} (Lead: ${sponsorContact}). Active Canadian commercial real estate sponsor executing ${priceM} mandate in ${city}, ${region}. Net worth statement and track record available upon NDA / RFP connection.`,
+      relevantCategories: JSON.stringify(DOCUMENT_TYPE_MAP.OWNER_SPONSOR_INFO.relevantCategories),
+      shareWithInvited: true,
+    },
+    {
+      docType: "CORPORATE_ENTITY",
+      title: "Borrower Corporate / LP Structure & KYC Package",
+      status: "REQUESTED",
+      summaryData: `Pending upload: Articles of Incorporation, ${region} LP / Bare Trust Agreement, organizational chart, and beneficial ownership declarations.`,
+      relevantCategories: JSON.stringify(DOCUMENT_TYPE_MAP.CORPORATE_ENTITY.relevantCategories),
+      shareWithInvited: true,
+    },
+    {
+      docType: "APS_CONTRACT",
+      title: dealType === "REFINANCE" ? "Existing Mortgage Statement & Payout Terms" : "Executed APS / Purchase Agreement",
+      status: "PROVIDED",
+      summaryData: `${priceM} transaction in ${city}, ${region} (${squareFeet.toLocaleString("en-CA")} SF). Key closing dates and conditional diligence milestones active in Deal Room.`,
+      relevantCategories: JSON.stringify(DOCUMENT_TYPE_MAP.APS_CONTRACT.relevantCategories),
+      shareWithInvited: true,
+    },
+    {
+      docType: "SITE_PLANS_SURVEY",
+      title: "Site Survey, Parcel Boundaries & Building Plans",
+      status: "PROVIDED",
+      summaryData: `${squareFeet.toLocaleString("en-CA")} SF GFA envelope in ${city}, ${region}.${zoningCode ? ` Zoning: ${zoningCode}.` : ""} Reference survey and floor plans ready for technical review.`,
+      relevantCategories: JSON.stringify(DOCUMENT_TYPE_MAP.SITE_PLANS_SURVEY.relevantCategories),
+      shareWithInvited: true,
+    },
+    {
+      docType: "INSURANCE_LOSS_RUNS",
+      title: "Property / Construction Insurance Specs & Loss History",
+      status: "REQUESTED",
+      summaryData: "Pending upload: Building construction class, sprinkler specs, replacement cost estimate, and 5-year loss runs.",
+      relevantCategories: JSON.stringify(DOCUMENT_TYPE_MAP.INSURANCE_LOSS_RUNS.relevantCategories),
+      shareWithInvited: true,
+    },
+  ];
+
+  if (dealType === "GROUND_UP_DEVELOPMENT") {
+    docs.push(
+      {
+        docType: "ZONING_ENTITLEMENTS",
+        title: "Zoning By-Law Extract & Municipal Pre-Consultation Memo",
+        status: "PROVIDED",
+        summaryData: `${zoningCode || "Target mixed-use/commercial zoning"} in ${city}, ${region}. Targeting ${squareFeet.toLocaleString("en-CA")} SF proposed GFA.`,
+        relevantCategories: JSON.stringify(DOCUMENT_TYPE_MAP.ZONING_ENTITLEMENTS.relevantCategories),
+        shareWithInvited: true,
+      },
+      {
+        docType: "CONSTRUCTION_BUDGET",
+        title: "Development Pro-Forma & Hard-Cost Budget",
+        status: "REQUESTED",
+        summaryData: `Pending upload: Class B/C hard-cost breakdown, soft-cost schedule, and CCDC procurement timeline for ${priceM} total project cost.`,
+        relevantCategories: JSON.stringify(DOCUMENT_TYPE_MAP.CONSTRUCTION_BUDGET.relevantCategories),
+        shareWithInvited: true,
+      },
+      {
+        docType: "PRIOR_ENVIRONMENTAL",
+        title: "Historical Environmental & Geotechnical Archive",
+        status: "REQUESTED",
+        summaryData: "Pending upload: Any prior Phase I/II ESA reports, soil borehole logs, or provincial RSC records.",
+        relevantCategories: JSON.stringify(DOCUMENT_TYPE_MAP.PRIOR_ENVIRONMENTAL.relevantCategories),
+        shareWithInvited: true,
+      }
+    );
+  } else {
+    docs.push(
+      {
+        docType: "RENT_ROLL_T12",
+        title: "Current Rent Roll & Trailing 12-Month (T12) Operating Statement",
+        status: "REQUESTED",
+        summaryData: "Pending upload: Current tenant rent roll, occupancy summary, T12 revenue/expenses, and stabilized NOI underwriting.",
+        relevantCategories: JSON.stringify(DOCUMENT_TYPE_MAP.RENT_ROLL_T12.relevantCategories),
+        shareWithInvited: true,
+      },
+      {
+        docType: "LEASES_ESTOPPELS",
+        title: "Commercial Leases & Tenant Estoppel Package",
+        status: "REQUESTED",
+        summaryData: "Pending upload: Executed commercial leases, rent escalation schedules, and tenant estoppel drafts.",
+        relevantCategories: JSON.stringify(DOCUMENT_TYPE_MAP.LEASES_ESTOPPELS.relevantCategories),
+        shareWithInvited: true,
+      },
+      {
+        docType: "CAPEX_ENGINEERING",
+        title: "Building Systems, Roof Warranty & 24-Mo Utility History",
+        status: "REQUESTED",
+        summaryData: "Pending upload: Roof/HVAC service records, historical CapEx, and utility bills for PCA / CMHC energy modelling.",
+        relevantCategories: JSON.stringify(DOCUMENT_TYPE_MAP.CAPEX_ENGINEERING.relevantCategories),
+        shareWithInvited: true,
+      },
+      {
+        docType: "PRIOR_ENVIRONMENTAL",
+        title: "Prior Phase I ESA / Environmental Disclosures",
+        status: "REQUESTED",
+        summaryData: "Pending upload: Existing Phase I ESA reports, RSC filings, or site environmental history.",
+        relevantCategories: JSON.stringify(DOCUMENT_TYPE_MAP.PRIOR_ENVIRONMENTAL.relevantCategories),
+        shareWithInvited: true,
+      }
+    );
+  }
+
+  return docs;
+}

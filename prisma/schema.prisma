@@ -1,0 +1,194 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Project {
+  id              String               @id @default(cuid())
+  code            String               @unique
+  name            String
+  sponsorName     String
+  sponsorContact  String
+  dealType        String               // ACQUISITION | REFINANCE | GROUND_UP_DEVELOPMENT | VALUE_ADD_REHAB | DISPOSITION
+  assetClass      String               // MULTIFAMILY | INDUSTRIAL | OFFICE | RETAIL | MIXED_USE | HOSPITALITY | SELF_STORAGE | DATA_CENTER
+  propertyCategory String              @default("EXISTING_COMMERCIAL") // EXISTING_COMMERCIAL | INDUSTRIAL | LAND_FOR_DEVELOPMENT | MULTIFAMILY_EXISTING | VALUE_ADD_CONVERSION
+  status          String               @default("SOURCING") // INTAKE | SOURCING | DILIGENCE | CLOSING | CLOSED
+  address         String
+  city            String
+  region          String               // Canadian province code
+  country         String               // CA
+  currency        String               // CAD
+  purchasePrice   Float
+  loanAmount      Float                @default(0)
+  squareFeet      Int
+  lotAreaSqFt           Int?
+  storeys               Int?
+  zoningCode            String?
+  units                 Int?
+  inPlaceNoi            Float?
+  occupancyPct          Float?
+  waltYears             Float?
+  statsVerifiedFromDocs Boolean              @default(false)
+  targetCloseDate       DateTime
+  description     String
+  specialFlags    String               @default("[]") // JSON array
+  imageUrl        String?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  requirements    ServiceRequirement[]
+  milestones      Milestone[]
+  notes           DealNote[]
+  documents       ProjectDocument[]
+}
+
+model ServiceRequirement {
+  id            String          @id @default(cuid())
+  projectId     String
+  project       Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  category      String          // LENDER | LEGAL_COUNSEL | APPRAISER | ENVIRONMENTAL | ENGINEERING_PCA | PLANNER | TITLE_ESCROW | SURVEYOR | INSURANCE | ARCHITECT | COST_CONSULTANT | TAX_ADVISOR
+  title         String
+  priority      String          @default("REQUIRED") // REQUIRED | RECOMMENDED | OPTIONAL
+  status        String          @default("OPEN")     // OPEN | RFP_SENT | SHORTLISTED | AWARDED
+  scopeSummary  String
+  targetBudget  Float?
+  dueDate       DateTime?
+  awardedBidId  String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  invitations   RfpInvitation[]
+  bids          Bid[]
+  milestones    Milestone[]
+}
+
+model Provider {
+  id                    String          @id @default(cuid())
+  name                  String
+  slug                  String          @unique
+  category              String          // Primary service category
+  secondaryCategories   String          @default("[]") // JSON array
+  tagline               String
+  description           String
+  contactName           String
+  contactTitle          String
+  contactEmail          String
+  hqCity                String
+  hqRegion              String
+  country               String          // US | CA | BOTH
+  regionsServed         String          @default("[]") // JSON array
+  assetClasses          String          @default("[]") // JSON array
+  dealTypes             String          @default("[]") // JSON array
+  minDealSize           Float
+  maxDealSize           Float
+  typicalTurnaroundDays Int
+  typicalFeeRange       String
+  credentials           String          @default("[]") // JSON array
+  verified              Boolean         @default(true)
+  rating                Float           @default(4.8)
+  completedDeals        Int             @default(25)
+  availability          String          @default("AVAILABLE") // AVAILABLE | LIMITED | AT_CAPACITY
+  yearsInBusiness       Int             @default(12)
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  invitations           RfpInvitation[]
+  bids                  Bid[]
+}
+
+model RfpInvitation {
+  id            String             @id @default(cuid())
+  requirementId String
+  requirement   ServiceRequirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  providerId    String
+  provider      Provider           @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  status        String             @default("INVITED") // INVITED | VIEWED | BID_SUBMITTED | DECLINED
+  message       String?
+  matchScore    Int                @default(0)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  @@unique([requirementId, providerId])
+}
+
+model Bid {
+  id                String             @id @default(cuid())
+  requirementId     String
+  requirement       ServiceRequirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  providerId        String
+  provider          Provider           @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  status            String             @default("SUBMITTED") // SUBMITTED | SHORTLISTED | AWARDED | DECLINED
+  summary           String
+  leadContact       String
+  turnaroundDays    Int
+
+  // Non-lender fee fields
+  feeAmount         Float?
+  feeType           String?            // FIXED | CAPPED_HOURLY | PERCENTAGE | RETAINER_PLUS_SUCCESS
+  retainerAmount    Float?
+  deliverables      String?            // JSON array
+
+  // Lender term-sheet fields
+  loanAmount        Float?
+  ltvPercent        Float?
+  interestRate      Float?
+  rateType          String?            // FIXED | FLOATING
+  rateSpread        String?
+  termYears         Int?
+  amortizationYears Int?
+  originationFeePct Float?
+  recourse          String?            // NON_RECOURSE | PARTIAL_RECOURSE | FULL_RECOURSE
+  prepayment        String?
+
+  assumptions       String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+}
+
+model Milestone {
+  id            String              @id @default(cuid())
+  projectId     String
+  project       Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  requirementId String?
+  requirement   ServiceRequirement? @relation(fields: [requirementId], references: [id], onDelete: SetNull)
+  title         String
+  phase         String              // FINANCING | LEGAL_TITLE | VALUATION_TECHNICAL | ENTITLEMENTS_PLANNING | CLOSING
+  ownerName     String
+  status        String              @default("PENDING") // PENDING | IN_PROGRESS | IN_REVIEW | COMPLETED | BLOCKED
+  dueDate       DateTime
+  notes         String?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+}
+
+model DealNote {
+  id         String   @id @default(cuid())
+  projectId  String
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  authorName String
+  authorRole String   // SPONSOR | PROVIDER | SYSTEM
+  content    String
+  createdAt  DateTime @default(now())
+}
+
+model ProjectDocument {
+  id                 String   @id @default(cuid())
+  projectId          String
+  project            Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  docType            String   // RENT_ROLL_T12 | CORPORATE_ENTITY | OWNER_SPONSOR_INFO | APS_CONTRACT | LEASES_ESTOPPELS | SITE_PLANS_SURVEY | PRIOR_ENVIRONMENTAL | CAPEX_ENGINEERING | ZONING_ENTITLEMENTS | INSURANCE_LOSS_RUNS | CONSTRUCTION_BUDGET | TAX_STRUCTURE
+  title              String
+  status             String   @default("REQUESTED") // REQUESTED | PROVIDED | VERIFIED
+  summaryData        String
+  fileName           String?
+  fileUrl            String?
+  relevantCategories String   @default("[]") // JSON array of ServiceCategory codes
+  shareWithInvited   Boolean  @default(true)
+  uploadedBy         String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+

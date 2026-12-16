@@ -1,0 +1,10 @@
+unit_code,tenant_type,unit_count,sqft,status,monthly_rent_cad,walt_years
+101,Retail - Coffee Roaster,1,2400,Occupied,9600,7.5
+102,Retail - Pharmacy,1,4800,Occupied,17200,9.0
+201-212,Residential 1BR,12,7800,Occupied,29400,1.0
+301-312,Residential 2BR,12,10800,Occupied,37800,1.0
+401-412,Residential 2BR+Den,12,11400,Occupied,40200,1.0
+501-512,Residential 1BR+Den,12,8400,Occupied,31200,1.0
+601-610,Residential 2BR,10,9200,Occupied,33500,1.0
+701-708,Penthouse Suites,8,10400,Occupied,38400,1.0
+801,Commercial Loft Suite,2,4200,Vacant,0,0
