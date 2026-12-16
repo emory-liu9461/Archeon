@@ -552,6 +552,16 @@ export function generateServiceBlueprint(input: BlueprintInput): BlueprintRequir
       daysBeforeClose: 25,
       selectedByDefault: true,
     });
+    add({
+      category: "EQUITY_RAISER",
+      title: "JV Equity Placement & LP Syndication Advisor (EMD)",
+      priority: "RECOMMENDED",
+      scopeSummary:
+        "Institutional JV equity, preferred equity, or accredited Canadian LP syndication via registered Exempt Market Dealer (EMD).",
+      targetBudget: null,
+      daysBeforeClose: 35,
+      selectedByDefault: false,
+    });
   }
 
   return items;

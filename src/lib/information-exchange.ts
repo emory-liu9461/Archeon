@@ -41,6 +41,7 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
     relevantCategories: [
       "LENDER",
       "MORTGAGE_BROKER",
+      "EQUITY_RAISER",
       "APPRAISER",
       "COMMERCIAL_BROKER",
       "TAX_ADVISOR",

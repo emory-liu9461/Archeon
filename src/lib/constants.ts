@@ -40,7 +40,8 @@ export type ServiceCategory =
   | "GENERAL_CONTRACTOR"
   | "PROJECT_MANAGER"
   | "ACOUSTIC_CONSULTANT"
-  | "HERITAGE_CONSULTANT";
+  | "HERITAGE_CONSULTANT"
+  | "EQUITY_RAISER";
 
 export type MilestonePhase =
   | "FINANCING"
@@ -342,6 +343,13 @@ export const SERVICE_CATEGORIES: Record<
     detailLabel: "Heritage Impact & Conservation Specialist (CAHP)",
     phase: "ENTITLEMENTS_PLANNING",
     description: "Heritage Impact Assessments (HIA), facade conservation plans, municipal heritage board approvals, and adaptive reuse compliance.",
+  },
+  EQUITY_RAISER: {
+    label: "Equity Capital Raiser",
+    shortLabel: "Equity Capital Raiser",
+    detailLabel: "JV Equity Placement, LP Syndication & Exempt Market Dealer (EMD)",
+    phase: "FINANCING",
+    description: "Institutional JV equity, preferred equity, co-GP capital, and Canadian Exempt Market Dealer (EMD) LP syndications.",
   },
 };
 

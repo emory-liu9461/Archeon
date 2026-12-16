@@ -285,6 +285,12 @@ export function getPrimaryDeliverableForCategory(category: string): {
         label: "Underwriting Package & Lender Term Summary",
         autoRoutesTo: ["LENDER", "APPRAISER", "LEGAL_COUNSEL"],
       };
+    case "EQUITY_RAISER":
+      return {
+        docType: "OWNER_SPONSOR_INFO",
+        label: "JV Equity Term Sheet & LP Capital Commitment",
+        autoRoutesTo: ["LENDER", "LEGAL_COUNSEL", "TAX_ADVISOR"],
+      };
     case "HERITAGE_CONSULTANT":
     case "ACOUSTIC_CONSULTANT":
       return {

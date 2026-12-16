@@ -1889,6 +1889,64 @@ async function main() {
       availability: "AVAILABLE",
       yearsInBusiness: 13,
     },
+
+    // EQUITY CAPITAL RAISERS / EMDs (2)
+    {
+      slug: "maplecrest-equity-partners-emd",
+      name: "MapleCrest Equity Partners (EMD)",
+      category: "EQUITY_RAISER",
+      secondaryCategories: JSON.stringify(["MORTGAGE_BROKER"]),
+      tagline: "Institutional JV equity, co-GP capital, and OSC-registered LP syndications across Canada",
+      description:
+        "Canadian Exempt Market Dealer (EMD) and real estate equity advisory placing CA$5M–CA$80M JV equity, preferred equity, and family-office LP capital for acquisitions and ground-up developments.",
+      contactName: "Victoria Chen, CFA",
+      contactTitle: "Managing Partner, Equity Capital Markets",
+      contactEmail: "vchen@maplecrestequity.ca",
+      hqCity: "Toronto",
+      hqRegion: "ON",
+      country: "CA",
+      regionsServed: JSON.stringify(["ON", "BC", "AB", "QC", "NS", "ALL_CA"]),
+      assetClasses: JSON.stringify(["MULTIFAMILY", "INDUSTRIAL", "MIXED_USE", "OFFICE", "RETAIL"]),
+      dealTypes: JSON.stringify(["ACQUISITION", "GROUND_UP_DEVELOPMENT", "VALUE_ADD_REHAB"]),
+      minDealSize: 8_000_000,
+      maxDealSize: 300_000_000,
+      typicalTurnaroundDays: 21,
+      typicalFeeRange: "1.5% – 3.0% equity raised",
+      credentials: JSON.stringify(["OSC / CSA Registered EMD", "CFA", "Institutional JV & Family Office Desk"]),
+      verified: true,
+      rating: 4.9,
+      completedDeals: 94,
+      availability: "AVAILABLE",
+      yearsInBusiness: 14,
+    },
+    {
+      slug: "pacific-meridian-capital-syndications",
+      name: "Pacific Meridian Real Estate Equity & Syndications",
+      category: "EQUITY_RAISER",
+      secondaryCategories: JSON.stringify([]),
+      tagline: "Western & Central Canada preferred equity, accredited LP raises, and development JV structuring",
+      description:
+        "Vancouver and Calgary registered EMD specializing in purpose-built rental, industrial logistics, and transit-oriented development equity raises for Canadian sponsors.",
+      contactName: "Liam MacKenzie, CIM",
+      contactTitle: "Principal, Capital Raising",
+      contactEmail: "lmackenzie@pacificmeridiancap.ca",
+      hqCity: "Vancouver",
+      hqRegion: "BC",
+      country: "CA",
+      regionsServed: JSON.stringify(["BC", "AB", "ON", "SK", "MB"]),
+      assetClasses: JSON.stringify(["MULTIFAMILY", "MIXED_USE", "INDUSTRIAL", "RETAIL"]),
+      dealTypes: JSON.stringify(["GROUND_UP_DEVELOPMENT", "ACQUISITION", "VALUE_ADD_REHAB"]),
+      minDealSize: 5_000_000,
+      maxDealSize: 220_000_000,
+      typicalTurnaroundDays: 24,
+      typicalFeeRange: "1.75% – 3.5% equity raised",
+      credentials: JSON.stringify(["BCSC / ASC Registered EMD", "Preferred Equity & Co-GP", "CIM"]),
+      verified: true,
+      rating: 4.8,
+      completedDeals: 78,
+      availability: "AVAILABLE",
+      yearsInBusiness: 11,
+    },
   ];
 
   const providers: Record<string, { id: string; name: string; contactName: string }> = {};
@@ -3677,7 +3735,7 @@ async function main() {
   });
 
   console.log(
-    "Seeded 64 Canadian CRE providers across 25 disciplines, 4 portfolio assets, 28 Information Exchange docs, 8 leases/bills, 9 inter-party workflows, and 4 demo accounts."
+    "Seeded 66 Canadian CRE providers across 26 disciplines, 4 portfolio assets, 28 Information Exchange docs, 8 leases/bills, 9 inter-party workflows, and 4 demo accounts."
   );
 }
 
