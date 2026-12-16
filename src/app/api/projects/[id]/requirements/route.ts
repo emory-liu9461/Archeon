@@ -9,6 +9,20 @@ const addRequirementSchema = z.object({
   scopeSummary: z.string().min(5),
   targetBudget: z.coerce.number().positive().nullable().optional(),
   dueDate: z.string().optional(),
+  assignedFirmName: z.string().nullable().optional(),
+  assignedContactName: z.string().nullable().optional(),
+  assignedContactEmail: z.string().nullable().optional(),
+  assignedDeliverables: z.array(z.string()).optional(),
+  neededInputsNote: z.string().nullable().optional(),
+  consultantProgress: z
+    .enum([
+      "NOT_STARTED",
+      "WAITING_ON_INPUTS",
+      "IN_PROGRESS",
+      "IN_REVIEW",
+      "COMPLETED",
+    ])
+    .optional(),
 });
 
 export async function POST(
@@ -23,15 +37,27 @@ export async function POST(
       return NextResponse.json({ error: "Invalid requirement payload" }, { status: 400 });
     }
 
+    const firm = parsed.data.assignedFirmName?.trim() || null;
+
     const requirement = await prisma.serviceRequirement.create({
       data: {
         projectId,
         category: parsed.data.category,
         title: parsed.data.title,
         priority: parsed.data.priority,
+        status: firm ? "AWARDED" : "OPEN",
         scopeSummary: parsed.data.scopeSummary,
         targetBudget: parsed.data.targetBudget ?? null,
         dueDate: parsed.data.dueDate ? new Date(parsed.data.dueDate) : null,
+        assignedFirmName: firm,
+        assignedContactName: parsed.data.assignedContactName?.trim() || null,
+        assignedContactEmail: parsed.data.assignedContactEmail?.trim() || null,
+        assignedDeliverables: parsed.data.assignedDeliverables
+          ? JSON.stringify(parsed.data.assignedDeliverables.map((s) => s.trim()).filter(Boolean))
+          : null,
+        neededInputsNote: parsed.data.neededInputsNote?.trim() || null,
+        consultantProgress:
+          parsed.data.consultantProgress ?? (firm ? "IN_PROGRESS" : "NOT_STARTED"),
       },
     });
 

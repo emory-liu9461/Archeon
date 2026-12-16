@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertCircle,
   Award,
@@ -40,6 +40,7 @@ import type {
 interface MatchingTabProps {
   project: SerializedProject;
   matchesByRequirement: Record<string, SerializedMatchResult[]>;
+  initialRequirementId?: string | null;
   onRefresh: () => Promise<void>;
   onOpenBidsForRequirement: (requirementId: string) => void;
   onOpenDataRoom?: (opts: {
@@ -52,13 +53,20 @@ interface MatchingTabProps {
 export function MatchingTab({
   project,
   matchesByRequirement,
+  initialRequirementId,
   onRefresh,
   onOpenBidsForRequirement,
   onOpenDataRoom,
 }: MatchingTabProps) {
   const [selectedReqId, setSelectedReqId] = useState<string>(
-    project.requirements[0]?.id ?? ""
+    initialRequirementId || project.requirements[0]?.id || ""
   );
+
+  useEffect(() => {
+    if (initialRequirementId) {
+      setSelectedReqId(initialRequirementId);
+    }
+  }, [initialRequirementId]);
   const [rfpNote, setRfpNote] = useState("");
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [batchSending, setBatchSending] = useState(false);

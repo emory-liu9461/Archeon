@@ -76,6 +76,12 @@ export interface SerializedRequirement {
   targetBudget: number | null;
   dueDate: string | null;
   awardedBidId: string | null;
+  assignedFirmName?: string | null;
+  assignedContactName?: string | null;
+  assignedContactEmail?: string | null;
+  assignedDeliverables?: string | null;
+  neededInputsNote?: string | null;
+  consultantProgress?: string;
   invitations: SerializedInvitation[];
   bids: SerializedBid[];
 }

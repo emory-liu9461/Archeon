@@ -50,19 +50,22 @@ export function ProjectWorkspaceClient({
   const searchParams = useSearchParams();
   const initialTabParam = searchParams.get("tab");
   const defaultTab: WorkspaceTab =
-    initialTabParam === "bids" ||
-    initialTabParam === "closing" ||
-    initialTabParam === "matching" ||
-    initialTabParam === "dataroom" ||
-    initialTabParam === "interparty"
-      ? initialTabParam
-      : "dataroom";
+    initialTabParam === "consultants"
+      ? "closing"
+      : initialTabParam === "bids" ||
+          initialTabParam === "closing" ||
+          initialTabParam === "matching" ||
+          initialTabParam === "dataroom" ||
+          initialTabParam === "interparty"
+        ? initialTabParam
+        : "dataroom";
 
   const [project, setProject] = useState<SerializedProject>(initialProject);
   const [matchesByRequirement, setMatchesByRequirement] =
     useState<Record<string, SerializedMatchResult[]>>(initialMatches);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(defaultTab);
   const [focusedBidReqId, setFocusedBidReqId] = useState<string | null>(null);
+  const [focusedMatchingReqId, setFocusedMatchingReqId] = useState<string | null>(null);
   const [dataRoomIntent, setDataRoomIntent] = useState<{
     category: ServiceCategory;
     docType?: DocumentType;
@@ -412,13 +415,13 @@ export function ProjectWorkspaceClient({
           }`}
         >
           <Users className="w-4 h-4" />
-          <span>Deal Team</span>
+          <span>Consultants & Progress</span>
           <span
             className={`font-mono text-xs px-1.5 py-0.5 rounded ${
               activeTab === "closing" ? "bg-white/20 text-white" : "bg-pine-soft text-pine"
             }`}
           >
-            {awardedCount} · {completedMilestones}/{project.milestones.length}
+            {awardedCount}/{project.requirements.length} · {completedMilestones}/{project.milestones.length}
           </span>
         </button>
 
@@ -453,6 +456,7 @@ export function ProjectWorkspaceClient({
           <MatchingTab
             project={project}
             matchesByRequirement={matchesByRequirement}
+            initialRequirementId={focusedMatchingReqId}
             onRefresh={refreshProject}
             onOpenBidsForRequirement={(reqId) => {
               setFocusedBidReqId(reqId);
@@ -475,7 +479,19 @@ export function ProjectWorkspaceClient({
         )}
 
         {activeTab === "closing" && (
-          <ClosingTrackerTab project={project} onRefresh={refreshProject} />
+          <ClosingTrackerTab
+            project={project}
+            onRefresh={refreshProject}
+            onStageChange={handleStageChange}
+            onOpenDataRoom={(opts) => {
+              setDataRoomIntent(opts);
+              setActiveTab("dataroom");
+            }}
+            onOpenMatchingForRequirement={(reqId) => {
+              setFocusedMatchingReqId(reqId);
+              setActiveTab("matching");
+            }}
+          />
         )}
       </div>
     </div>

@@ -83,23 +83,29 @@ model Project {
 }
 
 model ServiceRequirement {
-  id            String          @id @default(cuid())
-  projectId     String
-  project       Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  category      String          // LENDER | LEGAL_COUNSEL | APPRAISER | ENVIRONMENTAL | ENGINEERING_PCA | PLANNER | TITLE_ESCROW | SURVEYOR | INSURANCE | ARCHITECT | COST_CONSULTANT | TAX_ADVISOR
-  title         String
-  priority      String          @default("REQUIRED") // REQUIRED | RECOMMENDED | OPTIONAL
-  status        String          @default("OPEN")     // OPEN | RFP_SENT | SHORTLISTED | AWARDED
-  scopeSummary  String
-  targetBudget  Float?
-  dueDate       DateTime?
-  awardedBidId  String?
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
+  id                   String          @id @default(cuid())
+  projectId            String
+  project              Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  category             String          // ServiceCategory code (26 Canadian CRE disciplines)
+  title                String
+  priority             String          @default("REQUIRED") // REQUIRED | RECOMMENDED | OPTIONAL
+  status               String          @default("OPEN")     // OPEN | RFP_SENT | SHORTLISTED | AWARDED
+  scopeSummary         String
+  targetBudget         Float?
+  dueDate              DateTime?
+  awardedBidId         String?
+  assignedFirmName     String?
+  assignedContactName  String?
+  assignedContactEmail String?
+  assignedDeliverables String?         // JSON array of deliverable strings
+  neededInputsNote     String?         // Specific inputs/blockers needed to complete work
+  consultantProgress   String          @default("NOT_STARTED") // NOT_STARTED | WAITING_ON_INPUTS | IN_PROGRESS | IN_REVIEW | COMPLETED
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
 
-  invitations   RfpInvitation[]
-  bids          Bid[]
-  milestones    Milestone[]
+  invitations          RfpInvitation[]
+  bids                 Bid[]
+  milestones           Milestone[]
 }
 
 model Provider {
