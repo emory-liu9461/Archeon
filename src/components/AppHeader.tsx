@@ -20,7 +20,7 @@ const NAV_ITEMS = [
   },
   {
     href: "/marketplace",
-    label: "Providers",
+    label: "Marketplace",
     icon: Compass,
     match: (p: string) => p.startsWith("/marketplace"),
   },
