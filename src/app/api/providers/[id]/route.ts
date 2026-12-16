@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { scoreProviderForRequirement } from "@/lib/matching";
+import { SERVICE_CATEGORIES, parseJsonArray, type ServiceCategory } from "@/lib/constants";
+import { canProviderViewDocument } from "@/lib/interparty-routing";
 
 const updateProviderSchema = z.object({
   tagline: z.string().min(5).optional(),
@@ -55,17 +57,29 @@ export async function GET(
       return NextResponse.json({ error: "Provider not found" }, { status: 404 });
     }
 
-    // Find open / RFP_SENT / SHORTLISTED requirements across projects that match this provider
+    // Include OPEN, RFP_SENT, SHORTLISTED, and AWARDED (if this provider is involved) so engaged providers can collaborate!
     const activeRequirements = await prisma.serviceRequirement.findMany({
       where: {
-        status: { in: ["OPEN", "RFP_SENT", "SHORTLISTED"] },
+        OR: [
+          { status: { in: ["OPEN", "RFP_SENT", "SHORTLISTED"] } },
+          { bids: { some: { providerId: id } } },
+          { invitations: { some: { providerId: id } } },
+        ],
       },
       include: {
         project: {
           include: {
             documents: {
-              where: { shareWithInvited: true },
               orderBy: [{ status: "desc" }, { createdAt: "desc" }],
+            },
+            interPartyRequests: {
+              orderBy: { createdAt: "desc" },
+            },
+            requirements: {
+              include: {
+                bids: { include: { provider: true } },
+                invitations: { include: { provider: true } },
+              },
             },
           },
         },
@@ -81,6 +95,7 @@ export async function GET(
     } catch {
       // ignore
     }
+    const providerCatList = Array.from(providerCategories);
 
     const opportunities = activeRequirements
       .map((reqItem) => {
@@ -90,23 +105,141 @@ export async function GET(
         });
         if (!match) return null;
 
-        // Filter project owner's information vault down to documents relevant to THIS provider's discipline
-        const relevantDocuments = reqItem.project.documents.filter((doc) => {
-          try {
-            const cats = JSON.parse(doc.relevantCategories);
-            if (!Array.isArray(cats)) return false;
-            return cats.some(
-              (c) => String(c) === reqItem.category || providerCategories.has(String(c))
-            );
-          } catch {
-            return false;
+        const catsToCheck = Array.from(new Set([...providerCatList, reqItem.category]));
+
+        // Enforce Owner file viewing & sharing permissions strictly
+        const relevantDocuments = reqItem.project.documents.filter((doc) =>
+          canProviderViewDocument(doc, catsToCheck, reqItem.project.defaultFileAccess)
+        );
+
+        // Build related parties list respecting Owner's partyVisibilityMode
+        const isConnected = reqItem.project.partyVisibilityMode === "CONNECTED";
+        const isPmMediated = reqItem.project.partyVisibilityMode === "PM_MEDIATED";
+
+        const partyMap = new Map<
+          string,
+          {
+            providerId: string | null;
+            firmName: string;
+            category: string;
+            categoryLabel: string;
+            contactName: string | null;
+            contactEmail: string | null;
+            relationshipStatus: string;
+            masked: boolean;
           }
+        >();
+
+        if (isConnected) {
+          for (const siblingReq of reqItem.project.requirements) {
+            const catLabel =
+              SERVICE_CATEGORIES[siblingReq.category as ServiceCategory]?.shortLabel ??
+              siblingReq.category;
+
+            for (const b of siblingReq.bids) {
+              if (b.providerId === id) continue;
+              const existing = partyMap.get(b.providerId);
+              if (!existing || b.status === "AWARDED") {
+                partyMap.set(b.providerId, {
+                  providerId: b.provider.id,
+                  firmName: b.provider.name,
+                  category: siblingReq.category,
+                  categoryLabel: catLabel,
+                  contactName: b.provider.contactName,
+                  contactEmail: b.provider.contactEmail,
+                  relationshipStatus: b.status,
+                  masked: false,
+                });
+              }
+            }
+
+            for (const inv of siblingReq.invitations) {
+              if (inv.providerId === id || partyMap.has(inv.providerId)) continue;
+              partyMap.set(inv.providerId, {
+                providerId: inv.provider.id,
+                firmName: inv.provider.name,
+                category: siblingReq.category,
+                categoryLabel: catLabel,
+                contactName: inv.provider.contactName,
+                contactEmail: inv.provider.contactEmail,
+                relationshipStatus: "INVITED",
+                masked: false,
+              });
+            }
+          }
+        } else if (isPmMediated && reqItem.project.propertyManagerName) {
+          partyMap.set("PM", {
+            providerId: null,
+            firmName: reqItem.project.propertyManagerName,
+            category: "PROPERTY_MANAGER",
+            categoryLabel: "Property Manager",
+            contactName: reqItem.project.propertyManagerContact,
+            contactEmail: reqItem.project.propertyManagerEmail,
+            relationshipStatus: "ASSIGNED_PM",
+            masked: false,
+          });
+        }
+
+        // Filter inter-party requests relevant to this provider (sent by them, addressed to them/their discipline, or auto-routed to their discipline)
+        const interPartyItems = reqItem.project.interPartyRequests.filter((item) => {
+          const autoCats = parseJsonArray(item.autoRoutedCategories);
+          const sentByMe =
+            item.fromProviderId === id ||
+            (item.fromCategory && catsToCheck.includes(item.fromCategory));
+          const sentToMe =
+            item.toProviderId === id ||
+            (item.toCategory && catsToCheck.includes(item.toCategory)) ||
+            autoCats.some((c) => catsToCheck.includes(c));
+          return Boolean(sentByMe || sentToMe);
         });
 
         return {
-          requirement: reqItem,
-          project: reqItem.project,
+          requirement: {
+            id: reqItem.id,
+            category: reqItem.category,
+            title: reqItem.title,
+            priority: reqItem.priority,
+            status: reqItem.status,
+            scopeSummary: reqItem.scopeSummary,
+            targetBudget: reqItem.targetBudget,
+            dueDate: reqItem.dueDate,
+          },
+          project: {
+            id: reqItem.project.id,
+            code: reqItem.project.code,
+            name: reqItem.project.name,
+            sponsorName: reqItem.project.sponsorName,
+            sponsorContact: reqItem.project.sponsorContact,
+            propertyManagerName: reqItem.project.propertyManagerName,
+            propertyManagerContact: reqItem.project.propertyManagerContact,
+            partyVisibilityMode: reqItem.project.partyVisibilityMode,
+            allowInterPartyContact: reqItem.project.allowInterPartyContact,
+            allowCrossProviderRequests: reqItem.project.allowCrossProviderRequests,
+            autoRouteDeliverables: reqItem.project.autoRouteDeliverables,
+            defaultFileAccess: reqItem.project.defaultFileAccess,
+            city: reqItem.project.city,
+            region: reqItem.project.region,
+            country: reqItem.project.country,
+            currency: reqItem.project.currency,
+            dealType: reqItem.project.dealType,
+            assetClass: reqItem.project.assetClass,
+            propertyCategory: reqItem.project.propertyCategory,
+            purchasePrice: reqItem.project.purchasePrice,
+            loanAmount: reqItem.project.loanAmount,
+            squareFeet: reqItem.project.squareFeet,
+            lotAreaSqFt: reqItem.project.lotAreaSqFt,
+            storeys: reqItem.project.storeys,
+            units: reqItem.project.units,
+            zoningCode: reqItem.project.zoningCode,
+            inPlaceNoi: reqItem.project.inPlaceNoi,
+            occupancyPct: reqItem.project.occupancyPct,
+            waltYears: reqItem.project.waltYears,
+            statsVerifiedFromDocs: reqItem.project.statsVerifiedFromDocs,
+            targetCloseDate: reqItem.project.targetCloseDate,
+          },
           relevantDocuments,
+          relatedParties: Array.from(partyMap.values()),
+          interPartyRequests: interPartyItems,
           invitation: reqItem.invitations[0] ?? null,
           existingBid: reqItem.bids[0] ?? null,
           matchScore: match.score,
@@ -117,7 +250,8 @@ export async function GET(
       })
       .filter((item): item is NonNullable<typeof item> => item !== null)
       .sort((a, b) => {
-        // Invited items first, then highest score
+        if (a.existingBid?.status === "AWARDED" && b.existingBid?.status !== "AWARDED") return -1;
+        if (b.existingBid?.status === "AWARDED" && a.existingBid?.status !== "AWARDED") return 1;
         if (a.invitation && !b.invitation) return -1;
         if (!a.invitation && b.invitation) return 1;
         return b.matchScore - a.matchScore;

@@ -39,6 +39,12 @@ export default async function ProjectDetailPage({
       documents: {
         orderBy: [{ status: "asc" }, { createdAt: "desc" }],
       },
+      interPartyRequests: {
+        orderBy: { createdAt: "desc" },
+      },
+      portfolioRecords: {
+        orderBy: { createdAt: "desc" },
+      },
     },
   });
 

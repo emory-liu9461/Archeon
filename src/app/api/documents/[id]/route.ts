@@ -86,6 +86,22 @@ export async function PATCH(
       if (typeof body.shareWithInvited === "boolean") {
         updateData.shareWithInvited = body.shareWithInvited;
       }
+      if (
+        body.accessScope === "OWNER_ONLY" ||
+        body.accessScope === "OWNER_AND_PM" ||
+        body.accessScope === "DISCIPLINE_SCOPED" ||
+        body.accessScope === "ALL_PARTIES"
+      ) {
+        updateData.accessScope = body.accessScope;
+        updateData.shareWithInvited =
+          body.accessScope !== "OWNER_ONLY" && body.accessScope !== "OWNER_AND_PM";
+      }
+      if (typeof body.allowDownload === "boolean") {
+        updateData.allowDownload = body.allowDownload;
+      }
+      if (typeof body.allowInterPartyForward === "boolean") {
+        updateData.allowInterPartyForward = body.allowInterPartyForward;
+      }
       if (Array.isArray(body.relevantCategories)) {
         updateData.relevantCategories = JSON.stringify(body.relevantCategories.map(String));
       }

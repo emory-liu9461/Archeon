@@ -10,7 +10,9 @@ import {
   Compass,
   FolderLock,
   MapPin,
+  Network,
   Scale,
+  Shield,
   Users,
 } from "lucide-react";
 import {
@@ -27,6 +29,7 @@ import { MatchingTab } from "./MatchingTab";
 import { BidComparisonTab } from "./BidComparisonTab";
 import { ClosingTrackerTab } from "./ClosingTrackerTab";
 import { DataRoomTab } from "./DataRoomTab";
+import { InterPartyHubTab } from "./InterPartyHubTab";
 import type { SerializedMatchResult, SerializedProject } from "./types";
 
 interface ProjectWorkspaceClientProps {
@@ -34,7 +37,7 @@ interface ProjectWorkspaceClientProps {
   initialMatches: Record<string, SerializedMatchResult[]>;
 }
 
-type WorkspaceTab = "matching" | "dataroom" | "bids" | "closing";
+type WorkspaceTab = "dataroom" | "interparty" | "matching" | "bids" | "closing";
 
 const PROJECT_STAGES = ["SOURCING", "DILIGENCE", "CLOSING", "CLOSED"] as const;
 
@@ -48,11 +51,10 @@ export function ProjectWorkspaceClient({
     initialTabParam === "bids" ||
     initialTabParam === "closing" ||
     initialTabParam === "matching" ||
-    initialTabParam === "dataroom"
+    initialTabParam === "dataroom" ||
+    initialTabParam === "interparty"
       ? initialTabParam
-      : initialProject.requirements.some((r) => r.bids.length > 0 && r.status !== "AWARDED")
-        ? "bids"
-        : "matching";
+      : "dataroom";
 
   const [project, setProject] = useState<SerializedProject>(initialProject);
   const [matchesByRequirement, setMatchesByRequirement] =
@@ -278,46 +280,23 @@ export function ProjectWorkspaceClient({
       {/* Workspace Navigation Tabs */}
       <div
         role="tablist"
-        aria-label="Deal Room Views"
+        aria-label="Property Workspace Views"
         className="flex flex-wrap items-center gap-2 border-b border-hairline pb-3"
       >
-        <button
-          id="tab-matching"
-          role="tab"
-          aria-selected={activeTab === "matching"}
-          type="button"
-          onClick={() => setActiveTab("matching")}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-            activeTab === "matching"
-              ? "bg-pine text-white shadow-xs"
-              : "bg-surface text-ink-secondary border border-hairline hover:text-ink"
-          }`}
-        >
-          <Compass className="w-4 h-4" />
-          <span>Service Blueprint & Matching</span>
-          <span
-            className={`font-mono text-xs px-1.5 py-0.5 rounded ${
-              activeTab === "matching" ? "bg-white/20 text-white" : "bg-subtle text-ink-secondary"
-            }`}
-          >
-            {project.requirements.length}
-          </span>
-        </button>
-
         <button
           id="tab-dataroom"
           role="tab"
           aria-selected={activeTab === "dataroom"}
           type="button"
           onClick={() => setActiveTab("dataroom")}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
             activeTab === "dataroom"
               ? "bg-pine text-white shadow-xs"
               : "bg-surface text-ink-secondary border border-hairline hover:text-ink"
           }`}
         >
           <FolderLock className="w-4 h-4" />
-          <span>Information Exchange</span>
+          <span>Portfolio Vault & Files</span>
           <span
             className={`font-mono text-xs px-1.5 py-0.5 rounded ${
               activeTab === "dataroom" ? "bg-white/20 text-white" : "bg-subtle text-ink-secondary"
@@ -329,19 +308,73 @@ export function ProjectWorkspaceClient({
         </button>
 
         <button
+          id="tab-interparty"
+          role="tab"
+          aria-selected={activeTab === "interparty"}
+          type="button"
+          onClick={() => setActiveTab("interparty")}
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
+            activeTab === "interparty"
+              ? "bg-pine text-white shadow-xs"
+              : "bg-surface text-ink-secondary border border-hairline hover:text-ink"
+          }`}
+        >
+          <Network className="w-4 h-4" />
+          <span>Inter-Party & Privacy</span>
+          <span
+            className={`font-mono text-xs px-1.5 py-0.5 rounded ${
+              activeTab === "interparty"
+                ? "bg-white/20 text-white"
+                : project.partyVisibilityMode === "CONNECTED"
+                  ? "bg-pine-soft text-pine"
+                  : "bg-brass-soft text-brass"
+            }`}
+          >
+            {project.partyVisibilityMode === "CONNECTED"
+              ? "Connected"
+              : project.partyVisibilityMode === "PM_MEDIATED"
+                ? "PM-Mediated"
+                : "Blind"}
+          </span>
+        </button>
+
+        <button
+          id="tab-matching"
+          role="tab"
+          aria-selected={activeTab === "matching"}
+          type="button"
+          onClick={() => setActiveTab("matching")}
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
+            activeTab === "matching"
+              ? "bg-pine text-white shadow-xs"
+              : "bg-surface text-ink-secondary border border-hairline hover:text-ink"
+          }`}
+        >
+          <Compass className="w-4 h-4" />
+          <span>Service Matching</span>
+          <span
+            className={`font-mono text-xs px-1.5 py-0.5 rounded ${
+              activeTab === "matching" ? "bg-white/20 text-white" : "bg-subtle text-ink-secondary"
+            }`}
+          >
+            {project.requirements.length}
+          </span>
+        </button>
+
+        <button
           id="tab-bids"
           role="tab"
           aria-selected={activeTab === "bids"}
           type="button"
           onClick={() => setActiveTab("bids")}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
             activeTab === "bids"
               ? "bg-pine text-white shadow-xs"
               : "bg-surface text-ink-secondary border border-hairline hover:text-ink"
           }`}
         >
           <Scale className="w-4 h-4" />
-          <span>Bids & Side-by-Side Comparison</span>
+          <span>Bids</span>
           <span
             className={`font-mono text-xs px-1.5 py-0.5 rounded ${
               activeTab === "bids"
@@ -361,31 +394,43 @@ export function ProjectWorkspaceClient({
           aria-selected={activeTab === "closing"}
           type="button"
           onClick={() => setActiveTab("closing")}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
             activeTab === "closing"
               ? "bg-pine text-white shadow-xs"
               : "bg-surface text-ink-secondary border border-hairline hover:text-ink"
           }`}
         >
           <Users className="w-4 h-4" />
-          <span>Deal Team & Closing Room</span>
+          <span>Deal Team</span>
           <span
             className={`font-mono text-xs px-1.5 py-0.5 rounded ${
               activeTab === "closing" ? "bg-white/20 text-white" : "bg-pine-soft text-pine"
             }`}
           >
-            {awardedCount} firms · {completedMilestones}/{project.milestones.length}
+            {awardedCount} · {completedMilestones}/{project.milestones.length}
           </span>
         </button>
 
-        <div className="ml-auto hidden xl:flex items-center gap-1.5 text-xs text-ink-muted">
-          <CheckCircle2 className="w-3.5 h-3.5 text-pine" />
-          <span>Sponsor: {project.sponsorName}</span>
+        <div className="ml-auto hidden xl:flex items-center gap-2 text-xs text-ink-muted">
+          <Shield className="w-3.5 h-3.5 text-pine" />
+          <span>
+            {project.propertyManagerName
+              ? `PM: ${project.propertyManagerContact || project.propertyManagerName}`
+              : `Owner: ${project.sponsorName}`}
+          </span>
         </div>
       </div>
 
       {/* Active Tab Content */}
       <div>
+        {activeTab === "dataroom" && (
+          <DataRoomTab project={project} onRefresh={refreshProject} />
+        )}
+
+        {activeTab === "interparty" && (
+          <InterPartyHubTab project={project} onRefresh={refreshProject} />
+        )}
+
         {activeTab === "matching" && (
           <MatchingTab
             project={project}
@@ -396,10 +441,6 @@ export function ProjectWorkspaceClient({
               setActiveTab("bids");
             }}
           />
-        )}
-
-        {activeTab === "dataroom" && (
-          <DataRoomTab project={project} onRefresh={refreshProject} />
         )}
 
         {activeTab === "bids" && (

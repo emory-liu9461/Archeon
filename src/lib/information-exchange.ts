@@ -6,12 +6,17 @@ export type DocumentType =
   | "OWNER_SPONSOR_INFO"
   | "APS_CONTRACT"
   | "LEASES_ESTOPPELS"
+  | "OPERATING_BILLS"
   | "SITE_PLANS_SURVEY"
   | "PRIOR_ENVIRONMENTAL"
+  | "ENVIRONMENTAL_REPORT"
   | "CAPEX_ENGINEERING"
   | "ZONING_ENTITLEMENTS"
+  | "ZONING_APPROVAL_NOTES"
   | "INSURANCE_LOSS_RUNS"
   | "CONSTRUCTION_BUDGET"
+  | "QS_COSTING_REPORT"
+  | "APPRAISAL_REPORT"
   | "TAX_STRUCTURE";
 
 export interface DocumentTypeMeta {
@@ -21,6 +26,7 @@ export interface DocumentTypeMeta {
   description: string;
   placeholder: string;
   relevantCategories: ServiceCategory[];
+  defaultProducerCategory?: ServiceCategory | "PROPERTY_MANAGER" | "PROJECT_OWNER";
 }
 
 export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
@@ -33,6 +39,73 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
     placeholder:
       "e.g., 148 units · 97.3% occupied · Avg rent CA$2,840/mo · T12 NOI: CA$2.91M",
     relevantCategories: ["LENDER", "APPRAISER", "TAX_ADVISOR"],
+    defaultProducerCategory: "PROPERTY_MANAGER",
+  },
+  {
+    type: "LEASES_ESTOPPELS",
+    label: "Commercial Leases, Abstracts & Estoppels",
+    shortLabel: "Leases & Estoppels",
+    description:
+      "Executed NNN/gross commercial leases, renewal options, SNDAs, and tenant estoppel certificates uploaded by Owner or Property Manager.",
+    placeholder:
+      "e.g., 2 investment-grade 3PL tenants · 6.5-yr WALT · Full NNN recoveries + 3.5% annual escalations",
+    relevantCategories: ["LENDER", "LEGAL_COUNSEL", "APPRAISER", "INSURANCE"],
+    defaultProducerCategory: "PROPERTY_MANAGER",
+  },
+  {
+    type: "OPERATING_BILLS",
+    label: "Operating Bills, Utilities & Municipal Tax Invoices",
+    shortLabel: "Operating Bills",
+    description:
+      "Property tax bills, hydro/gas/water utility statements, snow/landscaping and maintenance invoices uploaded by Property Manager on behalf of the owner.",
+    placeholder:
+      "e.g., Q1 2026 Property Tax CA$103K · Hydro/Gas CA$18.4K/mo · CAM recoveries 100% pass-through",
+    relevantCategories: ["LENDER", "APPRAISER", "TAX_ADVISOR", "ENGINEERING_PCA"],
+    defaultProducerCategory: "PROPERTY_MANAGER",
+  },
+  {
+    type: "ZONING_APPROVAL_NOTES",
+    label: "Zoning Approval & Municipal Planning Notes",
+    shortLabel: "Zoning Approval Notes",
+    description:
+      "Official municipal zoning approval, Committee of Adjustment / rezoning notes, permitted FSR/density, and development conditions from the Land Planner.",
+    placeholder:
+      "e.g., Rezoning approved at 5.4x FSR · 14 storeys · Section 37 / CAC conditions finalized for Lender & Architect",
+    relevantCategories: ["LENDER", "ARCHITECT", "LEGAL_COUNSEL", "APPRAISER", "COST_CONSULTANT"],
+    defaultProducerCategory: "PLANNER",
+  },
+  {
+    type: "QS_COSTING_REPORT",
+    label: "Quantity Surveyor Costing & Construction Report",
+    shortLabel: "QS Costing Report",
+    description:
+      "Independent PQS Class A/B/C construction budget review, cost-to-complete certification, and draw schedule issued for Lender underwriting.",
+    placeholder:
+      "e.g., Hard costs verified at CA$41.2M (CA$427/SF) · 8.5% contingency sufficient · Recommended for Lender draw approval",
+    relevantCategories: ["LENDER", "ARCHITECT", "INSURANCE", "APPRAISER"],
+    defaultProducerCategory: "COST_CONSULTANT",
+  },
+  {
+    type: "ENVIRONMENTAL_REPORT",
+    label: "CSA Phase I / II Environmental Report (ESA)",
+    shortLabel: "Environmental Report",
+    description:
+      "Completed CSA Z768/Z769 Phase I/II Environmental Site Assessment with reliance letter issued directly to the Lender and Legal Counsel.",
+    placeholder:
+      "e.g., Clean CSA Z768 Phase I ESA · Zero RECs identified · Reliance letter issued to Lender",
+    relevantCategories: ["LENDER", "LEGAL_COUNSEL", "INSURANCE", "ENGINEERING_PCA"],
+    defaultProducerCategory: "ENVIRONMENTAL",
+  },
+  {
+    type: "APPRAISAL_REPORT",
+    label: "AACI Commercial Appraisal & Valuation Report",
+    shortLabel: "AACI Appraisal",
+    description:
+      "CUSPAP-compliant AACI As-Is / As-Complete market valuation report with cap rate comps routed directly to the Lender for LTV sign-off.",
+    placeholder:
+      "e.g., As-Is Value CA$49.2M (5.92% cap) · Supports 75% LTV CMHC financing · Reliance addressed to Lender",
+    relevantCategories: ["LENDER", "LEGAL_COUNSEL", "TAX_ADVISOR"],
+    defaultProducerCategory: "APPRAISER",
   },
   {
     type: "CORPORATE_ENTITY",
@@ -43,6 +116,7 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
     placeholder:
       "e.g., Northbridge King West LP (Ontario LP) · Bare Trustee Corp · Beneficial Ownership Schedule attached",
     relevantCategories: ["LENDER", "LEGAL_COUNSEL", "TITLE_ESCROW", "TAX_ADVISOR"],
+    defaultProducerCategory: "PROJECT_OWNER",
   },
   {
     type: "OWNER_SPONSOR_INFO",
@@ -53,6 +127,7 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
     placeholder:
       "e.g., CA$420M Canadian AUM · 14 completed GTA/BC deals · Combined guarantor net worth > CA$85M",
     relevantCategories: ["LENDER", "LEGAL_COUNSEL", "INSURANCE"],
+    defaultProducerCategory: "PROJECT_OWNER",
   },
   {
     type: "APS_CONTRACT",
@@ -63,16 +138,7 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
     placeholder:
       "e.g., Executed APS @ CA$48.5M · 30-day diligence period · Closing in 42 days",
     relevantCategories: ["LENDER", "LEGAL_COUNSEL", "APPRAISER", "TITLE_ESCROW", "TAX_ADVISOR"],
-  },
-  {
-    type: "LEASES_ESTOPPELS",
-    label: "Commercial Leases, Abstracts & Estoppels",
-    shortLabel: "Leases & Estoppels",
-    description:
-      "Executed NNN/gross commercial leases, renewal options, SNDAs, and tenant estoppel certificates.",
-    placeholder:
-      "e.g., 2 investment-grade 3PL tenants · 6.5-yr WALT · Full NNN recoveries + 3.5% annual escalations",
-    relevantCategories: ["LEGAL_COUNSEL", "LENDER", "APPRAISER", "INSURANCE"],
+    defaultProducerCategory: "PROJECT_OWNER",
   },
   {
     type: "SITE_PLANS_SURVEY",
@@ -90,7 +156,9 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "TITLE_ESCROW",
       "APPRAISER",
       "ENVIRONMENTAL",
+      "COST_CONSULTANT",
     ],
+    defaultProducerCategory: "ARCHITECT",
   },
   {
     type: "ZONING_ENTITLEMENTS",
@@ -101,6 +169,7 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
     placeholder:
       "e.g., CD-1 Broadway Plan · Target 5.4x FSR · Pre-application staff feedback supportive",
     relevantCategories: ["PLANNER", "ARCHITECT", "LEGAL_COUNSEL", "APPRAISER", "LENDER"],
+    defaultProducerCategory: "PLANNER",
   },
   {
     type: "CONSTRUCTION_BUDGET",
@@ -111,6 +180,7 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
     placeholder:
       "e.g., CA$41.2M hard costs (CA$427/SF) · 24-month mass-timber schedule · 8% contingency",
     relevantCategories: ["LENDER", "COST_CONSULTANT", "ARCHITECT", "APPRAISER", "INSURANCE"],
+    defaultProducerCategory: "COST_CONSULTANT",
   },
   {
     type: "PRIOR_ENVIRONMENTAL",
@@ -121,6 +191,7 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
     placeholder:
       "e.g., 2018 O.Reg. 153/04 RSC filed prior to redevelopment · Zero known tanks or dry-cleaning history",
     relevantCategories: ["ENVIRONMENTAL", "LENDER", "LEGAL_COUNSEL", "ENGINEERING_PCA"],
+    defaultProducerCategory: "PROJECT_OWNER",
   },
   {
     type: "CAPEX_ENGINEERING",
@@ -131,6 +202,7 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
     placeholder:
       "e.g., 2019 TPO roof under 20-yr warranty · 24-mo gas/hydro bills uploaded for CMHC MLI Select audit",
     relevantCategories: ["ENGINEERING_PCA", "APPRAISER", "INSURANCE", "LENDER"],
+    defaultProducerCategory: "PROPERTY_MANAGER",
   },
   {
     type: "INSURANCE_LOSS_RUNS",
@@ -141,6 +213,7 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
     placeholder:
       "e.g., Concrete & brick mid-rise · Full NFPA 13 sprinklers · Zero claims in past 5 years",
     relevantCategories: ["INSURANCE", "LENDER"],
+    defaultProducerCategory: "PROPERTY_MANAGER",
   },
   {
     type: "TAX_STRUCTURE",
@@ -151,6 +224,7 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
     placeholder:
       "e.g., 2026 Municipal Tax Bill: CA$412,000 · 100% Canadian resident LP investors · Commercial GST/HST registered",
     relevantCategories: ["TAX_ADVISOR", "LEGAL_COUNSEL", "APPRAISER", "LENDER"],
+    defaultProducerCategory: "PROPERTY_MANAGER",
   },
 ];
 

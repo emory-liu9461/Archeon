@@ -148,81 +148,94 @@ export const SERVICE_CATEGORIES: Record<
   {
     label: string;
     shortLabel: string;
+    detailLabel: string;
     phase: MilestonePhase;
     description: string;
     isLender?: boolean;
   }
 > = {
   LENDER: {
-    label: "Commercial Lender / Debt Capital",
+    label: "Lender",
     shortLabel: "Lender",
+    detailLabel: "Commercial Lender / Debt Capital (CMHC, LifeCo, Bank, Bridge)",
     phase: "FINANCING",
     description: "CMHC MLI Select, Schedule I bank, Canadian LifeCo, bridge, and construction financing term sheets.",
     isLender: true,
   },
   LEGAL_COUNSEL: {
-    label: "Real Estate Legal Counsel",
-    shortLabel: "Legal Counsel",
+    label: "Real Estate Lawyer",
+    shortLabel: "Real Estate Lawyer",
+    detailLabel: "Commercial Real Estate Legal Counsel",
     phase: "LEGAL_TITLE",
     description: "APS negotiation, title & off-title requisitions, LP/co-ownership structuring, loan security, and closing.",
   },
   APPRAISER: {
-    label: "Commercial Appraiser (AACI / CUSPAP)",
+    label: "Appraiser",
     shortLabel: "Appraiser",
+    detailLabel: "Commercial Appraiser (AACI / CUSPAP)",
     phase: "VALUATION_TECHNICAL",
     description: "Appraisal Institute of Canada (AACI / CUSPAP) lender-compliant As-Is, As-Stabilized, or As-Complete valuations.",
   },
   ENVIRONMENTAL: {
-    label: "Environmental Consultant (CSA Z768 ESA)",
+    label: "Environmental",
     shortLabel: "Environmental",
+    detailLabel: "Environmental Consultant (CSA Z768/Z769 ESA)",
     phase: "VALUATION_TECHNICAL",
     description: "CSA Z768 Phase I & Z769 Phase II ESAs, Record of Site Condition (RSC), and Designated Substance Surveys (DSS).",
   },
   ENGINEERING_PCA: {
-    label: "Building Science & PCA Engineer",
-    shortLabel: "Engineering / PCA",
+    label: "Building Engineer",
+    shortLabel: "Building Engineer",
+    detailLabel: "Building Science & PCA Engineer (ASTM E2018)",
     phase: "VALUATION_TECHNICAL",
     description: "ASTM E2018 Property Condition Assessments, building envelope audits, CMHC energy modelling, and 10-year CapEx plans.",
   },
   PLANNER: {
-    label: "Land Use & Entitlement Planner (RPP)",
+    label: "Land Planner",
     shortLabel: "Land Planner",
+    detailLabel: "Land Use & Entitlement Planner (RPP / MCIP)",
     phase: "ENTITLEMENTS_PLANNING",
     description: "Official Plan & Zoning By-Law Amendments (OPA/ZBA), Site Plan Approvals (SPA), Development Permits, and municipal liaison.",
   },
   TITLE_ESCROW: {
-    label: "Commercial Title Insurance",
+    label: "Title Insurance",
     shortLabel: "Title Insurance",
+    detailLabel: "Commercial Title Insurance & Closing Escrow",
     phase: "LEGAL_TITLE",
     description: "Owner and lender commercial title policies, gap coverage, zoning endorsements, and survey alternatives.",
   },
   SURVEYOR: {
-    label: "Land Surveyor (OLS / BCLS / RPR)",
-    shortLabel: "Land Survey",
+    label: "Land Surveyor",
+    shortLabel: "Land Surveyor",
+    detailLabel: "Land Surveyor (OLS / BCLS / OAGQ / RPR)",
     phase: "LEGAL_TITLE",
     description: "Reference Plans (R-Plans), Real Property Reports (RPR), topographic surveys, and commercial strata/condo plans.",
   },
   INSURANCE: {
-    label: "Commercial Insurance Broker",
+    label: "Insurance",
     shortLabel: "Insurance",
+    detailLabel: "Commercial Property & Construction Insurance Broker",
     phase: "CLOSING",
     description: "Property, commercial general liability, course-of-construction / builder's risk, and CMHC/lender COI placement.",
   },
   ARCHITECT: {
-    label: "Architect & Design Consultant",
+    label: "Architect",
     shortLabel: "Architect",
+    detailLabel: "Architect & Design Consultant (OAA / AIBC / OAQ)",
     phase: "ENTITLEMENTS_PLANNING",
     description: "Concept massing, FSR/GFA feasibility, DP/SPA drawings, mass-timber detailing, and heritage adaptive reuse.",
   },
   COST_CONSULTANT: {
-    label: "Quantity Surveyor / Cost Consultant (PQS)",
+    label: "Quantity Surveyor",
     shortLabel: "Quantity Surveyor",
+    detailLabel: "Quantity Surveyor / Cost Consultant (PQS / CIQS)",
     phase: "VALUATION_TECHNICAL",
     description: "CIQS-certified Class A–D construction budgets, CCDC contract audits, and monthly lender draw certifications.",
   },
   TAX_ADVISOR: {
-    label: "Canadian CRE Tax & Structuring Advisor",
+    label: "Tax Advisor",
     shortLabel: "Tax Advisor",
+    detailLabel: "Canadian CRE Tax & Structuring Advisor (CPA)",
     phase: "LEGAL_TITLE",
     description: "LP/Trust structuring, GST/HST & QST real estate recovery, LTT/PTT planning, and capital cost allowance (CCA) studies.",
   },

@@ -6,6 +6,8 @@ import {
   Award,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   MapPin,
   Plus,
@@ -14,12 +16,14 @@ import {
   Star,
 } from "lucide-react";
 import {
+  SERVICE_CATEGORIES,
   SERVICE_CATEGORY_LIST,
   formatCurrency,
   formatDate,
   parseJsonArray,
+  type ServiceCategory,
 } from "@/lib/constants";
-import { CategoryTag, MatchScorePill, StatusBadge } from "@/components/ui";
+import { CategoryTag, StatusBadge } from "@/components/ui";
 import type {
   SerializedMatchResult,
   SerializedProject,
@@ -46,6 +50,7 @@ export function MatchingTab({
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [batchSending, setBatchSending] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [expandedProviderId, setExpandedProviderId] = useState<string | null>(null);
 
   // Add custom service modal inline state
   const [showAddService, setShowAddService] = useState(false);
@@ -161,7 +166,7 @@ export function MatchingTab({
             onSubmit={handleAddRequirement}
             className="arch-card rounded-lg p-4 space-y-3 bg-surface"
           >
-            <p className="text-xs font-semibold text-ink">Add Ancillary Service Line</p>
+            <p className="text-xs font-semibold text-ink">Add Service Role</p>
             <select
               value={newCategory}
               onChange={(e) => setNewCategory(e.target.value)}
@@ -169,13 +174,16 @@ export function MatchingTab({
             >
               {SERVICE_CATEGORY_LIST.map((cat) => (
                 <option key={cat.value} value={cat.value}>
-                  {cat.label}
+                  {cat.shortLabel}
                 </option>
               ))}
             </select>
+            <p className="text-[11px] text-ink-muted leading-snug">
+              {SERVICE_CATEGORIES[newCategory as ServiceCategory]?.detailLabel}
+            </p>
             <input
               required
-              placeholder="Mandate title (e.g., Ontario OLS Survey)"
+              placeholder="Specific scope title (e.g., Ontario OLS Survey)"
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               className="w-full px-2.5 py-1.5 text-xs rounded border border-hairline bg-canvas text-ink"
@@ -214,11 +222,11 @@ export function MatchingTab({
           </form>
         )}
 
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           {project.requirements.map((req) => {
             const active = selectedReq?.id === req.id;
             const matchCount = (matchesByRequirement[req.id] ?? []).length;
-            const activeBids = req.bids.filter((b) => b.status !== "DECLINED").length;
+            const catMeta = SERVICE_CATEGORIES[req.category as ServiceCategory];
             return (
               <button
                 key={req.id}
@@ -227,23 +235,22 @@ export function MatchingTab({
                   setSelectedReqId(req.id);
                   setFeedback(null);
                 }}
-                className={`w-full text-left p-3.5 rounded-lg border transition-all ${
+                className={`w-full text-left px-3.5 py-3 rounded-lg border transition-all flex items-center justify-between gap-3 ${
                   active
                     ? "bg-surface border-pine ring-1 ring-pine shadow-xs"
                     : "bg-surface/80 border-hairline hover:border-border-strong"
                 }`}
               >
-                <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <CategoryTag category={req.category} />
-                  <StatusBadge status={req.status} />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-ink truncate">
+                    {catMeta?.shortLabel ?? req.category}
+                  </p>
+                  <p className="text-[11px] text-ink-muted mt-0.5">
+                    {matchCount} match{matchCount === 1 ? "" : "es"}
+                    {req.bids.length > 0 ? ` · ${req.bids.length} bid${req.bids.length === 1 ? "" : "s"}` : ""}
+                  </p>
                 </div>
-                <p className="text-sm font-semibold text-ink leading-snug">{req.title}</p>
-                <div className="mt-2 flex items-center justify-between text-[11px] text-ink-muted">
-                  <span className="font-medium text-pine">{matchCount} match this profile</span>
-                  <span className="font-mono">
-                    {req.invitations.length} connected · {activeBids} bid{activeBids === 1 ? "" : "s"}
-                  </span>
-                </div>
+                <StatusBadge status={req.status} />
               </button>
             );
           })}
@@ -254,7 +261,7 @@ export function MatchingTab({
       <div className="lg:col-span-8 space-y-5">
         {selectedReq && (
           <>
-            {/* Requirement Brief Card */}
+            {/* Requirement Brief Card (Detailed view when list item is clicked) */}
             <div className="arch-card rounded-xl p-5 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <div className="space-y-1.5">
@@ -264,6 +271,9 @@ export function MatchingTab({
                     <StatusBadge status={selectedReq.priority} showDot={false} />
                   </div>
                   <h3 className="text-lg font-semibold text-ink">{selectedReq.title}</h3>
+                  <p className="text-xs text-ink-muted">
+                    {SERVICE_CATEGORIES[selectedReq.category as ServiceCategory]?.detailLabel}
+                  </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {selectedReq.bids.length > 0 && (
@@ -342,14 +352,11 @@ export function MatchingTab({
             </div>
 
             {/* Matched Providers List */}
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               <div className="flex items-center justify-between">
                 <h4 className="text-sm font-semibold text-ink">
-                  Ranked Canadian Provider Matches ({matches.length})
+                  Matched Canadian Providers ({matches.length})
                 </h4>
-                <span className="text-xs text-ink-muted">
-                  Scored on Asset Fit · Size Appetite · {project.region} Coverage · Track Record · SLA
-                </span>
               </div>
 
               {matches.length === 0 ? (
@@ -365,76 +372,81 @@ export function MatchingTab({
                     selectedReq.bids.some(
                       (b) => b.providerId === m.provider.id && b.status === "AWARDED"
                     );
+                  const isExpanded = expandedProviderId === m.provider.id;
+                  const availabilityDot =
+                    m.provider.availability === "AVAILABLE"
+                      ? "bg-pine"
+                      : m.provider.availability === "LIMITED"
+                        ? "bg-brass"
+                        : "bg-[#a63a2b]";
 
                   return (
                     <article
                       key={m.provider.id}
-                      className={`arch-card rounded-xl p-5 space-y-4 ${
+                      className={`arch-card arch-card-hover rounded-xl p-5 space-y-4 ${
                         isAwardedProvider ? "border-pine ring-1 ring-pine" : ""
                       }`}
                     >
-                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                        <div className="space-y-1.5 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <MatchScorePill score={m.score} />
-                            <h5 className="text-base font-semibold text-ink">
+                      {/* Band 1: Hero Provider Name + Primary CTA */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h5 className="text-lg font-semibold text-ink tracking-tight leading-snug">
                               {m.provider.name}
                             </h5>
                             {m.provider.verified && (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-pine">
-                                <ShieldCheck className="w-3.5 h-3.5" />
-                                Verified
-                              </span>
+                              <ShieldCheck
+                                className="w-4 h-4 text-pine shrink-0"
+                                aria-label="Verified provider"
+                              />
                             )}
                             {isAwardedProvider && (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded bg-pine text-white">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-pine text-white">
                                 <Award className="w-3 h-3" />
                                 Awarded
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-ink-secondary">{m.provider.tagline}</p>
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-muted pt-0.5">
+                          <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <span className="inline-flex items-center gap-1">
-                              <MapPin className="w-3.5 h-3.5" />
-                              {m.provider.hqCity}, {m.provider.hqRegion} (Serves{" "}
-                              {regions.includes("ALL_CA") ? "National Canada" : regions.join(", ")})
+                              <MapPin className="w-3 h-3" />
+                              {m.provider.hqCity}, {m.provider.hqRegion}
                             </span>
-                            <span className="inline-flex items-center gap-1">
-                              <Star className="w-3.5 h-3.5 text-brass fill-brass" />
-                              {m.provider.rating.toFixed(1)} ({m.provider.completedDeals} deals)
+                            <span>·</span>
+                            <span className="inline-flex items-center gap-0.5 text-ink-secondary font-medium">
+                              <Star className="w-3 h-3 text-brass fill-brass" />
+                              {m.provider.rating.toFixed(1)}
                             </span>
-                            <span className="inline-flex items-center gap-1">
-                              <Clock className="w-3.5 h-3.5" />
-                              ~{m.provider.typicalTurnaroundDays}d turnaround
-                            </span>
-                          </div>
+                            <span>({m.provider.completedDeals} deals)</span>
+                          </p>
                         </div>
 
-                        <div className="flex sm:flex-col items-end gap-2 shrink-0">
-                          <StatusBadge status={m.provider.availability} />
+                        <div className="shrink-0">
                           {isAwardedProvider ? (
-                            <span className="text-xs font-medium text-pine">Engaged on Deal Team</span>
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-pine-soft text-pine">
+                              <Check className="w-3.5 h-3.5" />
+                              On Deal Team
+                            </span>
                           ) : m.hasBid ? (
                             <button
                               type="button"
                               onClick={() => onOpenBidsForRequirement(selectedReq.id)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-brass-soft text-brass border border-[#e4d3b3] hover:bg-[#efe3cd]"
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold bg-brass-soft text-brass border border-[#e4d3b3] hover:bg-[#efe3cd] transition-colors"
                             >
                               <Check className="w-3.5 h-3.5" />
-                              View Submitted Bid
+                              View Bid
                             </button>
                           ) : m.alreadyInvited ? (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-subtle text-ink-secondary border border-hairline">
+                            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-medium bg-subtle text-ink-secondary border border-hairline">
                               <Check className="w-3.5 h-3.5 text-pine" />
-                              RFP Invited
+                              Connected
                             </span>
                           ) : (
                             <button
                               type="button"
                               disabled={sendingId === m.provider.id || selectedReq.status === "AWARDED"}
                               onClick={() => sendRfp([m.provider.id], m.provider.id)}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover disabled:opacity-50 transition-colors"
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover disabled:opacity-50 transition-colors shadow-xs"
                             >
                               <Send className="w-3.5 h-3.5" />
                               {sendingId === m.provider.id ? "Sending..." : "Invite to Bid"}
@@ -443,72 +455,139 @@ export function MatchingTab({
                         </div>
                       </div>
 
-                      {/* Transparent Scoring Breakdown Bar */}
-                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-3 border-t border-hairline">
-                        {[
-                          { label: "Asset & Deal", val: m.breakdown.assetClassScore, max: 25 },
-                          { label: "Size Appetite", val: m.breakdown.dealSizeScore, max: 25 },
-                          { label: `${project.region} Coverage`, val: m.breakdown.geographyScore, max: 20 },
-                          { label: "Track Record", val: m.breakdown.trackRecordScore, max: 15 },
-                          { label: "Turnaround", val: m.breakdown.turnaroundScore, max: 15 },
-                        ].map((b) => (
-                          <div key={b.label} className="space-y-1">
-                            <div className="flex items-center justify-between text-[11px]">
-                              <span className="text-ink-muted">{b.label}</span>
-                              <span className="font-mono text-ink-secondary tabular-nums">
-                                {b.val}/{b.max}
-                              </span>
-                            </div>
-                            <div className="h-1 rounded-full bg-subtle overflow-hidden">
-                              <div
-                                className="h-full rounded-full bg-pine/80"
-                                style={{ width: `${Math.round((b.val / b.max) * 100)}%` }}
-                              />
-                            </div>
+                      {/* Band 2: Highlighted Key Terms (Price, Speed, Match) */}
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 p-3.5 rounded-lg bg-canvas border border-hairline">
+                        <div className="sm:col-span-6 min-w-0">
+                          <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted block">
+                            {selectedReq.category === "LENDER" ? "Indicative Terms" : "Indicative Fee"}
+                          </span>
+                          <span className="mt-0.5 text-sm font-mono font-semibold text-ink block truncate" title={m.provider.typicalFeeRange}>
+                            {m.provider.typicalFeeRange}
+                          </span>
+                        </div>
+
+                        <div className="sm:col-span-3 sm:border-l sm:border-hairline sm:pl-3.5">
+                          <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted block">
+                            Speed
+                          </span>
+                          <span className="mt-0.5 text-sm font-mono font-semibold text-ink inline-flex items-center gap-1.5">
+                            <Clock className="w-3.5 h-3.5 text-ink-muted" />~
+                            {m.provider.typicalTurnaroundDays} days
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${availabilityDot}`}
+                              title={m.provider.availability}
+                            />
+                          </span>
+                        </div>
+
+                        <div className="sm:col-span-3 sm:border-l sm:border-hairline sm:pl-3.5">
+                          <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted block">
+                            Match
+                          </span>
+                          <div className="mt-0.5 flex items-baseline gap-1.5">
+                            <span
+                              className={`text-sm font-mono font-bold tabular-nums ${
+                                m.score >= 85 ? "text-pine" : "text-brass"
+                              }`}
+                            >
+                              {m.score}%
+                            </span>
+                            <span className="text-[11px] text-ink-muted">
+                              {m.score >= 85 ? "Strong fit" : m.score >= 70 ? "Good fit" : "Partial"}
+                            </span>
                           </div>
-                        ))}
+                        </div>
                       </div>
 
-                      {/* Explainable Reasons, Credentials & Appetite Footer */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs pt-1">
+                      {/* Band 3: Why They Match Tags + Optional Details Disclosure */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          {m.reasons.map((r) => (
+                          {m.reasons.slice(0, 3).map((r) => (
                             <span
                               key={r}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-pine-soft/70 text-pine text-[11px]"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-pine-soft/75 text-pine text-[11px] font-medium"
                             >
-                              <Check className="w-3 h-3" />
+                              <Check className="w-3 h-3 shrink-0" />
                               {r}
                             </span>
                           ))}
-                          {m.caveats.map((c) => (
+                          {m.caveats.slice(0, 1).map((c) => (
                             <span
                               key={c}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-brass-soft text-brass text-[11px]"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-brass-soft text-brass text-[11px] font-medium"
                             >
-                              <AlertCircle className="w-3 h-3" />
+                              <AlertCircle className="w-3 h-3 shrink-0" />
                               {c}
                             </span>
                           ))}
                         </div>
-                        <div className="text-[11px] font-mono text-ink-secondary shrink-0">
-                          {m.provider.typicalFeeRange} · {formatCurrency(m.provider.minDealSize, "CAD", true)}–
-                          {formatCurrency(m.provider.maxDealSize, "CAD", true)}
-                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedProviderId(isExpanded ? null : m.provider.id)
+                          }
+                          className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink transition-colors shrink-0"
+                        >
+                          <span>{isExpanded ? "Less" : "Details"}</span>
+                          {isExpanded ? (
+                            <ChevronUp className="w-3.5 h-3.5" />
+                          ) : (
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          )}
+                        </button>
                       </div>
 
-                      {credentials.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px] text-ink-muted">
-                          <span className="font-medium text-ink-secondary">Lead: {m.provider.contactName}</span>
-                          <span>·</span>
-                          {credentials.map((cred) => (
-                            <span
-                              key={cred}
-                              className="px-2 py-0.5 rounded bg-canvas border border-hairline text-ink-secondary"
-                            >
-                              {cred}
+                      {/* Optional Expandable Details (Score Breakdown, Bio, Credentials) */}
+                      {isExpanded && (
+                        <div className="pt-3.5 border-t border-hairline space-y-3 text-xs">
+                          <p className="text-ink-secondary leading-relaxed">{m.provider.tagline}</p>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                            {[
+                              { label: "Asset & Deal", val: m.breakdown.assetClassScore, max: 25 },
+                              { label: "Size Appetite", val: m.breakdown.dealSizeScore, max: 25 },
+                              { label: `${project.region} Coverage`, val: m.breakdown.geographyScore, max: 20 },
+                              { label: "Track Record", val: m.breakdown.trackRecordScore, max: 15 },
+                              { label: "Turnaround", val: m.breakdown.turnaroundScore, max: 15 },
+                            ].map((b) => (
+                              <div key={b.label} className="space-y-1">
+                                <div className="flex items-center justify-between text-[11px]">
+                                  <span className="text-ink-muted">{b.label}</span>
+                                  <span className="font-mono text-ink-secondary tabular-nums">
+                                    {b.val}/{b.max}
+                                  </span>
+                                </div>
+                                <div className="h-1 rounded-full bg-subtle overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full bg-pine/80"
+                                    style={{ width: `${Math.round((b.val / b.max) * 100)}%` }}
+                                  />
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted pt-1">
+                            <span>
+                              Lead: <strong className="text-ink font-medium">{m.provider.contactName}</strong> ·{" "}
+                              Appetite: {formatCurrency(m.provider.minDealSize, "CAD", true)}–
+                              {formatCurrency(m.provider.maxDealSize, "CAD", true)} · Serves{" "}
+                              {regions.includes("ALL_CA") ? "National Canada" : regions.join(", ")}
                             </span>
-                          ))}
+                            {credentials.length > 0 && (
+                              <div className="flex flex-wrap gap-1">
+                                {credentials.map((cred) => (
+                                  <span
+                                    key={cred}
+                                    className="px-2 py-0.5 rounded bg-canvas border border-hairline text-ink-secondary"
+                                  >
+                                    {cred}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       )}
                     </article>

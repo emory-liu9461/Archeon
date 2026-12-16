@@ -8,11 +8,18 @@ import { useAuth } from "@/components/AuthProvider";
 
 const DEMO_ACCOUNTS = [
   {
-    label: "Project Owner",
+    label: "Property Owner",
     name: "Elena Vance — Northbridge Capital Partners",
     email: "elena@northbridge.ca",
     role: "PROJECT_OWNER",
     icon: Building2,
+  },
+  {
+    label: "Property Manager",
+    name: "Claire Tremblay, CPM — Harbourstone Property Mgmt",
+    email: "pm@harbourstonepm.ca",
+    role: "PROPERTY_MANAGER",
+    icon: KeyRound,
   },
   {
     label: "Commercial Lender",
@@ -57,6 +64,8 @@ export default function LoginPage() {
       setUser(data.user);
       if (data.user.role === "SERVICE_PROVIDER" && data.user.providerId) {
         router.push(`/provider?id=${data.user.providerId}`);
+      } else if (data.user.role === "PROPERTY_MANAGER") {
+        router.push("/property-manager");
       } else {
         router.push("/");
       }

@@ -2,19 +2,25 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, Briefcase, Compass, LogIn, LogOut, Plus, UserPlus } from "lucide-react";
+import { Building2, Briefcase, Compass, KeyRound, LogIn, LogOut, Plus, UserPlus } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 
 const NAV_ITEMS = [
   {
     href: "/",
-    label: "Deals & Projects",
+    label: "Owner Portfolio",
     icon: Building2,
     match: (p: string) => p === "/" || (p.startsWith("/projects") && p !== "/projects/new"),
   },
   {
+    href: "/property-manager",
+    label: "Property Manager",
+    icon: KeyRound,
+    match: (p: string) => p.startsWith("/property-manager"),
+  },
+  {
     href: "/marketplace",
-    label: "Provider Directory",
+    label: "Providers",
     icon: Compass,
     match: (p: string) => p.startsWith("/marketplace"),
   },
@@ -85,7 +91,7 @@ export function AppHeader() {
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover transition-colors shadow-xs"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>New Project</span>
+              <span>Add Property</span>
             </Link>
           )}
 
@@ -95,14 +101,20 @@ export function AppHeader() {
                 href={
                   user.role === "SERVICE_PROVIDER" && user.providerId
                     ? `/provider?id=${user.providerId}`
-                    : "/"
+                    : user.role === "PROPERTY_MANAGER"
+                      ? "/property-manager"
+                      : "/"
                 }
                 id="nav-user-pill"
                 className="flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-surface border border-hairline hover:border-border-strong transition-colors"
               >
                 <span
                   className={`w-2 h-2 rounded-full shrink-0 ${
-                    user.role === "SERVICE_PROVIDER" ? "bg-brass" : "bg-pine"
+                    user.role === "SERVICE_PROVIDER"
+                      ? "bg-brass"
+                      : user.role === "PROPERTY_MANAGER"
+                        ? "bg-[#3d6b5e]"
+                        : "bg-pine"
                   }`}
                 />
                 <div className="text-left leading-tight hidden sm:block">
@@ -110,8 +122,12 @@ export function AppHeader() {
                     {user.name}
                   </p>
                   <p className="text-[10px] text-ink-muted max-w-[140px] truncate">
-                    {user.role === "SERVICE_PROVIDER" ? "Provider" : "Owner"} ·{" "}
-                    {user.organizationName}
+                    {user.role === "SERVICE_PROVIDER"
+                      ? "Provider"
+                      : user.role === "PROPERTY_MANAGER"
+                        ? "Property Manager"
+                        : "Owner"}{" "}
+                    · {user.organizationName}
                   </p>
                 </div>
               </Link>

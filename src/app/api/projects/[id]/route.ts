@@ -33,6 +33,12 @@ export async function GET(
         documents: {
           orderBy: [{ status: "asc" }, { createdAt: "desc" }],
         },
+        interPartyRequests: {
+          orderBy: { createdAt: "desc" },
+        },
+        portfolioRecords: {
+          orderBy: { createdAt: "desc" },
+        },
       },
     });
 
@@ -79,14 +85,74 @@ export async function PATCH(
     const { id } = await context.params;
     const body = await req.json();
 
+    const updateData: Record<string, unknown> = {};
+    if (body.status) updateData.status = String(body.status);
+    if (body.targetCloseDate) updateData.targetCloseDate = new Date(body.targetCloseDate);
+    if (typeof body.description === "string") updateData.description = body.description;
+
+    // Owner Privacy, Visibility & File Sharing Governance fields
+    if (
+      body.partyVisibilityMode === "CONNECTED" ||
+      body.partyVisibilityMode === "PM_MEDIATED" ||
+      body.partyVisibilityMode === "BLIND"
+    ) {
+      updateData.partyVisibilityMode = body.partyVisibilityMode;
+      // When switching to BLIND, default direct contact off unless explicitly passed
+      if (body.partyVisibilityMode === "BLIND" && body.allowInterPartyContact === undefined) {
+        updateData.allowInterPartyContact = false;
+      }
+      if (body.partyVisibilityMode === "CONNECTED" && body.allowInterPartyContact === undefined) {
+        updateData.allowInterPartyContact = true;
+      }
+    }
+    if (typeof body.allowInterPartyContact === "boolean") {
+      updateData.allowInterPartyContact = body.allowInterPartyContact;
+    }
+    if (typeof body.allowCrossProviderRequests === "boolean") {
+      updateData.allowCrossProviderRequests = body.allowCrossProviderRequests;
+    }
+    if (typeof body.allowPmUploads === "boolean") {
+      updateData.allowPmUploads = body.allowPmUploads;
+    }
+    if (typeof body.autoRouteDeliverables === "boolean") {
+      updateData.autoRouteDeliverables = body.autoRouteDeliverables;
+    }
+    if (
+      body.defaultFileAccess === "DISCIPLINE_SCOPED" ||
+      body.defaultFileAccess === "ALL_PARTIES" ||
+      body.defaultFileAccess === "OWNER_ONLY"
+    ) {
+      updateData.defaultFileAccess = body.defaultFileAccess;
+    }
+    if (typeof body.propertyManagerName === "string") {
+      updateData.propertyManagerName = body.propertyManagerName.trim() || null;
+    }
+    if (typeof body.propertyManagerContact === "string") {
+      updateData.propertyManagerContact = body.propertyManagerContact.trim() || null;
+    }
+    if (typeof body.propertyManagerEmail === "string") {
+      updateData.propertyManagerEmail = body.propertyManagerEmail.trim() || null;
+    }
+
     const updated = await prisma.project.update({
       where: { id },
-      data: {
-        ...(body.status ? { status: String(body.status) } : {}),
-        ...(body.targetCloseDate ? { targetCloseDate: new Date(body.targetCloseDate) } : {}),
-        ...(body.description ? { description: String(body.description) } : {}),
-      },
+      data: updateData,
     });
+
+    if (
+      body.partyVisibilityMode !== undefined ||
+      body.allowInterPartyContact !== undefined ||
+      body.defaultFileAccess !== undefined
+    ) {
+      await prisma.dealNote.create({
+        data: {
+          projectId: id,
+          authorName: updated.sponsorContact,
+          authorRole: "SPONSOR",
+          content: `Updated governance settings: Party visibility = ${updated.partyVisibilityMode}, Direct inter-party contact = ${updated.allowInterPartyContact ? "Enabled" : "Disabled"}, Default file sharing = ${updated.defaultFileAccess}.`,
+        },
+      });
+    }
 
     return NextResponse.json({ project: updated });
   } catch (error) {

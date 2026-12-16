@@ -13,7 +13,7 @@ model User {
   passwordHash     String
   name             String
   title            String?
-  role             String    // PROJECT_OWNER | SERVICE_PROVIDER
+  role             String    // PROJECT_OWNER | PROPERTY_MANAGER | SERVICE_PROVIDER
   organizationName String
   province         String    @default("ON")
   providerId       String?   @unique
@@ -21,48 +21,65 @@ model User {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  projects         Project[]
+  projects         Project[] @relation("ProjectOwner")
+  managedProjects  Project[] @relation("ProjectPropertyManager")
 }
 
 model Project {
-  id                    String               @id @default(cuid())
-  code                  String               @unique
-  name                  String
-  sponsorName           String
-  sponsorContact        String
-  ownerUserId           String?
-  ownerUser             User?                @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
-  dealType              String               // ACQUISITION | REFINANCE | GROUND_UP_DEVELOPMENT | VALUE_ADD_REHAB | DISPOSITION
-  assetClass            String               // MULTIFAMILY | INDUSTRIAL | OFFICE | RETAIL | MIXED_USE | HOSPITALITY | SELF_STORAGE | DATA_CENTER
-  propertyCategory      String               @default("EXISTING_COMMERCIAL") // EXISTING_COMMERCIAL | INDUSTRIAL | LAND_FOR_DEVELOPMENT | MULTIFAMILY_EXISTING | VALUE_ADD_CONVERSION
-  status                String               @default("SOURCING") // INTAKE | SOURCING | DILIGENCE | CLOSING | CLOSED
-  address               String
-  city                  String
-  region                String               // Canadian province code
-  country               String               // CA
-  currency              String               // CAD
-  purchasePrice         Float
-  loanAmount            Float                @default(0)
-  squareFeet            Int
-  lotAreaSqFt           Int?
-  storeys               Int?
-  zoningCode            String?
-  units                 Int?
-  inPlaceNoi            Float?
-  occupancyPct          Float?
-  waltYears             Float?
-  statsVerifiedFromDocs Boolean              @default(false)
-  targetCloseDate       DateTime
-  description           String
-  specialFlags          String               @default("[]") // JSON array
-  imageUrl              String?
-  createdAt             DateTime             @default(now())
-  updatedAt             DateTime             @updatedAt
+  id                         String               @id @default(cuid())
+  code                       String               @unique
+  name                       String
+  sponsorName                String
+  sponsorContact             String
+  ownerUserId                String?
+  ownerUser                  User?                @relation("ProjectOwner", fields: [ownerUserId], references: [id], onDelete: SetNull)
+  propertyManagerName        String?
+  propertyManagerContact     String?
+  propertyManagerEmail       String?
+  propertyManagerUserId      String?
+  propertyManagerUser        User?                @relation("ProjectPropertyManager", fields: [propertyManagerUserId], references: [id], onDelete: SetNull)
 
-  requirements          ServiceRequirement[]
-  milestones            Milestone[]
-  notes                 DealNote[]
-  documents             ProjectDocument[]
+  // Owner Privacy, Visibility & File Sharing Governance
+  partyVisibilityMode        String               @default("CONNECTED") // CONNECTED | PM_MEDIATED | BLIND
+  allowInterPartyContact     Boolean              @default(true)
+  allowCrossProviderRequests Boolean              @default(true)
+  allowPmUploads             Boolean              @default(true)
+  autoRouteDeliverables      Boolean              @default(true)
+  defaultFileAccess          String               @default("DISCIPLINE_SCOPED") // DISCIPLINE_SCOPED | ALL_PARTIES | OWNER_ONLY
+
+  dealType                   String               // ACQUISITION | REFINANCE | GROUND_UP_DEVELOPMENT | VALUE_ADD_REHAB | DISPOSITION
+  assetClass                 String               // MULTIFAMILY | INDUSTRIAL | OFFICE | RETAIL | MIXED_USE | HOSPITALITY | SELF_STORAGE | DATA_CENTER
+  propertyCategory           String               @default("EXISTING_COMMERCIAL") // EXISTING_COMMERCIAL | INDUSTRIAL | LAND_FOR_DEVELOPMENT | MULTIFAMILY_EXISTING | VALUE_ADD_CONVERSION
+  status                     String               @default("SOURCING") // INTAKE | SOURCING | DILIGENCE | CLOSING | CLOSED
+  address                    String
+  city                       String
+  region                     String               // Canadian province code
+  country                    String               // CA
+  currency                   String               // CAD
+  purchasePrice              Float
+  loanAmount                 Float                @default(0)
+  squareFeet                 Int
+  lotAreaSqFt                Int?
+  storeys                    Int?
+  zoningCode                 String?
+  units                      Int?
+  inPlaceNoi                 Float?
+  occupancyPct               Float?
+  waltYears                  Float?
+  statsVerifiedFromDocs      Boolean              @default(false)
+  targetCloseDate            DateTime
+  description                String
+  specialFlags               String               @default("[]") // JSON array
+  imageUrl                   String?
+  createdAt                  DateTime             @default(now())
+  updatedAt                  DateTime             @updatedAt
+
+  requirements               ServiceRequirement[]
+  milestones                 Milestone[]
+  notes                      DealNote[]
+  documents                  ProjectDocument[]
+  interPartyRequests         InterPartyRequest[]
+  portfolioRecords           PortfolioRecord[]
 }
 
 model ServiceRequirement {
@@ -98,7 +115,7 @@ model Provider {
   contactEmail          String
   hqCity                String
   hqRegion              String
-  country               String          // US | CA | BOTH
+  country               String          // CA
   regionsServed         String          @default("[]") // JSON array
   assetClasses          String          @default("[]") // JSON array
   dealTypes             String          @default("[]") // JSON array
@@ -190,25 +207,79 @@ model DealNote {
   projectId  String
   project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   authorName String
-  authorRole String   // SPONSOR | PROVIDER | SYSTEM
+  authorRole String   // SPONSOR | PROPERTY_MANAGER | PROVIDER | SYSTEM
   content    String
   createdAt  DateTime @default(now())
 }
 
 model ProjectDocument {
-  id                 String   @id @default(cuid())
-  projectId          String
-  project            Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  docType            String   // RENT_ROLL_T12 | CORPORATE_ENTITY | OWNER_SPONSOR_INFO | APS_CONTRACT | LEASES_ESTOPPELS | SITE_PLANS_SURVEY | PRIOR_ENVIRONMENTAL | CAPEX_ENGINEERING | ZONING_ENTITLEMENTS | INSURANCE_LOSS_RUNS | CONSTRUCTION_BUDGET | TAX_STRUCTURE
-  title              String
-  status             String   @default("REQUESTED") // REQUESTED | PROVIDED | VERIFIED
-  summaryData        String
-  fileName           String?
-  fileUrl            String?
-  relevantCategories String   @default("[]") // JSON array of ServiceCategory codes
-  shareWithInvited   Boolean  @default(true)
-  uploadedBy         String?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  id                     String   @id @default(cuid())
+  projectId              String
+  project                Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  docType                String   // RENT_ROLL_T12 | CORPORATE_ENTITY | OWNER_SPONSOR_INFO | APS_CONTRACT | LEASES_ESTOPPELS | OPERATING_BILLS | SITE_PLANS_SURVEY | PRIOR_ENVIRONMENTAL | ENVIRONMENTAL_REPORT | CAPEX_ENGINEERING | ZONING_ENTITLEMENTS | ZONING_APPROVAL_NOTES | INSURANCE_LOSS_RUNS | CONSTRUCTION_BUDGET | QS_COSTING_REPORT | APPRAISAL_REPORT | TAX_STRUCTURE
+  title                  String
+  status                 String   @default("REQUESTED") // REQUESTED | PROVIDED | VERIFIED
+  summaryData            String
+  fileName               String?
+  fileUrl                String?
+  relevantCategories     String   @default("[]") // JSON array of ServiceCategory codes
+  shareWithInvited       Boolean  @default(true)
+  accessScope            String   @default("DISCIPLINE_SCOPED") // OWNER_ONLY | OWNER_AND_PM | DISCIPLINE_SCOPED | ALL_PARTIES
+  allowDownload          Boolean  @default(true)
+  allowInterPartyForward Boolean  @default(true)
+  uploadedBy             String?
+  uploadedByRole         String   @default("PROJECT_OWNER") // PROJECT_OWNER | PROPERTY_MANAGER | SERVICE_PROVIDER
+  sourceCategory         String?  // ServiceCategory of provider who posted the deliverable, if applicable
+  autoRoutedTo           String   @default("[]") // JSON array of ServiceCategory codes auto-notified
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
 }
+
+model InterPartyRequest {
+  id                   String   @id @default(cuid())
+  projectId            String
+  project              Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  requestType          String   @default("DOCUMENT_REQUEST") // DOCUMENT_REQUEST | DELIVERABLE_HANDOFF | MESSAGE
+  fromRole             String   // PROJECT_OWNER | PROPERTY_MANAGER | SERVICE_PROVIDER
+  fromCategory         String?  // ServiceCategory when fromRole == SERVICE_PROVIDER
+  fromName             String
+  fromProviderId       String?
+  toRole               String   // PROJECT_OWNER | PROPERTY_MANAGER | SERVICE_PROVIDER
+  toCategory           String?  // Target ServiceCategory
+  toName               String
+  toProviderId         String?
+  subject              String
+  details              String
+  requestedDocType     String?
+  status               String   @default("OPEN") // OPEN | IN_PROGRESS | FULFILLED | ROUTED_VIA_OWNER
+  responseNote         String?
+  linkedDocumentId     String?
+  autoRoutedCategories String   @default("[]") // JSON array of additional categories auto-copied
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model PortfolioRecord {
+  id                   String    @id @default(cuid())
+  projectId            String
+  project              Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  recordType           String    // LEASE | OPERATING_BILL
+  title                String
+  counterparty         String    // Tenant name (LEASE) or Utility / Municipality / Vendor (OPERATING_BILL)
+  amountMonthly        Float?
+  amountAnnual         Float?
+  areaSqFt             Int?
+  startDate            DateTime?
+  endDate              DateTime?
+  status               String    @default("ACTIVE") // ACTIVE | RENEWING | PAID | DUE | ARCHIVED
+  fileName             String?
+  fileUrl              String?
+  uploadedBy           String
+  uploadedByRole       String    @default("PROPERTY_MANAGER") // PROJECT_OWNER | PROPERTY_MANAGER
+  sharedWithCategories String    @default("[]") // JSON array of ServiceCategory codes
+  notes                String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+}
+
 

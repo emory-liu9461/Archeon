@@ -18,6 +18,8 @@ function daysFromNow(days: number): Date {
 async function main() {
   console.log("Seeding Archeon Canadian CRE database...");
 
+  await prisma.portfolioRecord.deleteMany();
+  await prisma.interPartyRequest.deleteMany();
   await prisma.projectDocument.deleteMany();
   await prisma.dealNote.deleteMany();
   await prisma.milestone.deleteMany();
@@ -2376,7 +2378,7 @@ async function main() {
   });
 
   // ---------------------------------------------------------------------------
-  // 7. DEMO USER ACCOUNTS (password: archeon2026)
+  // 7. DEMO USER ACCOUNTS (password: archeon2026) & PROPERTY MANAGER LINKING
   // ---------------------------------------------------------------------------
   const demoPw = hashDemoPassword("archeon2026");
 
@@ -2392,9 +2394,82 @@ async function main() {
     },
   });
 
+  const pmUser = await prisma.user.create({
+    data: {
+      email: "pm@harbourstonepm.ca",
+      passwordHash: demoPw,
+      name: "Claire Tremblay, CPM",
+      title: "Director of Commercial Property Management",
+      role: "PROPERTY_MANAGER",
+      organizationName: "Harbourstone Property Management Inc.",
+      province: "ON",
+    },
+  });
+
+  // Assign Property Manager & Owner Governance across portfolio assets
   await prisma.project.update({
     where: { id: p1.id },
-    data: { ownerUserId: ownerUser.id },
+    data: {
+      ownerUserId: ownerUser.id,
+      propertyManagerUserId: pmUser.id,
+      propertyManagerName: "Harbourstone Property Management Inc.",
+      propertyManagerContact: "Claire Tremblay, CPM",
+      propertyManagerEmail: "pm@harbourstonepm.ca",
+      partyVisibilityMode: "CONNECTED",
+      allowInterPartyContact: true,
+      allowCrossProviderRequests: true,
+      allowPmUploads: true,
+      autoRouteDeliverables: true,
+      defaultFileAccess: "DISCIPLINE_SCOPED",
+    },
+  });
+
+  await prisma.project.update({
+    where: { id: p2.id },
+    data: {
+      propertyManagerUserId: pmUser.id,
+      propertyManagerName: "Harbourstone Property Management Inc.",
+      propertyManagerContact: "Claire Tremblay, CPM",
+      propertyManagerEmail: "pm@harbourstonepm.ca",
+      partyVisibilityMode: "PM_MEDIATED",
+      allowInterPartyContact: false,
+      allowCrossProviderRequests: true,
+      allowPmUploads: true,
+      autoRouteDeliverables: true,
+      defaultFileAccess: "DISCIPLINE_SCOPED",
+    },
+  });
+
+  await prisma.project.update({
+    where: { id: p3.id },
+    data: {
+      propertyManagerUserId: pmUser.id,
+      propertyManagerName: "Harbourstone Property Management Inc.",
+      propertyManagerContact: "Claire Tremblay, CPM",
+      propertyManagerEmail: "pm@harbourstonepm.ca",
+      partyVisibilityMode: "CONNECTED",
+      allowInterPartyContact: true,
+      allowCrossProviderRequests: true,
+      allowPmUploads: true,
+      autoRouteDeliverables: true,
+      defaultFileAccess: "DISCIPLINE_SCOPED",
+    },
+  });
+
+  await prisma.project.update({
+    where: { id: p4.id },
+    data: {
+      propertyManagerUserId: pmUser.id,
+      propertyManagerName: "Harbourstone Property Management Inc.",
+      propertyManagerContact: "Claire Tremblay, CPM",
+      propertyManagerEmail: "pm@harbourstonepm.ca",
+      partyVisibilityMode: "CONNECTED",
+      allowInterPartyContact: true,
+      allowCrossProviderRequests: true,
+      allowPmUploads: true,
+      autoRouteDeliverables: true,
+      defaultFileAccess: "DISCIPLINE_SCOPED",
+    },
   });
 
   await prisma.user.create({
@@ -2423,7 +2498,432 @@ async function main() {
     },
   });
 
-  console.log("Seeded 38 Canadian CRE providers, 4 projects, 23 Information Exchange packages, and 3 demo accounts.");
+  // ---------------------------------------------------------------------------
+  // 8. AUTO-ROUTED DELIVERABLE DOCUMENTS (Planner, QS, Environmental, Appraiser, PM)
+  // ---------------------------------------------------------------------------
+  const p1EsaDoc = await prisma.projectDocument.create({
+    data: {
+      projectId: p1.id,
+      docType: "ENVIRONMENTAL_REPORT",
+      title: "CSA Z768 Phase I ESA Report & Reliance Letter — 640 King St W",
+      status: "VERIFIED",
+      summaryData:
+        "Completed CSA Z768-01 Phase I Environmental Site Assessment. Zero Recognized Environmental Conditions (RECs); reliance letter addressed to Meridian Commercial Debt & Vanguard Law.",
+      fileName: "KingWest_CSA_Phase1_ESA_Final.pdf",
+      relevantCategories: JSON.stringify(["LENDER", "LEGAL_COUNSEL", "INSURANCE"]),
+      shareWithInvited: true,
+      accessScope: "DISCIPLINE_SCOPED",
+      allowDownload: true,
+      allowInterPartyForward: true,
+      uploadedBy: "TerraCore Environmental Consulting",
+      uploadedByRole: "SERVICE_PROVIDER",
+      sourceCategory: "ENVIRONMENTAL",
+      autoRoutedTo: JSON.stringify(["LENDER", "LEGAL_COUNSEL"]),
+    },
+  });
+
+  const p1AppraisalDoc = await prisma.projectDocument.create({
+    data: {
+      projectId: p1.id,
+      docType: "APPRAISAL_REPORT",
+      title: "AACI CUSPAP Appraisal Report — King West Residences (CA$49.2M)",
+      status: "VERIFIED",
+      summaryData:
+        "As-Is Market Value concluded at CA$49.2M (5.93% going-in cap rate; CA$332k/unit). Supports 70% LTV CMHC MLI Select senior financing. Auto-routed to Lender underwriting desk.",
+      fileName: "KingWest_AACI_Appraisal_2026.pdf",
+      relevantCategories: JSON.stringify(["LENDER", "LEGAL_COUNSEL", "TAX_ADVISOR"]),
+      shareWithInvited: true,
+      accessScope: "DISCIPLINE_SCOPED",
+      allowDownload: true,
+      allowInterPartyForward: true,
+      uploadedBy: "Apex Commercial Valuations (AACI)",
+      uploadedByRole: "SERVICE_PROVIDER",
+      sourceCategory: "APPRAISER",
+      autoRoutedTo: JSON.stringify(["LENDER"]),
+    },
+  });
+
+  const p1BillsDoc = await prisma.projectDocument.create({
+    data: {
+      projectId: p1.id,
+      docType: "OPERATING_BILLS",
+      title: "2026 Municipal Property Tax & 24-Mo Hydro/Gas Bills (PM Upload)",
+      status: "VERIFIED",
+      summaryData:
+        "Uploaded by Harbourstone Property Management on behalf of Owner: City of Toronto 2026 Property Tax (CA$412,000/yr), Toronto Hydro & Enbridge Gas 24-month bills for CMHC energy audit.",
+      fileName: "KingWest_2026_Tax_Utility_Package.pdf",
+      relevantCategories: JSON.stringify(["LENDER", "APPRAISER", "TAX_ADVISOR", "ENGINEERING_PCA"]),
+      shareWithInvited: true,
+      accessScope: "DISCIPLINE_SCOPED",
+      allowDownload: true,
+      allowInterPartyForward: true,
+      uploadedBy: "Claire Tremblay, CPM (Property Manager)",
+      uploadedByRole: "PROPERTY_MANAGER",
+      sourceCategory: "PROPERTY_MANAGER",
+      autoRoutedTo: JSON.stringify(["LENDER", "APPRAISER", "TAX_ADVISOR", "ENGINEERING_PCA"]),
+    },
+  });
+
+  const p3ZoningDoc = await prisma.projectDocument.create({
+    data: {
+      projectId: p3.id,
+      docType: "ZONING_APPROVAL_NOTES",
+      title: "Broadway Plan CD-1 Zoning Approval & Municipal Notes",
+      status: "VERIFIED",
+      summaryData:
+        "City of Vancouver Council granted CD-1 zoning approval at 5.4x FSR (12 storeys, 96,400 SF GFA) with finalized CAC schedule. Auto-routed to Lender (Pacific Crest) and Architect (Kestrel).",
+      fileName: "MountPleasant_CD1_Zoning_Approval_Notes.pdf",
+      relevantCategories: JSON.stringify(["LENDER", "ARCHITECT", "LEGAL_COUNSEL", "COST_CONSULTANT"]),
+      shareWithInvited: true,
+      accessScope: "DISCIPLINE_SCOPED",
+      allowDownload: true,
+      allowInterPartyForward: true,
+      uploadedBy: "UrbanGrid Planning & Entitlements",
+      uploadedByRole: "SERVICE_PROVIDER",
+      sourceCategory: "PLANNER",
+      autoRoutedTo: JSON.stringify(["LENDER", "ARCHITECT"]),
+    },
+  });
+
+  const p3QsDoc = await prisma.projectDocument.create({
+    data: {
+      projectId: p3.id,
+      docType: "QS_COSTING_REPORT",
+      title: "Class B PQS Construction Costing & Draw Certification Report",
+      status: "VERIFIED",
+      summaryData:
+        "Independent PQS review verified CA$41.2M hard costs (CA$427/SF mass-timber), 8.5% contingency, and 24-month draw curve. Auto-routed to Construction Lender and Architect.",
+      fileName: "MountPleasant_PQS_Costing_Report_v2.pdf",
+      relevantCategories: JSON.stringify(["LENDER", "ARCHITECT", "INSURANCE"]),
+      shareWithInvited: true,
+      accessScope: "DISCIPLINE_SCOPED",
+      allowDownload: true,
+      allowInterPartyForward: true,
+      uploadedBy: "Bramwell Quantity Surveyors & Cost",
+      uploadedByRole: "SERVICE_PROVIDER",
+      sourceCategory: "COST_CONSULTANT",
+      autoRoutedTo: JSON.stringify(["LENDER", "ARCHITECT"]),
+    },
+  });
+
+  // ---------------------------------------------------------------------------
+  // 9. PORTFOLIO RECORDS (Leases & Operating Bills uploaded by PM on behalf of Owner)
+  // ---------------------------------------------------------------------------
+  await prisma.portfolioRecord.createMany({
+    data: [
+      {
+        projectId: p1.id,
+        recordType: "LEASE",
+        title: "Ground-Floor Retail Lease — Equator Coffee & Roastery (3,400 SF)",
+        counterparty: "Equator Coffee Canada Inc.",
+        amountMonthly: 18_700,
+        amountAnnual: 224_400,
+        areaSqFt: 3_400,
+        startDate: daysFromNow(-420),
+        endDate: daysFromNow(1400),
+        status: "ACTIVE",
+        fileName: "KingWest_Lease_EquatorCoffee_Executed.pdf",
+        uploadedBy: "Claire Tremblay, CPM",
+        uploadedByRole: "PROPERTY_MANAGER",
+        sharedWithCategories: JSON.stringify(["LENDER", "LEGAL_COUNSEL", "APPRAISER"]),
+        notes: "10-year NNN retail lease with 3% annual escalations and 5-year renewal option.",
+      },
+      {
+        projectId: p1.id,
+        recordType: "LEASE",
+        title: "Ground-Floor Retail Lease — King West Pharmacy & Wellness (4,800 SF)",
+        counterparty: "WellCare Pharmacy Group ON",
+        amountMonthly: 24_000,
+        amountAnnual: 288_000,
+        areaSqFt: 4_800,
+        startDate: daysFromNow(-600),
+        endDate: daysFromNow(1220),
+        status: "ACTIVE",
+        fileName: "KingWest_Lease_WellCare_Executed.pdf",
+        uploadedBy: "Claire Tremblay, CPM",
+        uploadedByRole: "PROPERTY_MANAGER",
+        sharedWithCategories: JSON.stringify(["LENDER", "LEGAL_COUNSEL", "APPRAISER"]),
+        notes: "Corporate covenant lease; estoppel signed and verified for lender closing.",
+      },
+      {
+        projectId: p1.id,
+        recordType: "OPERATING_BILL",
+        title: "City of Toronto — 2026 Commercial & Multi-Res Property Tax Bill",
+        counterparty: "City of Toronto Revenue Services",
+        amountMonthly: 34_333,
+        amountAnnual: 412_000,
+        endDate: daysFromNow(28),
+        status: "PAID",
+        fileName: "Toronto_PropertyTax_2026_640KingW.pdf",
+        uploadedBy: "Claire Tremblay, CPM",
+        uploadedByRole: "PROPERTY_MANAGER",
+        sharedWithCategories: JSON.stringify(["LENDER", "APPRAISER", "TAX_ADVISOR"]),
+        notes: "Interim installments paid in full; final tax certificate ordered for legal closing.",
+      },
+      {
+        projectId: p1.id,
+        recordType: "OPERATING_BILL",
+        title: "Toronto Hydro & Enbridge Gas — Q1 2026 Common Area Utilities",
+        counterparty: "Toronto Hydro / Enbridge Gas",
+        amountMonthly: 18_450,
+        amountAnnual: 221_400,
+        endDate: daysFromNow(12),
+        status: "DUE",
+        fileName: "KingWest_Utilities_Q1_2026.pdf",
+        uploadedBy: "Claire Tremblay, CPM",
+        uploadedByRole: "PROPERTY_MANAGER",
+        sharedWithCategories: JSON.stringify(["LENDER", "ENGINEERING_PCA", "APPRAISER"]),
+        notes: "Includes 24-month consumption summary required for CMHC MLI Select energy scoring.",
+      },
+      {
+        projectId: p2.id,
+        recordType: "LEASE",
+        title: "Industrial Bay A NNN Lease — Maple Logistics 3PL (138,000 SF)",
+        counterparty: "Maple Logistics Corp.",
+        amountMonthly: 189_750,
+        amountAnnual: 2_277_000,
+        areaSqFt: 138_000,
+        startDate: daysFromNow(-310),
+        endDate: daysFromNow(2180),
+        status: "ACTIVE",
+        fileName: "Milton401_Lease_MapleLogistics.pdf",
+        uploadedBy: "Claire Tremblay, CPM",
+        uploadedByRole: "PROPERTY_MANAGER",
+        sharedWithCategories: JSON.stringify(["LENDER", "LEGAL_COUNSEL", "APPRAISER"]),
+        notes: "CA$16.50/SF net · 3.5% annual steps · Full TMI recovery.",
+      },
+      {
+        projectId: p2.id,
+        recordType: "OPERATING_BILL",
+        title: "Town of Milton — 2026 Industrial Property Tax & Storm Water Assessment",
+        counterparty: "Town of Milton Finance",
+        amountMonthly: 43_500,
+        amountAnnual: 522_000,
+        endDate: daysFromNow(19),
+        status: "PAID",
+        fileName: "Milton401_TaxBill_2026.pdf",
+        uploadedBy: "Claire Tremblay, CPM",
+        uploadedByRole: "PROPERTY_MANAGER",
+        sharedWithCategories: JSON.stringify(["LENDER", "APPRAISER", "TAX_ADVISOR"]),
+        notes: "100% recoverable from NNN tenants under CAM/TMI reconciliation.",
+      },
+      {
+        projectId: p4.id,
+        recordType: "LEASE",
+        title: "Suite 400 Creative Office Lease — Atelier Pixel Montréal (16,500 SF)",
+        counterparty: "Atelier Pixel Inc.",
+        amountMonthly: 35_750,
+        amountAnnual: 429_000,
+        areaSqFt: 16_500,
+        startDate: daysFromNow(-180),
+        endDate: daysFromNow(1645),
+        status: "ACTIVE",
+        fileName: "OldMontreal_Lease_AtelierPixel.pdf",
+        uploadedBy: "Claire Tremblay, CPM",
+        uploadedByRole: "PROPERTY_MANAGER",
+        sharedWithCategories: JSON.stringify(["LENDER", "LEGAL_COUNSEL", "APPRAISER"]),
+        notes: "CA$26.00/SF net · Bilingual Quebec commercial lease registered.",
+      },
+      {
+        projectId: p4.id,
+        recordType: "OPERATING_BILL",
+        title: "Hydro-Québec & Ville de Montréal — Q1 2026 Municipal Tax & Power",
+        counterparty: "Ville de Montréal / Hydro-Québec",
+        amountMonthly: 24_900,
+        amountAnnual: 298_800,
+        endDate: daysFromNow(15),
+        status: "DUE",
+        fileName: "OldMontreal_Q1_Tax_Hydro.pdf",
+        uploadedBy: "Claire Tremblay, CPM",
+        uploadedByRole: "PROPERTY_MANAGER",
+        sharedWithCategories: JSON.stringify(["LENDER", "TAX_ADVISOR", "APPRAISER"]),
+        notes: "Uploaded by Property Manager for CinderBridge draw & T12 verification.",
+      },
+    ],
+  });
+
+  // ---------------------------------------------------------------------------
+  // 10. INTER-PARTY AUTO-ROUTED HANDOFFS & CROSS-PROVIDER ITEM REQUESTS
+  // ---------------------------------------------------------------------------
+  await prisma.interPartyRequest.createMany({
+    data: [
+      // Project 1: Environmental -> Lender, Appraisal -> Lender, Cross-provider requests
+      {
+        projectId: p1.id,
+        requestType: "DELIVERABLE_HANDOFF",
+        fromRole: "SERVICE_PROVIDER",
+        fromCategory: "ENVIRONMENTAL",
+        fromName: "TerraCore Environmental Consulting",
+        fromProviderId: providers["terracore-environmental"].id,
+        toRole: "SERVICE_PROVIDER",
+        toCategory: "LENDER",
+        toName: "Meridian Commercial Debt Partners",
+        toProviderId: providers["meridian-commercial-debt"].id,
+        subject: "Auto-Routed: CSA Phase I ESA Report & Reliance Letter",
+        details:
+          "Final clean Phase I ESA posted to the vault. Reliance letter issued to Meridian Commercial Debt Partners and copied to Vanguard Real Estate Law.",
+        requestedDocType: "ENVIRONMENTAL_REPORT",
+        status: "FULFILLED",
+        linkedDocumentId: p1EsaDoc.id,
+        autoRoutedCategories: JSON.stringify(["LENDER", "LEGAL_COUNSEL"]),
+      },
+      {
+        projectId: p1.id,
+        requestType: "DELIVERABLE_HANDOFF",
+        fromRole: "SERVICE_PROVIDER",
+        fromCategory: "APPRAISER",
+        fromName: "Apex Commercial Valuations (AACI)",
+        fromProviderId: providers["apex-valuation-group"].id,
+        toRole: "SERVICE_PROVIDER",
+        toCategory: "LENDER",
+        toName: "Meridian Commercial Debt Partners",
+        toProviderId: providers["meridian-commercial-debt"].id,
+        subject: "Auto-Routed: AACI Appraisal Concluded at CA$49.2M",
+        details:
+          "Final CUSPAP appraisal uploaded and auto-routed to Lender underwriting. Supports 70% LTV (CA$34.0M) senior debt sizing.",
+        requestedDocType: "APPRAISAL_REPORT",
+        status: "FULFILLED",
+        linkedDocumentId: p1AppraisalDoc.id,
+        autoRoutedCategories: JSON.stringify(["LENDER"]),
+      },
+      {
+        projectId: p1.id,
+        requestType: "DOCUMENT_REQUEST",
+        fromRole: "SERVICE_PROVIDER",
+        fromCategory: "LENDER",
+        fromName: "Meridian Commercial Debt Partners",
+        fromProviderId: providers["meridian-commercial-debt"].id,
+        toRole: "SERVICE_PROVIDER",
+        toCategory: "LEGAL_COUNSEL",
+        toName: "Vanguard Real Estate Law LLP",
+        toProviderId: providers["vanguard-real-estate-law"].id,
+        subject: "Request: Draft Ontario Title Opinion & Retail Estoppel Summary",
+        details:
+          "Ahead of credit committee sign-off next Tuesday, please confirm both ground-floor retail estoppels (Equator Coffee & WellCare) are clean and share draft title requisitions.",
+        requestedDocType: "LEASES_ESTOPPELS",
+        status: "OPEN",
+        autoRoutedCategories: JSON.stringify([]),
+      },
+      {
+        projectId: p1.id,
+        requestType: "DOCUMENT_REQUEST",
+        fromRole: "SERVICE_PROVIDER",
+        fromCategory: "ENGINEERING_PCA",
+        fromName: "StrataTech Building Science & PCA",
+        fromProviderId: providers["stratatech-building-science"].id,
+        toRole: "PROPERTY_MANAGER",
+        toCategory: "PROPERTY_MANAGER",
+        toName: "Harbourstone Property Management Inc.",
+        subject: "Request: 24-Month Utility Bills & Mechanical Service Logs",
+        details:
+          "Please share the trailing 24-month hydro/gas bills and roof warranty certificate so we can finalize the CMHC MLI Select energy-efficiency scoring table.",
+        requestedDocType: "OPERATING_BILLS",
+        status: "FULFILLED",
+        responseNote: "Uploaded 2026 Tax & 24-month Hydro/Gas utility package directly to vault.",
+        linkedDocumentId: p1BillsDoc.id,
+        autoRoutedCategories: JSON.stringify(["LENDER", "ENGINEERING_PCA"]),
+      },
+
+      // Project 3: Planner Zoning Approval -> Lender & Architect, QS Costing Report -> Lender
+      {
+        projectId: p3.id,
+        requestType: "DELIVERABLE_HANDOFF",
+        fromRole: "SERVICE_PROVIDER",
+        fromCategory: "PLANNER",
+        fromName: "UrbanGrid Planning & Entitlements",
+        fromProviderId: providers["urbangrid-planning"].id,
+        toRole: "SERVICE_PROVIDER",
+        toCategory: "LENDER",
+        toName: "Pacific Crest Construction Finance",
+        toProviderId: providers["pacific-crest-construction"].id,
+        subject: "Auto-Routed: CD-1 Zoning Approval Notes (5.4x FSR Approved)",
+        details:
+          "Vancouver Council approved CD-1 rezoning at 5.4x FSR. Official zoning approval notes and CAC conditions have been automatically sent to Lender (Pacific Crest) and Architect (Kestrel Architecture Studio).",
+        requestedDocType: "ZONING_APPROVAL_NOTES",
+        status: "FULFILLED",
+        linkedDocumentId: p3ZoningDoc.id,
+        autoRoutedCategories: JSON.stringify(["LENDER", "ARCHITECT"]),
+      },
+      {
+        projectId: p3.id,
+        requestType: "DELIVERABLE_HANDOFF",
+        fromRole: "SERVICE_PROVIDER",
+        fromCategory: "COST_CONSULTANT",
+        fromName: "Bramwell Quantity Surveyors & Cost",
+        fromProviderId: providers["bramwell-quantity-surveyors"].id,
+        toRole: "SERVICE_PROVIDER",
+        toCategory: "LENDER",
+        toName: "Pacific Crest Construction Finance",
+        toProviderId: providers["pacific-crest-construction"].id,
+        subject: "Auto-Routed: PQS Costing Report (CA$41.2M Hard Costs Verified)",
+        details:
+          "Completed independent PQS construction costing review and monthly draw schedule. Auto-routed to Pacific Crest Construction Finance for loan commitment release.",
+        requestedDocType: "QS_COSTING_REPORT",
+        status: "FULFILLED",
+        linkedDocumentId: p3QsDoc.id,
+        autoRoutedCategories: JSON.stringify(["LENDER", "ARCHITECT"]),
+      },
+      {
+        projectId: p3.id,
+        requestType: "DOCUMENT_REQUEST",
+        fromRole: "SERVICE_PROVIDER",
+        fromCategory: "ARCHITECT",
+        fromName: "Kestrel Architecture Studio",
+        fromProviderId: providers["kestrel-architecture-studio"].id,
+        toRole: "SERVICE_PROVIDER",
+        toCategory: "COST_CONSULTANT",
+        toName: "Bramwell Quantity Surveyors & Cost",
+        toProviderId: providers["bramwell-quantity-surveyors"].id,
+        subject: "Request: Updated CLT Glulam Package Allowance after CD-1 Setback Note",
+        details:
+          "Following UrbanGrid's approved CD-1 upper-level stepback note, could you confirm whether the mass-timber structural allowance changes by more than 1.5% before we lock DP drawings?",
+        requestedDocType: "QS_COSTING_REPORT",
+        status: "OPEN",
+        autoRoutedCategories: JSON.stringify(["LENDER"]),
+      },
+      {
+        projectId: p3.id,
+        requestType: "DOCUMENT_REQUEST",
+        fromRole: "SERVICE_PROVIDER",
+        fromCategory: "LENDER",
+        fromName: "Pacific Crest Construction Finance",
+        fromProviderId: providers["pacific-crest-construction"].id,
+        toRole: "SERVICE_PROVIDER",
+        toCategory: "ENVIRONMENTAL",
+        toName: "Boreal Geotech & Environmental Sciences",
+        toProviderId: providers["boreal-geotech-environmental"].id,
+        subject: "Request: Updated Phase I ESA Reliance Letter Addressed to Pacific Crest",
+        details:
+          "Please issue the BC CSAP Phase I ESA reliance letter naming Pacific Crest Construction Finance ahead of construction facility closing.",
+        requestedDocType: "ENVIRONMENTAL_REPORT",
+        status: "OPEN",
+        autoRoutedCategories: JSON.stringify([]),
+      },
+
+      // Project 2: PM-Mediated example
+      {
+        projectId: p2.id,
+        requestType: "DOCUMENT_REQUEST",
+        fromRole: "SERVICE_PROVIDER",
+        fromCategory: "APPRAISER",
+        fromName: "Apex Commercial Valuations (AACI)",
+        fromProviderId: providers["apex-valuation-group"].id,
+        toRole: "PROPERTY_MANAGER",
+        toCategory: "PROPERTY_MANAGER",
+        toName: "Harbourstone Property Management Inc.",
+        subject: "Request via PM: Milton Industrial Bay A Lease & 2026 TMI Breakdown",
+        details:
+          "Requesting the executed Maple Logistics NNN lease schedule and 2026 municipal property tax bill to verify stabilized NOI for the AACI appraisal.",
+        requestedDocType: "LEASES_ESTOPPELS",
+        status: "OPEN",
+        autoRoutedCategories: JSON.stringify(["LENDER"]),
+      },
+    ],
+  });
+
+  console.log(
+    "Seeded 38 Canadian CRE providers, 4 portfolio assets, 28 Information Exchange docs, 8 leases/bills, 9 inter-party workflows, and 4 demo accounts (Owner, Property Manager, Lender, Legal)."
+  );
 }
 
 main()

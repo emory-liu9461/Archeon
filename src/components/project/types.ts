@@ -112,7 +112,58 @@ export interface SerializedProjectDocument {
   fileUrl: string | null;
   relevantCategories: string;
   shareWithInvited: boolean;
+  accessScope: string;
+  allowDownload: boolean;
+  allowInterPartyForward: boolean;
   uploadedBy: string | null;
+  uploadedByRole: string;
+  sourceCategory: string | null;
+  autoRoutedTo: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SerializedInterPartyRequest {
+  id: string;
+  projectId: string;
+  requestType: string;
+  fromRole: string;
+  fromCategory: string | null;
+  fromName: string;
+  fromProviderId: string | null;
+  toRole: string;
+  toCategory: string | null;
+  toName: string;
+  toProviderId: string | null;
+  subject: string;
+  details: string;
+  requestedDocType: string | null;
+  status: string;
+  responseNote: string | null;
+  linkedDocumentId: string | null;
+  autoRoutedCategories: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SerializedPortfolioRecord {
+  id: string;
+  projectId: string;
+  recordType: string; // LEASE | OPERATING_BILL
+  title: string;
+  counterparty: string;
+  amountMonthly: number | null;
+  amountAnnual: number | null;
+  areaSqFt: number | null;
+  startDate: string | null;
+  endDate: string | null;
+  status: string;
+  fileName: string | null;
+  fileUrl: string | null;
+  uploadedBy: string;
+  uploadedByRole: string;
+  sharedWithCategories: string;
+  notes: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -123,6 +174,15 @@ export interface SerializedProject {
   name: string;
   sponsorName: string;
   sponsorContact: string;
+  propertyManagerName: string | null;
+  propertyManagerContact: string | null;
+  propertyManagerEmail: string | null;
+  partyVisibilityMode: string;
+  allowInterPartyContact: boolean;
+  allowCrossProviderRequests: boolean;
+  allowPmUploads: boolean;
+  autoRouteDeliverables: boolean;
+  defaultFileAccess: string;
   dealType: string;
   assetClass: string;
   propertyCategory: string;
@@ -151,6 +211,8 @@ export interface SerializedProject {
   milestones: SerializedMilestone[];
   notes: SerializedDealNote[];
   documents: SerializedProjectDocument[];
+  interPartyRequests: SerializedInterPartyRequest[];
+  portfolioRecords: SerializedPortfolioRecord[];
 }
 
 export interface SerializedMatchResult {

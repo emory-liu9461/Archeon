@@ -89,7 +89,7 @@ export interface SafeUser {
   email: string;
   name: string;
   title: string | null;
-  role: "PROJECT_OWNER" | "SERVICE_PROVIDER";
+  role: "PROJECT_OWNER" | "PROPERTY_MANAGER" | "SERVICE_PROVIDER";
   organizationName: string;
   province: string;
   providerId: string | null;
@@ -121,7 +121,7 @@ export async function getCurrentUser(): Promise<SafeUser | null> {
       email: user.email,
       name: user.name,
       title: user.title,
-      role: user.role as "PROJECT_OWNER" | "SERVICE_PROVIDER",
+      role: user.role as "PROJECT_OWNER" | "PROPERTY_MANAGER" | "SERVICE_PROVIDER",
       organizationName: user.organizationName,
       province: user.province,
       providerId: user.providerId,

@@ -260,91 +260,97 @@ export default function MarketplacePage() {
           {providers.map((p) => {
             const regions = parseJsonArray(p.regionsServed);
             const creds = parseJsonArray(p.credentials);
-            const assets = parseJsonArray(p.assetClasses);
 
             return (
               <article
                 key={p.id}
                 className="arch-card arch-card-hover rounded-xl p-5 flex flex-col justify-between space-y-4"
               >
-                <div className="space-y-3">
+                <div className="space-y-4">
+                  {/* Band 1: Provider Name & Location */}
                   <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <CategoryTag category={p.category} />
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h2 className="text-lg font-semibold text-ink tracking-tight leading-snug">
+                          {p.name}
+                        </h2>
                         {p.verified && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-pine">
-                            <ShieldCheck className="w-3.5 h-3.5" />
-                            Verified
-                          </span>
+                          <ShieldCheck
+                            className="w-4 h-4 text-pine shrink-0"
+                            aria-label="Verified Canadian provider"
+                          />
                         )}
                       </div>
-                      <h2 className="text-base font-semibold text-ink">{p.name}</h2>
+                      <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="w-3 h-3" />
+                          {p.hqCity}, {p.hqRegion}
+                        </span>
+                        <span>·</span>
+                        <span className="inline-flex items-center gap-0.5 text-ink-secondary font-medium">
+                          <Star className="w-3 h-3 text-brass fill-brass" />
+                          {p.rating.toFixed(1)}
+                        </span>
+                        <span>({p.completedDeals} deals)</span>
+                      </p>
                     </div>
-                    <StatusBadge status={p.availability} />
+                    <CategoryTag category={p.category} />
                   </div>
 
-                  <p className="text-xs font-medium text-ink-secondary">{p.tagline}</p>
-                  <p className="text-xs text-ink-muted leading-relaxed">{p.description}</p>
-
-                  <div className="grid grid-cols-2 gap-3 py-2.5 border-y border-hairline text-xs">
+                  {/* Band 2: Highlighted Key Terms (Price, Speed, Deal Size) */}
+                  <div className="grid grid-cols-3 gap-3 p-3.5 rounded-lg bg-canvas border border-hairline">
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted block">
+                        Pricing
+                      </span>
+                      <span className="mt-0.5 text-xs font-mono font-semibold text-ink block truncate" title={p.typicalFeeRange}>
+                        {p.typicalFeeRange}
+                      </span>
+                    </div>
                     <div>
-                      <span className="text-[11px] text-ink-muted block">Deal Appetite</span>
-                      <span className="font-mono font-medium text-ink tabular-nums">
-                        {formatCurrency(p.minDealSize, "CAD", true)} –{" "}
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted block">
+                        Speed
+                      </span>
+                      <span className="mt-0.5 text-xs font-mono font-semibold text-ink inline-flex items-center gap-1">
+                        <Clock className="w-3 h-3 text-pine" />~{p.typicalTurnaroundDays}d
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted block">
+                        Deal Size
+                      </span>
+                      <span className="mt-0.5 text-xs font-mono font-semibold text-ink tabular-nums block">
+                        {formatCurrency(p.minDealSize, "CAD", true)}–
                         {formatCurrency(p.maxDealSize, "CAD", true)}
                       </span>
                     </div>
-                    <div>
-                      <span className="text-[11px] text-ink-muted block">Typical Pricing</span>
-                      <span className="font-mono text-ink">{p.typicalFeeRange}</span>
-                    </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-muted">
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5" />
-                      {p.hqCity}, {p.hqRegion} ·{" "}
-                      {regions.includes("ALL_CA") ? "National Canada" : regions.join(", ")}
+                  {/* Band 3: Concise Fit Tags */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded text-[11px] bg-pine-soft/70 text-pine font-medium">
+                      {regions.includes("ALL_CA")
+                        ? "National Canada"
+                        : `Serves ${regions.slice(0, 4).join(", ")}`}
                     </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Star className="w-3.5 h-3.5 text-brass fill-brass" />
-                      {p.rating.toFixed(1)} ({p.completedDeals} closed)
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" />~{p.typicalTurnaroundDays}d
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {creds.map((c) => (
+                    {creds.slice(0, 2).map((c) => (
                       <span
                         key={c}
-                        className="px-2 py-0.5 rounded text-[11px] bg-canvas border border-hairline text-ink-secondary"
+                        className="px-2 py-0.5 rounded text-[11px] bg-subtle text-ink-secondary"
                       >
                         {c}
-                      </span>
-                    ))}
-                    {assets.slice(0, 3).map((a) => (
-                      <span
-                        key={a}
-                        className="px-2 py-0.5 rounded text-[11px] bg-pine-soft/60 text-pine"
-                      >
-                        {a.replace("_", " ")}
                       </span>
                     ))}
                   </div>
                 </div>
 
                 <div className="pt-3 border-t border-hairline flex items-center justify-between gap-2 text-xs">
-                  <span className="text-ink-muted truncate">
-                    Lead: <strong className="text-ink font-medium">{p.contactName}</strong>
-                  </span>
+                  <StatusBadge status={p.availability} />
                   <Link
                     href={`/provider?id=${p.id}`}
                     className="inline-flex items-center gap-1 font-semibold text-pine hover:text-pine-hover shrink-0"
                   >
-                    Open in Provider Portal
+                    Open in Portal
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>

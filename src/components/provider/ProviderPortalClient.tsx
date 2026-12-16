@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  ArrowRight,
   ArrowUpRight,
   Briefcase,
   Check,
@@ -11,12 +12,18 @@ import {
   ChevronDown,
   ChevronUp,
   Download,
+  EyeOff,
   FileText,
   FolderOpen,
+  Lock,
+  Mail,
   MapPin,
+  Network,
   Plus,
   Send,
+  Share2,
   Sliders,
+  Upload,
 } from "lucide-react";
 import {
   ASSET_CLASSES,
@@ -30,10 +37,15 @@ import {
   type ServiceCategory,
 } from "@/lib/constants";
 import { DOCUMENT_TYPE_MAP, type DocumentType } from "@/lib/information-exchange";
-import { CategoryTag, MatchScorePill, StatusBadge } from "@/components/ui";
+import {
+  formatCategoryNames,
+  getPrimaryDeliverableForCategory,
+} from "@/lib/interparty-routing";
+import { CategoryTag, StatusBadge } from "@/components/ui";
 import { useAuth } from "@/components/AuthProvider";
 import type {
   SerializedBid,
+  SerializedInterPartyRequest,
   SerializedProjectDocument,
   SerializedProvider,
 } from "@/components/project/types";
@@ -43,6 +55,17 @@ interface MatchingProjectType {
   label: string;
   whyNeeded: string;
   urgency: string;
+}
+
+interface RelatedPartySummary {
+  providerId: string | null;
+  firmName: string;
+  category: string;
+  categoryLabel: string;
+  contactName: string | null;
+  contactEmail: string | null;
+  relationshipStatus: string;
+  masked: boolean;
 }
 
 interface ProviderOpportunity {
@@ -61,6 +84,14 @@ interface ProviderOpportunity {
     code: string;
     name: string;
     sponsorName: string;
+    sponsorContact?: string;
+    propertyManagerName?: string | null;
+    propertyManagerContact?: string | null;
+    partyVisibilityMode?: string;
+    allowInterPartyContact?: boolean;
+    allowCrossProviderRequests?: boolean;
+    autoRouteDeliverables?: boolean;
+    defaultFileAccess?: string;
     dealType: string;
     assetClass: string;
     propertyCategory?: string;
@@ -80,6 +111,8 @@ interface ProviderOpportunity {
     targetCloseDate: string;
   };
   relevantDocuments: SerializedProjectDocument[];
+  relatedParties?: RelatedPartySummary[];
+  interPartyRequests?: SerializedInterPartyRequest[];
   invitation: {
     id: string;
     status: string;
@@ -132,10 +165,30 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
   const [matchingProjectTypes, setMatchingProjectTypes] = useState<MatchingProjectType[]>([]);
   const [projectTypeFilter, setProjectTypeFilter] = useState<string>("ALL");
   const [expandedDocsReqId, setExpandedDocsReqId] = useState<string | null>(null);
+  const [expandedNetworkReqId, setExpandedNetworkReqId] = useState<string | null>(null);
   const [requestingProjectId, setRequestingProjectId] = useState<string | null>(null);
   const [reqDocTitle, setReqDocTitle] = useState("");
   const [reqDocNotes, setReqDocNotes] = useState("");
   const [sendingInfoReq, setSendingInfoReq] = useState(false);
+
+  // Inter-Party Cross-Provider Request & Deliverable Auto-Route State
+  const [peerTarget, setPeerTarget] = useState<{
+    reqId: string;
+    projectId: string;
+    party: RelatedPartySummary | null;
+    mode: "DOCUMENT_REQUEST" | "MESSAGE";
+  } | null>(null);
+  const [peerSubject, setPeerSubject] = useState("");
+  const [peerDetails, setPeerDetails] = useState("");
+  const [sendingPeer, setSendingPeer] = useState(false);
+
+  const [deliverableReqId, setDeliverableReqId] = useState<string | null>(null);
+  const [deliverableTitle, setDeliverableTitle] = useState("");
+  const [deliverableSummary, setDeliverableSummary] = useState("");
+  const [deliverableFile, setDeliverableFile] = useState<File | null>(null);
+  const [postingDeliverable, setPostingDeliverable] = useState(false);
+  const [networkBanner, setNetworkBanner] = useState<string | null>(null);
+
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"rfps" | "bids" | "profile">("rfps");
 
@@ -384,6 +437,110 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
     } finally {
       setSendingInfoReq(false);
     }
+  }
+
+  async function handleSendPeerRequest(e: React.FormEvent) {
+    e.preventDefault();
+    if (!provider || !peerTarget || !peerSubject.trim() || !peerDetails.trim()) return;
+    setSendingPeer(true);
+    setNetworkBanner(null);
+    try {
+      const targetParty = peerTarget.party;
+      const isPm = targetParty?.category === "PROPERTY_MANAGER";
+      const res = await fetch(`/api/projects/${peerTarget.projectId}/interparty`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          requestType: peerTarget.mode,
+          fromRole: "SERVICE_PROVIDER",
+          fromCategory: provider.category,
+          fromName: provider.name,
+          fromProviderId: provider.id,
+          toRole: targetParty ? (isPm ? "PROPERTY_MANAGER" : "SERVICE_PROVIDER") : "PROJECT_OWNER",
+          toCategory: targetParty ? targetParty.category : null,
+          toName: targetParty ? targetParty.firmName : "Project Owner",
+          toProviderId: targetParty?.providerId ?? null,
+          subject: peerSubject.trim(),
+          details: peerDetails.trim(),
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setPeerTarget(null);
+        setPeerSubject("");
+        setPeerDetails("");
+        setNetworkBanner(
+          data.request?.status === "ROUTED_VIA_OWNER"
+            ? "Sent privately via Owner / Property Manager per project privacy settings."
+            : `Sent directly to ${targetParty?.firmName ?? "Owner"}.`
+        );
+        await loadProvider(provider.id);
+      }
+    } finally {
+      setSendingPeer(false);
+    }
+  }
+
+  async function handlePublishDeliverable(e: React.FormEvent, opp: ProviderOpportunity) {
+    e.preventDefault();
+    if (!provider || !deliverableSummary.trim()) return;
+    setPostingDeliverable(true);
+    setNetworkBanner(null);
+    try {
+      const primaryDeliv = getPrimaryDeliverableForCategory(provider.category);
+      const fd = new FormData();
+      fd.append("docType", primaryDeliv.docType);
+      fd.append("title", deliverableTitle.trim() || `${primaryDeliv.label} — ${opp.project.name}`);
+      fd.append("status", "VERIFIED");
+      fd.append("summaryData", deliverableSummary.trim());
+      fd.append(
+        "relevantCategories",
+        JSON.stringify(Array.from(new Set([provider.category, ...primaryDeliv.autoRoutesTo])))
+      );
+      fd.append("shareWithInvited", "true");
+      fd.append("accessScope", "DISCIPLINE_SCOPED");
+      fd.append("uploadedBy", provider.name);
+      fd.append("uploadedByRole", "SERVICE_PROVIDER");
+      fd.append("sourceCategory", provider.category);
+      fd.append("sourceProviderId", provider.id);
+      if (deliverableFile) {
+        fd.append("file", deliverableFile);
+      }
+
+      const res = await fetch(`/api/projects/${opp.project.id}/documents`, {
+        method: "POST",
+        body: fd,
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const routed: string[] = data.autoRoutedCategories ?? [];
+        setDeliverableReqId(null);
+        setDeliverableTitle("");
+        setDeliverableSummary("");
+        setDeliverableFile(null);
+        setNetworkBanner(
+          routed.length > 0
+            ? `Published "${primaryDeliv.label}" — automatically routed to ${formatCategoryNames(routed)}.`
+            : `Published "${primaryDeliv.label}" to the Owner's Portfolio Vault.`
+        );
+        await loadProvider(provider.id);
+      }
+    } finally {
+      setPostingDeliverable(false);
+    }
+  }
+
+  async function handleFulfillPeerRequest(reqId: string) {
+    if (!provider) return;
+    await fetch(`/api/interparty/${reqId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        status: "FULFILLED",
+        responseNote: `Fulfilled by ${provider.name} (${provider.contactName}).`,
+      }),
+    });
+    await loadProvider(provider.id);
   }
 
   return (
@@ -681,135 +838,158 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
 
               return (
                 <article key={opp.requirement.id} className="arch-card rounded-xl overflow-hidden">
-                  <div className="p-5 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-                    <div className="space-y-2 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <MatchScorePill score={opp.matchScore} />
-                        {opp.invitation ? (
-                          <StatusBadge status={opp.invitation.status} />
-                        ) : (
-                          <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-subtle text-ink-secondary border border-hairline">
-                            Matched Ongoing Project
-                          </span>
-                        )}
-                        {opp.project.propertyCategory && (
-                          <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-pine-soft/70 text-pine">
-                            {propCategoryMap[opp.project.propertyCategory] ??
-                              opp.project.propertyCategory}
-                          </span>
-                        )}
-                        <span className="font-mono text-[11px] text-ink-muted">
-                          {opp.project.code}
-                        </span>
-                      </div>
-
-                      <div>
-                        <h2 className="text-base font-semibold text-ink">
-                          {opp.requirement.title}
-                        </h2>
-                        <p className="text-xs text-ink-secondary mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                          <span className="font-medium text-ink">{opp.project.name}</span>
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-ink-muted" />
-                            {opp.project.city}, {opp.project.region}
-                          </span>
-                          <span>{dealTypeMap[opp.project.dealType] ?? opp.project.dealType}</span>
-                          <span className="font-mono">
-                            {formatCurrency(opp.project.purchasePrice, "CAD", true)}
-                            {opp.project.loanAmount > 0
-                              ? ` · ${formatCurrency(opp.project.loanAmount, "CAD", true)} debt`
-                              : ""}
-                          </span>
-                          <span>Target Close: {formatDate(opp.project.targetCloseDate)}</span>
-                        </p>
-                        {/* Project Building & Verified Operating Stats Line */}
-                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-ink-muted">
-                          <span>
-                            {opp.project.squareFeet.toLocaleString("en-CA")} SF GFA
-                            {opp.project.storeys ? ` · ${opp.project.storeys}F` : ""}
-                            {opp.project.units ? ` · ${opp.project.units}u` : ""}
-                            {fsr ? ` · ${fsr}x FSR` : ""}
-                          </span>
-                          {opp.project.zoningCode && <span>· {opp.project.zoningCode}</span>}
-                          {opp.project.inPlaceNoi && (
-                            <span className="text-ink font-medium">
-                              · NOI: {formatCurrency(opp.project.inPlaceNoi, "CAD", true)}
-                              {opp.project.purchasePrice > 0
-                                ? ` (${((opp.project.inPlaceNoi / opp.project.purchasePrice) * 100).toFixed(2)}% cap)`
-                                : ""}
-                            </span>
-                          )}
-                          {opp.project.occupancyPct !== null &&
-                            opp.project.occupancyPct !== undefined && (
-                              <span className="text-ink font-medium">
-                                · {opp.project.occupancyPct.toFixed(1)}% Occ
-                              </span>
-                            )}
+                  <div className="p-5 space-y-4">
+                    {/* Band 1: Project & Mandate Title + Primary Action */}
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="text-lg font-semibold text-ink tracking-tight leading-snug">
+                            {opp.project.name}
+                          </h2>
+                          {opp.invitation && <StatusBadge status={opp.invitation.status} />}
                           {opp.project.statsVerifiedFromDocs && (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-pine-soft text-pine font-sans font-medium text-[10px]">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-pine-soft text-pine font-medium text-[10px]">
                               <CheckCircle2 className="w-3 h-3" />
-                              Doc-Verified Stats
+                              Doc-Verified
                             </span>
                           )}
                         </div>
+                        <p className="text-xs text-ink-secondary flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="font-medium text-pine">{opp.requirement.title}</span>
+                          <span className="text-ink-muted">·</span>
+                          <span className="inline-flex items-center gap-1 text-ink-muted">
+                            <MapPin className="w-3 h-3" />
+                            {opp.project.city}, {opp.project.region}
+                          </span>
+                          <span className="text-ink-muted">·</span>
+                          <span className="text-ink-muted">
+                            {propCategoryMap[opp.project.propertyCategory ?? ""] ??
+                              dealTypeMap[opp.project.dealType] ??
+                              opp.project.dealType}
+                          </span>
+                        </p>
                       </div>
 
-                      <p className="text-xs text-ink-secondary leading-relaxed">
-                        {opp.requirement.scopeSummary}
-                      </p>
-
-                      {opp.invitation?.message && (
-                        <p className="text-xs bg-brass-soft/60 text-brass px-3 py-2 rounded-md border border-[#e4d3b3]">
-                          <strong>Sponsor Note:</strong> {opp.invitation.message}
-                        </p>
-                      )}
-
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {opp.matchReasons.map((r) => (
-                          <span
-                            key={r}
-                            className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-pine-soft/70 text-pine"
+                      <div className="shrink-0">
+                        {opp.existingBid ? (
+                          <div className="flex sm:flex-col items-end gap-1">
+                            <StatusBadge status={opp.existingBid.status} />
+                            <Link
+                              href={`/projects/${opp.project.id}?tab=bids`}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-pine hover:underline"
+                            >
+                              View in Deal Room
+                              <ArrowUpRight className="w-3.5 h-3.5" />
+                            </Link>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              isComposing ? setBiddingOpp(null) : openBidComposer(opp)
+                            }
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover transition-colors shadow-xs"
                           >
-                            <Check className="w-3 h-3" />
-                            {r}
-                          </span>
-                        ))}
+                            <Send className="w-3.5 h-3.5" />
+                            {isComposing
+                              ? "Close Form"
+                              : isLender
+                                ? "Submit Term Sheet"
+                                : "Submit Proposal"}
+                          </button>
+                        )}
                       </div>
                     </div>
 
-                    <div className="flex sm:flex-col items-end gap-2 shrink-0">
-                      {opp.existingBid ? (
-                        <div className="text-right space-y-1.5">
-                          <StatusBadge status={opp.existingBid.status} />
-                          <p className="text-xs font-mono text-ink">
-                            {isLender
-                              ? `${opp.existingBid.interestRate?.toFixed(2)}% · ${formatCurrency(opp.existingBid.loanAmount, "CAD", true)}`
-                              : formatCurrency(opp.existingBid.feeAmount, "CAD")}
-                          </p>
-                          <Link
-                            href={`/projects/${opp.project.id}?tab=bids`}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-pine hover:underline"
+                    {/* Band 2: Highlighted Key Terms (Deal Size, Stats/NOI, Timeline, Match) */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-lg bg-canvas border border-hairline">
+                      <div>
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted block">
+                          {isLender ? "Requested Debt" : "Project Value"}
+                        </span>
+                        <span className="mt-0.5 text-sm font-mono font-semibold text-ink block tabular-nums">
+                          {isLender && opp.project.loanAmount > 0
+                            ? formatCurrency(opp.project.loanAmount, "CAD", true)
+                            : formatCurrency(opp.project.purchasePrice, "CAD", true)}
+                        </span>
+                        {isLender && opp.project.purchasePrice > 0 && opp.project.loanAmount > 0 && (
+                          <span className="text-[11px] font-mono text-ink-muted">
+                            {Math.round((opp.project.loanAmount / opp.project.purchasePrice) * 100)}% LTV ·{" "}
+                            {formatCurrency(opp.project.purchasePrice, "CAD", true)} value
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="sm:border-l sm:border-hairline sm:pl-3.5">
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted block">
+                          Building & NOI
+                        </span>
+                        <span className="mt-0.5 text-xs font-mono font-semibold text-ink block">
+                          {opp.project.squareFeet.toLocaleString("en-CA")} SF
+                          {opp.project.storeys ? ` · ${opp.project.storeys}F` : ""}
+                          {fsr ? ` · ${fsr}x` : ""}
+                        </span>
+                        <span className="text-[11px] font-mono text-ink-muted block truncate">
+                          {opp.project.inPlaceNoi
+                            ? `NOI ${formatCurrency(opp.project.inPlaceNoi, "CAD", true)}`
+                            : opp.project.zoningCode || "Specs attached"}
+                          {opp.project.occupancyPct !== null &&
+                          opp.project.occupancyPct !== undefined
+                            ? ` · ${opp.project.occupancyPct.toFixed(1)}% occ`
+                            : ""}
+                        </span>
+                      </div>
+
+                      <div className="sm:border-l sm:border-hairline sm:pl-3.5">
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted block">
+                          Target Close
+                        </span>
+                        <span className="mt-0.5 text-xs font-mono font-semibold text-ink block">
+                          {formatDate(opp.project.targetCloseDate)}
+                        </span>
+                        {opp.requirement.targetBudget && !isLender && (
+                          <span className="text-[11px] font-mono text-ink-muted block">
+                            Est. {formatCurrency(opp.requirement.targetBudget, "CAD")}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="sm:border-l sm:border-hairline sm:pl-3.5">
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted block">
+                          Match
+                        </span>
+                        <div className="mt-0.5 flex items-baseline gap-1.5">
+                          <span
+                            className={`text-sm font-mono font-bold tabular-nums ${
+                              opp.matchScore >= 85 ? "text-pine" : "text-brass"
+                            }`}
                           >
-                            View in Deal Room
-                            <ArrowUpRight className="w-3.5 h-3.5" />
-                          </Link>
+                            {opp.matchScore}%
+                          </span>
+                          <span className="text-[11px] text-ink-muted">
+                            {opp.matchScore >= 85 ? "Strong fit" : "Good fit"}
+                          </span>
                         </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            isComposing ? setBiddingOpp(null) : openBidComposer(opp)
-                          }
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover transition-colors"
+                      </div>
+                    </div>
+
+                    {opp.invitation?.message && (
+                      <p className="text-xs bg-brass-soft/60 text-brass px-3 py-2 rounded-md border border-[#e4d3b3]">
+                        <strong>Owner Note:</strong> {opp.invitation.message}
+                      </p>
+                    )}
+
+                    {/* Band 3: Concise Why-It-Matches Tags */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {opp.matchReasons.slice(0, 3).map((r) => (
+                        <span
+                          key={r}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-full bg-pine-soft/75 text-pine"
                         >
-                          <Send className="w-3.5 h-3.5" />
-                          {isComposing
-                            ? "Close Form"
-                            : isLender
-                              ? "Submit Term Sheet"
-                              : "Submit Fee Proposal"}
-                        </button>
-                      )}
+                          <Check className="w-3 h-3 shrink-0" />
+                          {r}
+                        </span>
+                      ))}
                     </div>
                   </div>
 
@@ -930,24 +1110,32 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                                 {docs.map((doc) => {
                                   const typeMeta = DOCUMENT_TYPE_MAP[doc.docType as DocumentType];
+                                  const autoCats = parseJsonArray(doc.autoRoutedTo);
                                   return (
                                     <div
                                       key={doc.id}
                                       className="p-3.5 rounded-lg bg-surface border border-hairline space-y-1.5"
                                     >
-                                      <div className="flex items-center justify-between gap-2">
+                                      <div className="flex flex-wrap items-center justify-between gap-2">
                                         <span className="text-[10px] font-mono uppercase tracking-wider text-pine font-medium">
                                           {typeMeta?.shortLabel ?? doc.docType}
                                         </span>
-                                        <StatusBadge status={doc.status} />
+                                        <div className="flex items-center gap-1.5">
+                                          {autoCats.length > 0 && (
+                                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-pine-soft text-pine">
+                                              Auto-Routed
+                                            </span>
+                                          )}
+                                          <StatusBadge status={doc.status} />
+                                        </div>
                                       </div>
                                       <p className="text-xs font-semibold text-ink">{doc.title}</p>
                                       <p className="text-[11px] text-ink-secondary leading-relaxed">
                                         {doc.summaryData}
                                       </p>
                                       {doc.fileName && (
-                                        <div className="pt-1">
-                                          {doc.fileUrl ? (
+                                        <div className="pt-1 flex items-center gap-2">
+                                          {doc.fileUrl && doc.allowDownload !== false ? (
                                             <a
                                               href={doc.fileUrl}
                                               target="_blank"
@@ -959,8 +1147,13 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
                                             </a>
                                           ) : (
                                             <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded bg-canvas border border-hairline text-ink-secondary">
-                                              <FileText className="w-3 h-3 text-pine" />
+                                              {doc.allowDownload === false ? (
+                                                <Lock className="w-3 h-3 text-brass" />
+                                              ) : (
+                                                <FileText className="w-3 h-3 text-pine" />
+                                              )}
                                               {doc.fileName}
+                                              {doc.allowDownload === false && " (View-Only)"}
                                             </span>
                                           )}
                                         </div>
@@ -968,6 +1161,358 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
                                     </div>
                                   );
                                 })}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  {/* Inter-Party Connected Network: Peer Requests, Contact & Auto-Routed Deliverables */}
+                  {(() => {
+                    const parties = opp.relatedParties ?? [];
+                    const interItems = opp.interPartyRequests ?? [];
+                    const isNetExpanded = expandedNetworkReqId === opp.requirement.id;
+                    const visMode = opp.project.partyVisibilityMode || "CONNECTED";
+                    const primaryDeliv = provider
+                      ? getPrimaryDeliverableForCategory(provider.category)
+                      : null;
+
+                    return (
+                      <div className="border-t border-hairline bg-surface">
+                        <div className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedNetworkReqId(isNetExpanded ? null : opp.requirement.id)
+                            }
+                            className="inline-flex items-center gap-2 text-xs font-semibold text-ink hover:text-pine transition-colors"
+                          >
+                            <Network className="w-4 h-4 text-pine" />
+                            <span>
+                              Inter-Party Network & Deliverables (
+                              {visMode === "CONNECTED"
+                                ? `${parties.length} related parties`
+                                : visMode === "PM_MEDIATED"
+                                  ? "PM-Mediated"
+                                  : "Blind Mode"}
+                              {interItems.length > 0 ? ` · ${interItems.length} exchanges` : ""})
+                            </span>
+                            {isNetExpanded ? (
+                              <ChevronUp className="w-3.5 h-3.5 text-ink-muted" />
+                            ) : (
+                              <ChevronDown className="w-3.5 h-3.5 text-ink-muted" />
+                            )}
+                          </button>
+
+                          {primaryDeliv && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setExpandedNetworkReqId(opp.requirement.id);
+                                setDeliverableReqId(
+                                  deliverableReqId === opp.requirement.id
+                                    ? null
+                                    : opp.requirement.id
+                                );
+                                setDeliverableTitle(`${primaryDeliv.label} — ${opp.project.name}`);
+                              }}
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded bg-pine-soft text-pine hover:bg-[#dcebe6] transition-colors"
+                            >
+                              <Share2 className="w-3 h-3" />
+                              Post {primaryDeliv.label.split("&")[0].trim()}
+                            </button>
+                          )}
+                        </div>
+
+                        {isNetExpanded && (
+                          <div className="px-5 pb-5 space-y-4">
+                            {networkBanner && (
+                              <div className="flex items-center gap-2 px-3 py-2 rounded-md bg-pine-soft text-pine text-xs font-medium">
+                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                <span>{networkBanner}</span>
+                              </div>
+                            )}
+
+                            {/* Post Deliverable with Live Auto-Routing Preview */}
+                            {deliverableReqId === opp.requirement.id && primaryDeliv && (
+                              <form
+                                onSubmit={(e) => handlePublishDeliverable(e, opp)}
+                                className="p-4 rounded-lg bg-canvas border border-pine/30 space-y-3"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <p className="text-xs font-semibold text-ink">
+                                    Post Deliverable: {primaryDeliv.label}
+                                  </p>
+                                  {opp.project.autoRouteDeliverables !== false && (
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded bg-pine-soft text-pine">
+                                      <ArrowRight className="w-3 h-3" />
+                                      Auto-routes to {formatCategoryNames(primaryDeliv.autoRoutesTo)}
+                                    </span>
+                                  )}
+                                </div>
+                                <input
+                                  required
+                                  type="text"
+                                  value={deliverableTitle}
+                                  onChange={(e) => setDeliverableTitle(e.target.value)}
+                                  placeholder="Deliverable title..."
+                                  className="w-full px-3 py-1.5 text-xs rounded-md border border-hairline bg-surface text-ink"
+                                />
+                                <textarea
+                                  required
+                                  rows={2}
+                                  value={deliverableSummary}
+                                  onChange={(e) => setDeliverableSummary(e.target.value)}
+                                  placeholder="Key conclusions, approval notes, reliance wording, or valuation / cost numbers..."
+                                  className="w-full px-3 py-1.5 text-xs rounded-md border border-hairline bg-surface text-ink"
+                                />
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-dashed border-border-strong bg-surface text-[11px] text-ink-secondary cursor-pointer hover:border-pine">
+                                    <Upload className="w-3.5 h-3.5 text-pine" />
+                                    <span>{deliverableFile ? deliverableFile.name : "Attach PDF / Report (optional)"}</span>
+                                    <input
+                                      type="file"
+                                      className="hidden"
+                                      onChange={(e) => setDeliverableFile(e.target.files?.[0] ?? null)}
+                                    />
+                                  </label>
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => setDeliverableReqId(null)}
+                                      className="px-2.5 py-1 text-xs text-ink-secondary"
+                                    >
+                                      Cancel
+                                    </button>
+                                    <button
+                                      type="submit"
+                                      disabled={postingDeliverable}
+                                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded text-xs font-semibold bg-pine text-white hover:bg-pine-hover"
+                                    >
+                                      <Share2 className="w-3 h-3" />
+                                      {postingDeliverable ? "Routing..." : "Publish & Auto-Route"}
+                                    </button>
+                                  </div>
+                                </div>
+                              </form>
+                            )}
+
+                            {/* Related Parties Roster (Respecting Owner Privacy Mode) */}
+                            {visMode === "CONNECTED" ? (
+                              <div className="space-y-2">
+                                <p className="text-[11px] font-mono uppercase tracking-wider text-ink-muted">
+                                  Related Parties on This Property (Owner Allowed Direct Coordination)
+                                </p>
+                                {parties.length === 0 ? (
+                                  <p className="text-xs text-ink-muted">
+                                    No other providers invited on this property yet.
+                                  </p>
+                                ) : (
+                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                    {parties.map((party) => (
+                                      <div
+                                        key={party.providerId || party.firmName}
+                                        className="p-3 rounded-lg bg-canvas border border-hairline flex items-center justify-between gap-2"
+                                      >
+                                        <div className="min-w-0">
+                                          <p className="text-xs font-semibold text-ink truncate">
+                                            {party.firmName}
+                                          </p>
+                                          <p className="text-[11px] text-ink-muted truncate">
+                                            {party.categoryLabel}
+                                            {party.contactName ? ` · ${party.contactName}` : ""}
+                                          </p>
+                                        </div>
+                                        <div className="flex items-center gap-1 shrink-0">
+                                          {opp.project.allowCrossProviderRequests !== false && (
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setPeerTarget({
+                                                  reqId: opp.requirement.id,
+                                                  projectId: opp.project.id,
+                                                  party,
+                                                  mode: "DOCUMENT_REQUEST",
+                                                });
+                                                setPeerSubject(
+                                                  `Request for ${party.categoryLabel} deliverable`
+                                                );
+                                              }}
+                                              className="px-2 py-1 rounded text-[11px] font-medium bg-surface border border-hairline text-ink hover:border-pine"
+                                            >
+                                              Request Item
+                                            </button>
+                                          )}
+                                          {opp.project.allowInterPartyContact !== false && (
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setPeerTarget({
+                                                  reqId: opp.requirement.id,
+                                                  projectId: opp.project.id,
+                                                  party,
+                                                  mode: "MESSAGE",
+                                                });
+                                                setPeerSubject(`Coordination — ${opp.project.name}`);
+                                              }}
+                                              className="p-1 rounded bg-surface border border-hairline text-ink-secondary hover:text-pine"
+                                              title={`Message ${party.firmName}`}
+                                            >
+                                              <Mail className="w-3 h-3" />
+                                            </button>
+                                          )}
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="p-3.5 rounded-lg bg-canvas border border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div className="flex items-start gap-2.5 text-xs">
+                                  <EyeOff className="w-4 h-4 text-brass shrink-0 mt-0.5" />
+                                  <div>
+                                    <p className="font-semibold text-ink">
+                                      Owner Privacy Setting:{" "}
+                                      {visMode === "PM_MEDIATED"
+                                        ? "Property Manager Mediated"
+                                        : "Private / Blind Roster"}
+                                    </p>
+                                    <p className="text-ink-secondary mt-0.5">
+                                      Other service providers on this property are hidden by the Owner. Any cross-party item request will be routed confidentially through{" "}
+                                      {visMode === "PM_MEDIATED" && opp.project.propertyManagerName
+                                        ? opp.project.propertyManagerName
+                                        : opp.project.sponsorName}
+                                      .
+                                    </p>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setPeerTarget({
+                                      reqId: opp.requirement.id,
+                                      projectId: opp.project.id,
+                                      party: parties[0] ?? null,
+                                      mode: "DOCUMENT_REQUEST",
+                                    });
+                                    setPeerSubject(`Confidential Request — ${opp.project.name}`);
+                                  }}
+                                  className="px-3 py-1.5 rounded text-xs font-semibold bg-surface border border-hairline text-ink hover:border-pine shrink-0"
+                                >
+                                  Request via {visMode === "PM_MEDIATED" ? "PM" : "Owner"}
+                                </button>
+                              </div>
+                            )}
+
+                            {/* Inline Peer Request / Message Form */}
+                            {peerTarget && peerTarget.reqId === opp.requirement.id && (
+                              <form
+                                onSubmit={handleSendPeerRequest}
+                                className="p-3.5 rounded-lg bg-canvas border border-pine/30 space-y-2.5"
+                              >
+                                <div className="flex items-center justify-between text-xs">
+                                  <span className="font-semibold text-ink">
+                                    {peerTarget.mode === "DOCUMENT_REQUEST"
+                                      ? "Request Item from"
+                                      : "Message"}{" "}
+                                    <span className="text-pine">
+                                      {peerTarget.party?.firmName ?? opp.project.sponsorName}
+                                    </span>
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setPeerTarget(null)}
+                                    className="text-ink-muted hover:text-ink"
+                                  >
+                                    Close
+                                  </button>
+                                </div>
+                                <input
+                                  required
+                                  type="text"
+                                  value={peerSubject}
+                                  onChange={(e) => setPeerSubject(e.target.value)}
+                                  placeholder="Subject..."
+                                  className="w-full px-3 py-1.5 text-xs rounded border border-hairline bg-surface text-ink"
+                                />
+                                <textarea
+                                  required
+                                  rows={2}
+                                  value={peerDetails}
+                                  onChange={(e) => setPeerDetails(e.target.value)}
+                                  placeholder="Specify the report, reliance wording, or clarification needed..."
+                                  className="w-full px-3 py-1.5 text-xs rounded border border-hairline bg-surface text-ink"
+                                />
+                                <div className="flex justify-end gap-2">
+                                  <button
+                                    type="submit"
+                                    disabled={sendingPeer}
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs font-semibold bg-pine text-white hover:bg-pine-hover"
+                                  >
+                                    <Send className="w-3 h-3" />
+                                    {sendingPeer ? "Sending..." : "Send Request"}
+                                  </button>
+                                </div>
+                              </form>
+                            )}
+
+                            {/* Relevant Inter-Party Exchanges & Auto-Routed Reports */}
+                            {interItems.length > 0 && (
+                              <div className="space-y-2">
+                                <p className="text-[11px] font-mono uppercase tracking-wider text-ink-muted">
+                                  Inter-Party Requests & Auto-Routed Reports ({interItems.length})
+                                </p>
+                                <div className="space-y-2">
+                                  {interItems.map((item) => {
+                                    const autoCats = parseJsonArray(item.autoRoutedCategories);
+                                    return (
+                                      <div
+                                        key={item.id}
+                                        className={`p-3 rounded-lg border text-xs space-y-1 ${
+                                          item.requestType === "DELIVERABLE_HANDOFF"
+                                            ? "bg-pine-soft/35 border-pine/25"
+                                            : "bg-canvas border-hairline"
+                                        }`}
+                                      >
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                          <span className="font-semibold text-ink">
+                                            {item.fromName} →{" "}
+                                            <span className="text-pine">{item.toName}</span>
+                                          </span>
+                                          <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-surface border border-hairline text-ink-secondary">
+                                            {item.status.replaceAll("_", " ")}
+                                          </span>
+                                        </div>
+                                        <p className="font-semibold text-ink">{item.subject}</p>
+                                        <p className="text-ink-secondary">{item.details}</p>
+                                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                          {autoCats.length > 0 ? (
+                                            <span className="text-[11px] font-medium text-pine">
+                                              Auto-routed → {formatCategoryNames(autoCats)}
+                                            </span>
+                                          ) : (
+                                            <span className="text-[11px] text-ink-muted">
+                                              {formatDate(item.createdAt)}
+                                            </span>
+                                          )}
+                                          {item.status !== "FULFILLED" && (
+                                            <button
+                                              type="button"
+                                              onClick={() => handleFulfillPeerRequest(item.id)}
+                                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-pine hover:underline"
+                                            >
+                                              <CheckCircle2 className="w-3 h-3" />
+                                              Mark Fulfilled
+                                            </button>
+                                          )}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
                               </div>
                             )}
                           </div>

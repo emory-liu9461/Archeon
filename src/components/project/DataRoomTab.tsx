@@ -1,7 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
+  ArrowRight,
+  Building2,
   CheckCircle2,
   Download,
   Edit3,
@@ -9,13 +12,17 @@ import {
   EyeOff,
   FileText,
   FolderLock,
+  Lock,
   Plus,
+  Receipt,
+  Share2,
   Trash2,
   Upload,
 } from "lucide-react";
 import {
   SERVICE_CATEGORIES,
   SERVICE_CATEGORY_LIST,
+  formatCurrency,
   formatDate,
   parseJsonArray,
   type ServiceCategory,
@@ -25,6 +32,10 @@ import {
   DOCUMENT_TYPE_MAP,
   type DocumentType,
 } from "@/lib/information-exchange";
+import {
+  FILE_ACCESS_SCOPE_OPTIONS,
+  formatCategoryNames,
+} from "@/lib/interparty-routing";
 import { parseProjectDocumentText } from "@/lib/document-parser";
 import { CategoryTag, StatusBadge } from "@/components/ui";
 import type { SerializedProject, SerializedProjectDocument } from "./types";
@@ -35,14 +46,15 @@ interface DataRoomTabProps {
 }
 
 const PREVIEW_DISCIPLINES: { value: string; label: string }[] = [
-  { value: "ALL", label: "All Packages" },
+  { value: "ALL", label: "All Files" },
   { value: "LENDER", label: "Lender View" },
-  { value: "LEGAL_COUNSEL", label: "Legal Counsel View" },
+  { value: "LEGAL_COUNSEL", label: "Legal View" },
   { value: "APPRAISER", label: "Appraiser View" },
   { value: "ARCHITECT", label: "Architect View" },
   { value: "PLANNER", label: "Planner View" },
+  { value: "COST_CONSULTANT", label: "QS View" },
   { value: "ENVIRONMENTAL", label: "Environmental View" },
-  { value: "ENGINEERING_PCA", label: "PCA / Engineer View" },
+  { value: "ENGINEERING_PCA", label: "PCA View" },
   { value: "INSURANCE", label: "Insurance View" },
 ];
 
@@ -58,6 +70,10 @@ export function DataRoomTab({ project, onRefresh }: DataRoomTabProps) {
     DOCUMENT_TYPE_MAP.RENT_ROLL_T12.relevantCategories
   );
   const [shareWithInvited, setShareWithInvited] = useState(true);
+  const [accessScope, setAccessScope] = useState<string>(
+    project.defaultFileAccess || "DISCIPLINE_SCOPED"
+  );
+  const [allowDownload, setAllowDownload] = useState(true);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [syncToProjectStats, setSyncToProjectStats] = useState(true);
   const [syncGfa, setSyncGfa] = useState<string>(String(project.squareFeet || ""));
@@ -86,13 +102,24 @@ export function DataRoomTab({ project, onRefresh }: DataRoomTabProps) {
   const filteredDocs =
     disciplineView === "ALL"
       ? docs
-      : docs.filter((d) => parseJsonArray(d.relevantCategories).includes(disciplineView));
+      : docs.filter((d) => {
+          if (d.accessScope === "OWNER_ONLY" || d.accessScope === "OWNER_AND_PM") return false;
+          if (d.accessScope === "ALL_PARTIES") return true;
+          return (
+            parseJsonArray(d.relevantCategories).includes(disciplineView) ||
+            parseJsonArray(d.autoRoutedTo).includes(disciplineView)
+          );
+        });
 
   const readyCount = docs.filter(
     (d) => (d.status === "PROVIDED" || d.status === "VERIFIED") && d.shareWithInvited
   ).length;
   const requestedCount = docs.filter((d) => d.status === "REQUESTED").length;
   const readinessPct = docs.length > 0 ? Math.round((readyCount / docs.length) * 100) : 0;
+
+  const portfolioRecords = project.portfolioRecords ?? [];
+  const leases = portfolioRecords.filter((r) => r.recordType === "LEASE");
+  const bills = portfolioRecords.filter((r) => r.recordType === "OPERATING_BILL");
 
   function handleSelectDocType(nextType: DocumentType) {
     setDocType(nextType);
@@ -142,8 +169,14 @@ export function DataRoomTab({ project, onRefresh }: DataRoomTabProps) {
       fd.append("status", uploadFile ? "VERIFIED" : "PROVIDED");
       fd.append("summaryData", summaryData.trim());
       fd.append("relevantCategories", JSON.stringify(selectedCategories));
-      fd.append("shareWithInvited", String(shareWithInvited));
+      fd.append(
+        "shareWithInvited",
+        String(shareWithInvited && accessScope !== "OWNER_ONLY" && accessScope !== "OWNER_AND_PM")
+      );
+      fd.append("accessScope", accessScope);
+      fd.append("allowDownload", String(allowDownload));
       fd.append("uploadedBy", project.sponsorContact);
+      fd.append("uploadedByRole", "PROJECT_OWNER");
       if (uploadFile) {
         fd.append("file", uploadFile);
       }
@@ -211,13 +244,13 @@ export function DataRoomTab({ project, onRefresh }: DataRoomTabProps) {
     }
   }
 
-  async function toggleShare(doc: SerializedProjectDocument) {
-    setBusyId(doc.id);
+  async function updateDocPermission(docId: string, patch: Record<string, unknown>) {
+    setBusyId(docId);
     try {
-      await fetch(`/api/documents/${doc.id}`, {
+      await fetch(`/api/documents/${docId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shareWithInvited: !doc.shareWithInvited }),
+        body: JSON.stringify(patch),
       });
       await onRefresh();
     } finally {
@@ -548,15 +581,86 @@ export function DataRoomTab({ project, onRefresh }: DataRoomTabProps) {
         </div>
       </div>
 
-      {/* Documents List */}
+      {/* Portfolio Leases & Operating Bills Ledger (Owner & Property Manager) */}
+      {(leases.length > 0 || bills.length > 0) && (
+        <section className="arch-card rounded-xl p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-mono uppercase tracking-wider text-brass font-medium flex items-center gap-1.5">
+                <Receipt className="w-3.5 h-3.5" />
+                Property Operations · Leases & Operating Bills
+              </p>
+              <h3 className="text-base font-semibold text-ink mt-0.5">
+                {leases.length} Active Lease{leases.length === 1 ? "" : "s"} · {bills.length} Operating Bill{bills.length === 1 ? "" : "s"}
+              </h3>
+            </div>
+            <Link
+              href="/property-manager"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-pine hover:underline"
+            >
+              <Building2 className="w-3.5 h-3.5" />
+              Upload Leases & Bills in Property Manager Hub
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {portfolioRecords.slice(0, 6).map((rec) => (
+              <div
+                key={rec.id}
+                className="p-3.5 rounded-lg bg-canvas border border-hairline flex flex-col justify-between gap-2"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`text-[10px] font-mono uppercase px-1.5 py-0.5 rounded font-medium ${
+                          rec.recordType === "LEASE"
+                            ? "bg-pine-soft text-pine"
+                            : "bg-brass-soft text-brass"
+                        }`}
+                      >
+                        {rec.recordType === "LEASE" ? "Lease" : "Operating Bill"}
+                      </span>
+                      <span className="text-[10px] text-ink-muted">
+                        by {rec.uploadedBy}
+                      </span>
+                    </div>
+                    <p className="text-sm font-semibold text-ink mt-1 truncate">{rec.title}</p>
+                    <p className="text-xs text-ink-secondary">{rec.counterparty}</p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    {rec.amountAnnual && (
+                      <p className="text-sm font-mono font-semibold text-ink">
+                        {formatCurrency(rec.amountAnnual, "CAD", true)}/yr
+                      </p>
+                    )}
+                    {rec.amountMonthly && (
+                      <p className="text-[11px] font-mono text-ink-muted">
+                        {formatCurrency(rec.amountMonthly, "CAD", false)}/mo
+                      </p>
+                    )}
+                  </div>
+                </div>
+                {rec.notes && (
+                  <p className="text-[11px] text-ink-muted line-clamp-1">{rec.notes}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Documents List with Granular Viewing & Sharing Permissions */}
       <div className="space-y-3">
         {filteredDocs.length === 0 ? (
           <div className="arch-card rounded-xl p-8 text-center text-sm text-ink-secondary">
-            No information packages tagged for this discipline yet. Click &ldquo;Add Info / Upload Doc&rdquo; above.
+            No files visible to this discipline under current Owner file permissions.
           </div>
         ) : (
           filteredDocs.map((doc) => {
             const cats = parseJsonArray(doc.relevantCategories);
+            const autoCats = parseJsonArray(doc.autoRoutedTo);
             const isEditing = editingId === doc.id;
             const typeMeta = DOCUMENT_TYPE_MAP[doc.docType as DocumentType];
 
@@ -569,43 +673,29 @@ export function DataRoomTab({ project, onRefresh }: DataRoomTabProps) {
                       <span className="text-[11px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-subtle text-ink-secondary">
                         {typeMeta?.shortLabel ?? doc.docType}
                       </span>
-                      {doc.shareWithInvited ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-pine font-medium">
-                          <Eye className="w-3.5 h-3.5" />
-                          Shared with matched providers
+                      {doc.uploadedByRole === "PROPERTY_MANAGER" && (
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-brass-soft text-brass">
+                          PM Upload
                         </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted">
-                          <EyeOff className="w-3.5 h-3.5" />
-                          Owner-only (hidden from providers)
+                      )}
+                      {autoCats.length > 0 && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded bg-pine-soft text-pine">
+                          <Share2 className="w-3 h-3" />
+                          Auto-routed → {formatCategoryNames(autoCats)}
                         </span>
                       )}
                     </div>
                     <h3 className="text-base font-semibold text-ink">{doc.title}</h3>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => (isEditing ? setEditingId(null) : startEditing(doc))}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium bg-subtle text-ink hover:bg-muted"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
-                      {doc.status === "REQUESTED" ? "Provide Info" : "Edit / Upload"}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyId === doc.id}
-                      onClick={() => toggleShare(doc)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium border border-hairline bg-surface text-ink-secondary hover:text-ink"
-                      title={doc.shareWithInvited ? "Make private" : "Share with providers"}
-                    >
-                      {doc.shareWithInvited ? (
-                        <EyeOff className="w-3.5 h-3.5" />
-                      ) : (
-                        <Eye className="w-3.5 h-3.5" />
-                      )}
-                      <span>{doc.shareWithInvited ? "Hide" : "Share"}</span>
+                      {doc.status === "REQUESTED" ? "Provide Info" : "Edit"}
                     </button>
                     <button
                       type="button"
@@ -676,22 +766,102 @@ export function DataRoomTab({ project, onRefresh }: DataRoomTabProps) {
                   <p className="text-sm text-ink-secondary leading-relaxed">{doc.summaryData}</p>
                 )}
 
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-3 border-t border-hairline text-xs">
+                {/* Per-File Viewing & Sharing Permissions Strip */}
+                <div className="p-3 rounded-lg bg-canvas border border-hairline flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-ink">
+                      <Lock className="w-3 h-3 text-pine" />
+                      Viewing Permission:
+                    </span>
+                    <select
+                      aria-label={`File access permission for ${doc.title}`}
+                      disabled={busyId === doc.id}
+                      value={doc.accessScope || "DISCIPLINE_SCOPED"}
+                      onChange={(e) =>
+                        updateDocPermission(doc.id, { accessScope: e.target.value })
+                      }
+                      className="px-2.5 py-1 text-xs font-medium rounded border border-hairline bg-surface text-ink"
+                    >
+                      {FILE_ACCESS_SCOPE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+
+                    <button
+                      type="button"
+                      disabled={busyId === doc.id}
+                      onClick={() =>
+                        updateDocPermission(doc.id, { allowDownload: !doc.allowDownload })
+                      }
+                      className={`px-2 py-1 rounded text-[11px] font-medium border transition-colors ${
+                        doc.allowDownload
+                          ? "bg-surface border-hairline text-ink hover:border-pine"
+                          : "bg-brass-soft border-[#e4d3b3] text-brass"
+                      }`}
+                    >
+                      {doc.allowDownload ? "Downloads: Allowed" : "View-Only (No Download)"}
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={busyId === doc.id}
+                      onClick={() =>
+                        updateDocPermission(doc.id, {
+                          allowInterPartyForward: !doc.allowInterPartyForward,
+                        })
+                      }
+                      className={`px-2 py-1 rounded text-[11px] font-medium border transition-colors ${
+                        doc.allowInterPartyForward
+                          ? "bg-surface border-hairline text-ink hover:border-pine"
+                          : "bg-subtle border-hairline text-ink-muted"
+                      }`}
+                    >
+                      {doc.allowInterPartyForward ? "Sharing: Allowed" : "No Forwarding"}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2 text-[11px] text-ink-muted">
+                    {doc.accessScope === "OWNER_ONLY" ? (
+                      <span className="inline-flex items-center gap-1 text-ink-muted">
+                        <EyeOff className="w-3.5 h-3.5" />
+                        Private to Owner
+                      </span>
+                    ) : doc.accessScope === "OWNER_AND_PM" ? (
+                      <span className="inline-flex items-center gap-1 text-brass font-medium">
+                        <Eye className="w-3.5 h-3.5" />
+                        Owner & Property Manager
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-pine font-medium">
+                        <Eye className="w-3.5 h-3.5" />
+                        {doc.accessScope === "ALL_PARTIES"
+                          ? "All Connected Parties"
+                          : `${cats.length} Disciplines`}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-hairline/70 text-xs">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] text-ink-muted mr-1">Visible to:</span>
-                    {cats.map((c) => (
-                      <CategoryTag
-                        key={c}
-                        category={
-                          SERVICE_CATEGORIES[c as ServiceCategory] ? c : c
-                        }
-                      />
-                    ))}
+                    {doc.accessScope !== "OWNER_ONLY" && doc.accessScope !== "OWNER_AND_PM" && (
+                      <>
+                        <span className="text-[11px] text-ink-muted mr-1">Shared with:</span>
+                        {cats.map((c) => (
+                          <CategoryTag
+                            key={c}
+                            category={SERVICE_CATEGORIES[c as ServiceCategory] ? c : c}
+                          />
+                        ))}
+                      </>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-3 text-[11px] text-ink-muted shrink-0">
-                    {doc.fileName && (
-                      doc.fileUrl ? (
+                    {doc.fileName &&
+                      (doc.fileUrl ? (
                         <a
                           href={doc.fileUrl}
                           target="_blank"
@@ -706,9 +876,11 @@ export function DataRoomTab({ project, onRefresh }: DataRoomTabProps) {
                           <FileText className="w-3 h-3 text-pine" />
                           {doc.fileName}
                         </span>
-                      )
-                    )}
-                    <span>Updated {formatDate(doc.updatedAt)}</span>
+                      ))}
+                    <span>
+                      {doc.uploadedBy ? `${doc.uploadedBy} · ` : ""}
+                      {formatDate(doc.updatedAt)}
+                    </span>
                   </div>
                 </div>
               </article>
