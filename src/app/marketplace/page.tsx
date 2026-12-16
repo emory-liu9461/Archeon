@@ -488,48 +488,8 @@ function MarketplaceContent() {
         </button>
       </section>
 
-      {/* Simple Role Filter Pill Bar */}
-      <section aria-label="Role filter" className="flex flex-wrap items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => setCategory("ALL")}
-          className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-            category === "ALL"
-              ? "bg-pine text-white border-pine"
-              : "bg-surface text-ink-secondary border-hairline hover:border-border-strong hover:text-ink"
-          }`}
-        >
-          {view === "providers" ? `All Roles (${providers.length})` : `All Open Needs (${openProjectsAll.length})`}
-        </button>
-        {SERVICE_CATEGORY_LIST.map((cat) => {
-          const count =
-            view === "providers"
-              ? providerCountByCategory[cat.value] ?? 0
-              : openProjectCountByCategory[cat.value] ?? 0;
-          if (view === "projects" && count === 0) return null;
-          const active = category === cat.value;
-          return (
-            <button
-              key={cat.value}
-              type="button"
-              onClick={() => setCategory(cat.value)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                active
-                  ? "bg-pine text-white border-pine"
-                  : "bg-surface text-ink-secondary border-hairline hover:border-border-strong hover:text-ink"
-              }`}
-            >
-              {cat.shortLabel}
-              <span className={`ml-1 font-mono text-[11px] ${active ? "text-white/80" : "text-ink-muted"}`}>
-                ({count})
-              </span>
-            </button>
-          );
-        })}
-      </section>
-
-      {/* Search & Secondary Filters */}
-      <section className="arch-card rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* Unified Search & Dropdown Filters */}
+      <section className="arch-card rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="relative">
           <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -538,12 +498,38 @@ function MarketplaceContent() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
               view === "providers"
-                ? "Search firms, city, AACI, CMHC..."
-                : "Search project owner, city, property..."
+                ? "Search firms, city, AACI..."
+                : "Search owner, city, property..."
             }
             className="w-full pl-9 pr-3 py-2 text-sm rounded-md border border-hairline bg-canvas text-ink focus:outline-none focus:border-pine"
           />
         </div>
+
+        <select
+          id="marketplace-role-filter"
+          aria-label={view === "providers" ? "Filter by service provider role" : "Filter by service needed"}
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          className="px-3 py-2 text-sm rounded-md border border-hairline bg-canvas text-ink focus:outline-none focus:border-pine"
+        >
+          <option value="ALL">
+            {view === "providers"
+              ? `All Service Providers (${providers.length})`
+              : `All Open Needs (${openProjectsAll.length})`}
+          </option>
+          {SERVICE_CATEGORY_LIST.map((cat) => {
+            const count =
+              view === "providers"
+                ? providerCountByCategory[cat.value] ?? 0
+                : openProjectCountByCategory[cat.value] ?? 0;
+            if (view === "projects" && count === 0) return null;
+            return (
+              <option key={cat.value} value={cat.value}>
+                {cat.shortLabel} ({count})
+              </option>
+            );
+          })}
+        </select>
 
         <select
           aria-label="Filter by Canadian province"
@@ -581,11 +567,11 @@ function MarketplaceContent() {
             className="px-3 py-2 text-sm rounded-md border border-hairline bg-canvas text-ink focus:outline-none focus:border-pine"
           >
             <option value="ALL">All Availability</option>
-            <option value="AVAILABLE">Available Immediately Only</option>
+            <option value="AVAILABLE">Available Now</option>
           </select>
         ) : (
           <div className="flex items-center justify-between px-3 py-2 rounded-md bg-canvas border border-hairline text-xs text-ink-secondary">
-            <span>Open roles matching filters:</span>
+            <span>Open roles:</span>
             <strong className="font-mono text-pine">
               {filteredProjects.reduce((sum, p) => sum + p.openRequirements.length, 0)}
             </strong>
