@@ -3,9 +3,11 @@ import {
   ArrowRight,
   Building2,
   Calendar,
+  CheckSquare,
   EyeOff,
   FileText,
   KeyRound,
+  ListChecks,
   MapPin,
   Network,
   Plus,
@@ -36,9 +38,20 @@ export default async function HomePage() {
             invitations: { select: { id: true, status: true, providerId: true } },
           },
         },
-        milestones: { select: { id: true, status: true } },
-        portfolioRecords: { select: { id: true, recordType: true, amountAnnual: true } },
-        interPartyRequests: { select: { id: true, requestType: true, status: true } },
+        milestones: {
+          orderBy: { dueDate: "asc" },
+          select: { id: true, title: true, status: true, dueDate: true },
+        },
+        documents: {
+          select: { id: true, title: true, status: true },
+        },
+        portfolioRecords: {
+          select: { id: true, recordType: true, status: true, title: true, amountAnnual: true },
+        },
+        interPartyRequests: {
+          orderBy: { createdAt: "desc" },
+          select: { id: true, requestType: true, status: true, subject: true },
+        },
       },
     }),
     prisma.provider.count(),
@@ -46,15 +59,87 @@ export default async function HomePage() {
 
   const totalVolume = projects.reduce((sum, p) => sum + p.purchasePrice, 0);
   const totalNoi = projects.reduce((sum, p) => sum + (p.inPlaceNoi ?? 0), 0);
-  const totalLeases = projects.reduce(
-    (sum, p) => sum + p.portfolioRecords.filter((r) => r.recordType === "LEASE").length,
+
+  // Live Tasks across all properties
+  const openPeerRequests = projects.reduce(
+    (sum, p) => sum + p.interPartyRequests.filter((r) => r.status !== "FULFILLED").length,
     0
   );
-  const totalBills = projects.reduce(
-    (sum, p) => sum + p.portfolioRecords.filter((r) => r.recordType === "OPERATING_BILL").length,
+  const pendingDocs = projects.reduce(
+    (sum, p) => sum + p.documents.filter((d) => d.status === "REQUESTED").length,
     0
   );
-  const totalHandoffs = projects.reduce((sum, p) => sum + p.interPartyRequests.length, 0);
+  const dueBills = projects.reduce(
+    (sum, p) =>
+      sum +
+      p.portfolioRecords.filter((r) => r.recordType === "OPERATING_BILL" && r.status === "DUE")
+        .length,
+    0
+  );
+  const openMilestones = projects.reduce(
+    (sum, p) => sum + p.milestones.filter((m) => m.status !== "COMPLETED").length,
+    0
+  );
+  const totalOpenTasks = openPeerRequests + pendingDocs + dueBills + openMilestones;
+
+  // Build prioritized clickable Next Steps across the portfolio
+  const nextSteps: { label: string; meta: string; href: string }[] = [];
+
+  for (const p of projects) {
+    const reviewBids = p.requirements.reduce(
+      (sum, r) =>
+        sum + r.bids.filter((b) => b.status === "SUBMITTED" || b.status === "SHORTLISTED").length,
+      0
+    );
+    if (reviewBids > 0 && nextSteps.length < 2) {
+      nextSteps.push({
+        label: `Review ${reviewBids} active bid${reviewBids === 1 ? "" : "s"}`,
+        meta: p.name.split("—")[0].trim(),
+        href: `/projects/${p.id}?tab=bids`,
+      });
+    }
+  }
+
+  if (nextSteps.length < 2) {
+    for (const p of projects) {
+      const openReq = p.interPartyRequests.find((r) => r.status !== "FULFILLED");
+      if (openReq && nextSteps.length < 2) {
+        nextSteps.push({
+          label: openReq.subject.replace(/^Request:\s*/i, ""),
+          meta: p.name.split("—")[0].trim(),
+          href: `/projects/${p.id}?tab=interparty`,
+        });
+      }
+    }
+  }
+
+  if (nextSteps.length < 2) {
+    const upcomingMs = projects
+      .flatMap((p) =>
+        p.milestones
+          .filter((m) => m.status !== "COMPLETED")
+          .map((m) => ({ ...m, projectId: p.id, projectName: p.name.split("—")[0].trim() }))
+      )
+      .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime());
+
+    for (const ms of upcomingMs) {
+      if (nextSteps.length >= 2) break;
+      const d = daysUntil(ms.dueDate);
+      nextSteps.push({
+        label: ms.title,
+        meta: `${ms.projectName} · ${d > 0 ? `due in ${d}d` : formatDate(ms.dueDate)}`,
+        href: `/projects/${ms.projectId}?tab=closing`,
+      });
+    }
+  }
+
+  const firstTaskProject =
+    projects.find(
+      (p) =>
+        p.interPartyRequests.some((r) => r.status !== "FULFILLED") ||
+        p.documents.some((d) => d.status === "REQUESTED") ||
+        p.milestones.some((m) => m.status !== "COMPLETED")
+    ) ?? projects[0];
 
   const dealTypeMap = Object.fromEntries(DEAL_TYPES.map((d) => [d.value, d.shortLabel]));
   const assetClassMap = Object.fromEntries(ASSET_CLASSES.map((a) => [a.value, a.label]));
@@ -106,8 +191,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Portfolio-First Metrics Strip */}
-      <section aria-label="Portfolio overview" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Portfolio-First Metrics Strip: Value, NOI, Tasks & Next Steps */}
+      <section aria-label="Portfolio overview" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="arch-card rounded-lg p-5">
           <p className="text-xs uppercase tracking-wider text-ink-muted font-medium">
             Portfolio Asset Value
@@ -132,31 +217,60 @@ export default async function HomePage() {
           </p>
         </div>
 
-        <div className="arch-card rounded-lg p-5">
-          <p className="text-xs uppercase tracking-wider text-ink-muted font-medium">
-            Leases & Operating Bills
-          </p>
-          <p className="mt-2 text-2xl sm:text-3xl font-semibold font-mono tabular-nums text-ink">
-            {totalLeases}
-            <span className="text-base text-ink-muted font-normal"> leases · </span>
-            {totalBills}
-            <span className="text-base text-ink-muted font-normal"> bills</span>
-          </p>
-          <p className="mt-1 text-xs text-ink-secondary">
-            Managed with Property Manager uploads
-          </p>
+        {/* Tasks Card */}
+        <div className="arch-card rounded-lg p-5 flex flex-col justify-between gap-2">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-ink-muted font-medium flex items-center gap-1.5">
+              <CheckSquare className="w-3.5 h-3.5 text-brass" />
+              Open Tasks
+            </p>
+            <p className="mt-2 text-2xl sm:text-3xl font-semibold font-mono tabular-nums text-ink">
+              {totalOpenTasks}
+            </p>
+          </div>
+          <div className="space-y-1">
+            <p className="text-xs text-ink-secondary">
+              {openPeerRequests} peer requests · {pendingDocs} pending docs · {dueBills} bills due
+            </p>
+            {firstTaskProject && (
+              <Link
+                href={`/projects/${firstTaskProject.id}?tab=closing`}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-pine hover:underline"
+              >
+                View closing tasks
+                <ArrowRight className="w-3 h-3" />
+              </Link>
+            )}
+          </div>
         </div>
 
-        <div className="arch-card rounded-lg p-5">
-          <p className="text-xs uppercase tracking-wider text-ink-muted font-medium">
-            Inter-Party Handoffs
+        {/* Next Steps Card */}
+        <div className="arch-card rounded-lg p-5 flex flex-col justify-between gap-2.5">
+          <p className="text-xs uppercase tracking-wider text-ink-muted font-medium flex items-center gap-1.5">
+            <ListChecks className="w-3.5 h-3.5 text-pine" />
+            Next Steps
           </p>
-          <p className="mt-2 text-2xl sm:text-3xl font-semibold font-mono tabular-nums text-brass">
-            {totalHandoffs}
-          </p>
-          <p className="mt-1 text-xs text-ink-secondary">
-            Auto-routed reports & peer requests ({providerCount} firms)
-          </p>
+          {nextSteps.length === 0 ? (
+            <p className="text-xs text-ink-secondary">All active deal actions are up to date.</p>
+          ) : (
+            <div className="space-y-2">
+              {nextSteps.map((step, idx) => (
+                <Link
+                  key={`${step.href}-${idx}`}
+                  href={step.href}
+                  className="group flex items-start justify-between gap-2 text-xs leading-snug"
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold text-ink group-hover:text-pine truncate">
+                      {step.label}
+                    </p>
+                    <p className="text-[11px] text-ink-muted truncate">{step.meta}</p>
+                  </div>
+                  <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-pine shrink-0 mt-0.5" />
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
