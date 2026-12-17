@@ -283,13 +283,22 @@ export default async function HomePage() {
               Open any property to manage leases & bills, control party privacy and file permissions, or coordinate your connected deal team.
             </p>
           </div>
-          <Link
-            href="/marketplace"
-            className="hidden sm:inline-flex items-center gap-1.5 text-sm font-medium text-pine hover:underline"
-          >
-            Browse Canadian Providers ({providerCount})
-            <ArrowRight className="w-4 h-4" />
-          </Link>
+          <div className="hidden sm:flex items-center gap-4 shrink-0">
+            <Link
+              href="/guarantors"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary hover:text-pine hover:underline"
+            >
+              Guarantor Profiles
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              href="/marketplace"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-pine hover:underline"
+            >
+              Browse Canadian Providers ({providerCount})
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

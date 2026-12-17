@@ -6,7 +6,6 @@ import {
   Building2,
   Briefcase,
   Compass,
-  Landmark,
   LogIn,
   LogOut,
   Plus,
@@ -20,19 +19,16 @@ const NAV_ITEMS = [
     href: "/",
     label: "Owner Portfolio",
     icon: Building2,
-    match: (p: string) => p === "/" || (p.startsWith("/projects") && p !== "/projects/new"),
+    match: (p: string) =>
+      p === "/" ||
+      p.startsWith("/guarantors") ||
+      (p.startsWith("/projects") && p !== "/projects/new"),
   },
   {
     href: "/consultants",
     label: "Consultants",
     icon: Users,
     match: (p: string) => p.startsWith("/consultants"),
-  },
-  {
-    href: "/guarantors",
-    label: "Guarantors",
-    icon: Landmark,
-    match: (p: string) => p.startsWith("/guarantors"),
   },
   {
     href: "/marketplace",
