@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -10,7 +10,6 @@ import {
   CheckCircle2,
   Compass,
   FolderLock,
-  FolderTree,
   MapPin,
   Network,
   Scale,
@@ -46,7 +45,7 @@ interface ProjectWorkspaceClientProps {
   initialMatches: Record<string, SerializedMatchResult[]>;
 }
 
-type WorkspaceTab = "stats" | "dataroom" | "explorer" | "interparty" | "matching" | "bids" | "closing";
+type WorkspaceTab = "stats" | "dataroom" | "interparty" | "matching" | "bids" | "closing";
 
 const PROJECT_STAGES = ["SOURCING", "DILIGENCE", "CLOSING", "CLOSED"] as const;
 
@@ -59,8 +58,8 @@ export function ProjectWorkspaceClient({
   const defaultTab: WorkspaceTab =
     initialTabParam === "consultants"
       ? "closing"
-      : initialTabParam === "files" || initialTabParam === "explorer"
-        ? "explorer"
+      : initialTabParam === "files" || initialTabParam === "explorer" || initialTabParam === "vault"
+        ? "dataroom"
         : initialTabParam === "stats" ||
             initialTabParam === "bids" ||
             initialTabParam === "closing" ||
@@ -92,6 +91,18 @@ export function ProjectWorkspaceClient({
   const clearExternalPackagePrefill = useCallback(() => {
     setExternalPackagePrefill(null);
   }, []);
+
+  // The Vault sits below the Data Room structure — when another tab routes the
+  // user into it (upload, edit, package prefill), scroll it into view.
+  useEffect(() => {
+    if (activeTab !== "dataroom" || (!dataRoomIntent && !externalPackagePrefill)) return;
+    const t = window.setTimeout(() => {
+      document
+        .getElementById("vault-workspace")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
+    return () => window.clearTimeout(t);
+  }, [activeTab, dataRoomIntent, externalPackagePrefill]);
 
   const refreshProject = useCallback(async () => {
     const res = await fetch(`/api/projects/${project.id}`, { cache: "no-store" });
@@ -397,37 +408,13 @@ export function ProjectWorkspaceClient({
           }`}
         >
           <FolderLock className="w-4 h-4" />
-          <span>Portfolio Vault & Files</span>
+          <span>Data Room &amp; Vault</span>
           <span
             className={`font-mono text-xs px-1.5 py-0.5 rounded ${
-              activeTab === "dataroom" ? "bg-white/20 text-white" : "bg-subtle text-ink-secondary"
+              activeTab === "dataroom" ? "bg-white/20 text-white" : "bg-pine-soft text-pine"
             }`}
           >
-            {project.documents?.filter((d) => d.status !== "REQUESTED").length ?? 0}/
-            {project.documents?.length ?? 0}
-          </span>
-        </button>
-
-        <button
-          id="tab-explorer"
-          role="tab"
-          aria-selected={activeTab === "explorer"}
-          type="button"
-          onClick={() => setActiveTab("explorer")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
-            activeTab === "explorer"
-              ? "bg-pine text-white shadow-xs"
-              : "bg-surface text-ink-secondary border border-hairline hover:text-ink"
-          }`}
-        >
-          <FolderTree className="w-4 h-4" />
-          <span>Data Room & Export</span>
-          <span
-            className={`font-mono text-xs px-1.5 py-0.5 rounded ${
-              activeTab === "explorer" ? "bg-white/20 text-white" : "bg-pine-soft text-pine"
-            }`}
-          >
-            {totalDataRoomFiles}
+            {totalDataRoomFiles} files
           </span>
         </button>
 
@@ -552,24 +539,41 @@ export function ProjectWorkspaceClient({
         )}
 
         {activeTab === "dataroom" && (
-          <DataRoomTab
-            project={project}
-            onRefresh={refreshProject}
-            initialDiscipline={dataRoomIntent?.category}
-            prefillDocType={dataRoomIntent?.docType ?? null}
-            editDocId={dataRoomIntent?.editDocId ?? null}
-            onConsumeIntent={clearDataRoomIntent}
-            externalPackagePrefill={externalPackagePrefill}
-            onConsumeExternalPrefill={clearExternalPackagePrefill}
-          />
-        )}
+          <div className="space-y-8">
+            {/* Top: Data Room folder structure, files & export */}
+            <div id="dataroom-structure">
+              <DataRoomExplorerTab
+                project={project}
+                onRefresh={refreshProject}
+                onOpenVaultUpload={() =>
+                  document
+                    .getElementById("vault-workspace")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                }
+              />
+            </div>
 
-        {activeTab === "explorer" && (
-          <DataRoomExplorerTab
-            project={project}
-            onRefresh={refreshProject}
-            onOpenVaultUpload={() => setActiveTab("dataroom")}
-          />
+            {/* Bottom: Vault uploads, checklists, requests & sharing */}
+            <div id="vault-workspace" className="scroll-mt-4 space-y-4">
+              <div className="flex items-center gap-3">
+                <FolderLock className="w-4 h-4 text-pine" />
+                <span className="font-mono text-[11px] uppercase tracking-wider text-pine font-medium">
+                  Vault · Uploads, Checklists, Requests &amp; Sharing
+                </span>
+                <div className="flex-1 h-px bg-hairline" />
+              </div>
+              <DataRoomTab
+                project={project}
+                onRefresh={refreshProject}
+                initialDiscipline={dataRoomIntent?.category}
+                prefillDocType={dataRoomIntent?.docType ?? null}
+                editDocId={dataRoomIntent?.editDocId ?? null}
+                onConsumeIntent={clearDataRoomIntent}
+                externalPackagePrefill={externalPackagePrefill}
+                onConsumeExternalPrefill={clearExternalPackagePrefill}
+              />
+            </div>
+          </div>
         )}
 
         {activeTab === "interparty" && (
