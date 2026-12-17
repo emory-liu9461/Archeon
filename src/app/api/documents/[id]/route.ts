@@ -64,19 +64,92 @@ export async function PATCH(
       }
 
       const file = formData.get("file");
+      const changeNoteRaw = formData.get("changeNote");
       if (file && file instanceof File && file.size > 0) {
+        const existingVersions = await prisma.documentVersion.findMany({
+          where: { documentId: existing.id },
+          orderBy: { versionNumber: "desc" },
+        });
+        // Preserve v1 snapshot if not yet stored and document already had content
+        if (existingVersions.length === 0 && existing.status !== "REQUESTED") {
+          await prisma.documentVersion.create({
+            data: {
+              documentId: existing.id,
+              versionNumber: existing.versionNumber || 1,
+              fileName: existing.fileName,
+              fileUrl: existing.fileUrl,
+              summaryData: existing.summaryData,
+              changeNote: existing.latestChangeNote || "Initial version",
+              uploadedBy: existing.uploadedBy,
+              uploadedByRole: existing.uploadedByRole,
+              createdAt: existing.createdAt,
+            },
+          });
+        }
+
+        const nextVer =
+          existing.status === "REQUESTED"
+            ? 1
+            : Math.max(existing.versionNumber || 1, existingVersions[0]?.versionNumber ?? 1) + 1;
+
         const bytes = await file.arrayBuffer();
         const buffer = Buffer.from(bytes);
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-        const uniqueName = `${Date.now()}-${safeName}`;
+        const uniqueName = `${Date.now()}-v${nextVer}-${safeName}`;
         const uploadDir = path.join(process.cwd(), "public", "uploads", existing.projectId);
         await mkdir(uploadDir, { recursive: true });
         await writeFile(path.join(uploadDir, uniqueName), buffer);
         updateData.fileName = file.name;
         updateData.fileUrl = `/uploads/${existing.projectId}/${uniqueName}`;
-        if (!updateData.status) {
-          updateData.status = "PROVIDED";
+        updateData.versionNumber = nextVer;
+        const noteText =
+          typeof changeNoteRaw === "string" && changeNoteRaw.trim()
+            ? changeNoteRaw.trim()
+            : nextVer === 1
+              ? "Initial upload (v1)"
+              : `Updated file (v${nextVer})`;
+        updateData.latestChangeNote = noteText;
+        if (!updateData.status || updateData.status === "REQUESTED") {
+          updateData.status = "VERIFIED";
         }
+
+        await prisma.documentVersion.upsert({
+          where: {
+            documentId_versionNumber: {
+              documentId: existing.id,
+              versionNumber: nextVer,
+            },
+          },
+          update: {
+            fileName: file.name,
+            fileUrl: `/uploads/${existing.projectId}/${uniqueName}`,
+            summaryData:
+              typeof updateData.summaryData === "string"
+                ? updateData.summaryData
+                : existing.summaryData,
+            changeNote: noteText,
+            uploadedBy:
+              typeof updateData.uploadedBy === "string"
+                ? updateData.uploadedBy
+                : existing.uploadedBy,
+          },
+          create: {
+            documentId: existing.id,
+            versionNumber: nextVer,
+            fileName: file.name,
+            fileUrl: `/uploads/${existing.projectId}/${uniqueName}`,
+            summaryData:
+              typeof updateData.summaryData === "string"
+                ? updateData.summaryData
+                : existing.summaryData,
+            changeNote: noteText,
+            uploadedBy:
+              typeof updateData.uploadedBy === "string"
+                ? updateData.uploadedBy
+                : existing.uploadedBy,
+            uploadedByRole: existing.uploadedByRole,
+          },
+        });
       }
     } else {
       const body = await req.json();

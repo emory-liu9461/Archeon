@@ -16,6 +16,11 @@ export async function GET(
             ownerUser: { select: { email: true } },
             documents: {
               orderBy: { createdAt: "desc" },
+              include: {
+                versions: {
+                  orderBy: { versionNumber: "desc" },
+                },
+              },
             },
             projectGuarantors: {
               include: { guarantor: true },

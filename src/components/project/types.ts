@@ -126,8 +126,24 @@ export interface SerializedProjectDocument {
   uploadedByRole: string;
   sourceCategory: string | null;
   autoRoutedTo: string;
+  versionNumber?: number;
+  latestChangeNote?: string | null;
+  versions?: SerializedDocumentVersion[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface SerializedDocumentVersion {
+  id: string;
+  documentId: string;
+  versionNumber: number;
+  fileName: string | null;
+  fileUrl: string | null;
+  summaryData: string;
+  changeNote: string | null;
+  uploadedBy: string | null;
+  uploadedByRole: string;
+  createdAt: string;
 }
 
 export interface SerializedInterPartyRequest {

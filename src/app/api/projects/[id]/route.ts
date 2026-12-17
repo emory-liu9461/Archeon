@@ -32,6 +32,11 @@ export async function GET(
         },
         documents: {
           orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+          include: {
+            versions: {
+              orderBy: { versionNumber: "desc" },
+            },
+          },
         },
         interPartyRequests: {
           orderBy: { createdAt: "desc" },

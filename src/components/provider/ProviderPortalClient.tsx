@@ -1896,6 +1896,10 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
                     const renderSharedDocCard = (doc: SerializedProjectDocument) => {
                       const typeMeta = DOCUMENT_TYPE_MAP[doc.docType as DocumentType];
                       const autoCats = parseJsonArray(doc.autoRoutedTo);
+                      const currentVersion = doc.versionNumber ?? 1;
+                      const priorVersions = (doc.versions ?? []).filter(
+                        (v) => v.versionNumber !== currentVersion
+                      );
                       const producerCat =
                         doc.sourceCategory ||
                         SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES[doc.docType as DocumentType] ||
@@ -1919,6 +1923,9 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
                               <span className="text-[10px] font-mono uppercase tracking-wider text-pine font-medium">
                                 {typeMeta?.shortLabel ?? doc.docType}
                               </span>
+                              <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-pine-soft text-pine">
+                                v{currentVersion}
+                              </span>
                               <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-subtle text-ink-secondary">
                                 From {producerLabel}
                               </span>
@@ -1933,6 +1940,14 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
                             </div>
                           </div>
                           <p className="text-xs font-semibold text-ink">{doc.title}</p>
+                          {doc.latestChangeNote && (
+                            <p className="text-[11px] text-ink-muted">
+                              <span className="font-mono text-pine font-medium">
+                                v{currentVersion}:
+                              </span>{" "}
+                              {doc.latestChangeNote}
+                            </p>
+                          )}
                           <p className="text-[11px] text-ink-secondary leading-relaxed">
                             {doc.summaryData}
                           </p>
@@ -1960,6 +1975,38 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
                                 </span>
                               )}
                             </div>
+                          )}
+                          {priorVersions.length > 0 && (
+                            <details className="pt-1.5 border-t border-hairline/60 text-[11px]">
+                              <summary className="cursor-pointer font-medium text-ink-muted hover:text-pine">
+                                Prior versions ({priorVersions.length})
+                              </summary>
+                              <div className="mt-1.5 space-y-1 pl-2 border-l border-hairline">
+                                {priorVersions.map((ver) => (
+                                  <div
+                                    key={ver.id}
+                                    className="flex flex-wrap items-center justify-between gap-2"
+                                  >
+                                    <span className="text-ink-secondary">
+                                      <span className="font-mono font-semibold text-ink">
+                                        v{ver.versionNumber}
+                                      </span>{" "}
+                                      · {ver.changeNote || "Earlier version"} ({formatDate(ver.createdAt)})
+                                    </span>
+                                    {ver.fileUrl && doc.allowDownload !== false && (
+                                      <a
+                                        href={ver.fileUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="font-mono text-pine hover:underline"
+                                      >
+                                        {ver.fileName || "Download"}
+                                      </a>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </details>
                           )}
                         </div>
                       );

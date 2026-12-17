@@ -74,6 +74,11 @@ export async function GET(
           include: {
             documents: {
               orderBy: [{ status: "desc" }, { createdAt: "desc" }],
+              include: {
+                versions: {
+                  orderBy: { versionNumber: "desc" },
+                },
+              },
             },
             milestones: {
               orderBy: { dueDate: "asc" },

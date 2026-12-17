@@ -420,20 +420,35 @@ export function ExternalSharePortalClient({ token }: { token: string }) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {sharedDocuments.map((doc) => {
               const meta = DOCUMENT_TYPE_MAP[doc.docType as DocumentType];
+              const currentVersion = doc.versionNumber ?? 1;
+              const priorVersions = (doc.versions ?? []).filter(
+                (v) => v.versionNumber !== currentVersion
+              );
               return (
                 <div
                   key={doc.id}
                   className="p-4 rounded-lg bg-canvas border border-hairline space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-subtle text-ink-secondary">
-                      {meta?.shortLabel ?? doc.docType}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-subtle text-ink-secondary">
+                        {meta?.shortLabel ?? doc.docType}
+                      </span>
+                      <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-pine-soft text-pine">
+                        v{currentVersion}
+                      </span>
+                    </div>
                     <span className="text-[10px] font-mono text-pine font-semibold">
                       {doc.status}
                     </span>
                   </div>
                   <p className="text-sm font-semibold text-ink">{doc.title}</p>
+                  {doc.latestChangeNote && (
+                    <p className="text-[11px] text-ink-muted">
+                      <span className="font-mono font-medium text-pine">v{currentVersion}:</span>{" "}
+                      {doc.latestChangeNote}
+                    </p>
+                  )}
                   <p className="text-xs text-ink-secondary leading-relaxed">{doc.summaryData}</p>
                   <div className="pt-1 flex items-center justify-between gap-2 text-[11px]">
                     {doc.fileName ? (
@@ -463,6 +478,38 @@ export function ExternalSharePortalClient({ token }: { token: string }) {
                     )}
                     <span className="text-ink-muted">{formatDate(doc.updatedAt)}</span>
                   </div>
+                  {priorVersions.length > 0 && (
+                    <details className="pt-1.5 border-t border-hairline/60 text-[11px]">
+                      <summary className="cursor-pointer font-medium text-ink-muted hover:text-pine">
+                        Prior versions ({priorVersions.length})
+                      </summary>
+                      <div className="mt-1.5 space-y-1 pl-2 border-l border-hairline">
+                        {priorVersions.map((ver) => (
+                          <div
+                            key={ver.id}
+                            className="flex flex-wrap items-center justify-between gap-2"
+                          >
+                            <span className="text-ink-secondary">
+                              <span className="font-mono font-semibold text-ink">
+                                v{ver.versionNumber}
+                              </span>{" "}
+                              · {ver.changeNote || "Earlier version"} ({formatDate(ver.createdAt)})
+                            </span>
+                            {ver.fileUrl && doc.allowDownload !== false && (
+                              <a
+                                href={ver.fileUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="font-mono text-pine hover:underline"
+                              >
+                                {ver.fileName || "Download"}
+                              </a>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  )}
                 </div>
               );
             })}

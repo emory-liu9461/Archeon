@@ -268,9 +268,29 @@ model ProjectDocument {
   uploadedBy             String?
   uploadedByRole         String   @default("PROJECT_OWNER") // PROJECT_OWNER | PROPERTY_MANAGER | SERVICE_PROVIDER
   sourceCategory         String?  // ServiceCategory of provider who posted the deliverable, if applicable
-  autoRoutedTo           String   @default("[]") // JSON array of ServiceCategory codes auto-notified
-  createdAt              DateTime @default(now())
-  updatedAt              DateTime @updatedAt
+  autoRoutedTo           String            @default("[]") // JSON array of ServiceCategory codes auto-notified
+  versionNumber          Int               @default(1)
+  latestChangeNote       String?
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+
+  versions               DocumentVersion[]
+}
+
+model DocumentVersion {
+  id             String          @id @default(cuid())
+  documentId     String
+  document       ProjectDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  versionNumber  Int
+  fileName       String?
+  fileUrl        String?
+  summaryData    String
+  changeNote     String?
+  uploadedBy     String?
+  uploadedByRole String          @default("PROJECT_OWNER")
+  createdAt      DateTime        @default(now())
+
+  @@unique([documentId, versionNumber])
 }
 
 model InterPartyRequest {

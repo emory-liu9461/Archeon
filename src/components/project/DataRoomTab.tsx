@@ -12,10 +12,12 @@ import {
   EyeOff,
   FileText,
   FolderLock,
+  History,
   Landmark,
   Lock,
   Plus,
   Receipt,
+  RotateCcw,
   Share2,
   ShieldCheck,
   Trash2,
@@ -145,7 +147,7 @@ export function DataRoomTab({
     project.defaultFileAccess || "DISCIPLINE_SCOPED"
   );
   const [allowDownload, setAllowDownload] = useState(true);
-  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadFiles, setUploadFiles] = useState<File[]>([]);
   const [parsedBanner, setParsedBanner] = useState<string | null>(null);
   const [savingNew, setSavingNew] = useState(false);
 
@@ -156,6 +158,16 @@ export function DataRoomTab({
   const [editFile, setEditFile] = useState<File | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  // Document version control state (v2, v3, ... + history drawer + non-destructive restore)
+  const [versioningDocId, setVersioningDocId] = useState<string | null>(null);
+  const [newVersionFile, setNewVersionFile] = useState<File | null>(null);
+  const [newVersionNote, setNewVersionNote] = useState("");
+  const [newVersionSummary, setNewVersionSummary] = useState("");
+  const [uploadingVersion, setUploadingVersion] = useState(false);
+  const [versionError, setVersionError] = useState<string | null>(null);
+  const [expandedHistoryDocId, setExpandedHistoryDocId] = useState<string | null>(null);
+  const [restoringVersionId, setRestoringVersionId] = useState<string | null>(null);
 
   const docs = useMemo(() => project.documents ?? [], [project.documents]);
 
@@ -326,33 +338,62 @@ export function DataRoomTab({
     );
   }
 
-  async function handleFileSelected(file: File | null) {
-    setUploadFile(file);
-    setParsedBanner(null);
-    if (!file) return;
+  async function handleFilesSelected(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+    const incoming = Array.from(fileList);
+    setUploadFiles((prev) => {
+      const existingKeys = new Set(prev.map((f) => `${f.name}:${f.size}`));
+      const merged = [...prev];
+      for (const f of incoming) {
+        const key = `${f.name}:${f.size}`;
+        if (!existingKeys.has(key)) {
+          existingKeys.add(key);
+          merged.push(f);
+        }
+      }
+      return merged;
+    });
 
-    if (/\.(csv|tsv|txt|json)$/i.test(file.name)) {
-      const text = await file.text();
-      const extracted = parseProjectDocumentText(file.name, text);
+    // Auto-fill summary from first structured text/CSV file if summary is currently empty
+    const firstStructured = incoming.find((f) => /\.(csv|tsv|txt|json)$/i.test(f.name));
+    if (firstStructured && !summaryData.trim()) {
+      const text = await firstStructured.text();
+      const extracted = parseProjectDocumentText(firstStructured.name, text);
       if (extracted.generatedSummary) {
         setSummaryData(extracted.generatedSummary);
         setParsedBanner(
-          `Auto-filled summary from ${file.name}. To update Project Profile statistics separately, use the Project Statistics tab.`
+          `Auto-filled summary from ${firstStructured.name}. To update Project Profile statistics separately, use the Project Statistics tab.`
         );
       }
     }
   }
 
+  function removeSelectedFile(idx: number) {
+    setUploadFiles((prev) => prev.filter((_, i) => i !== idx));
+  }
+
   async function handleCreateDoc(e: React.FormEvent) {
     e.preventDefault();
-    if (!summaryData.trim()) return;
+    if (!summaryData.trim() && uploadFiles.length === 0) return;
     setSavingNew(true);
     try {
       const fd = new FormData();
+      const meta = DOCUMENT_TYPE_MAP[docType];
+      const baseTitle = title.trim() || meta?.label || "Project Information Package";
+      const hasExistingUploadedInCategory = docs.some(
+        (d) => d.docType === docType && d.status !== "REQUESTED"
+      );
+
       fd.append("docType", docType);
-      fd.append("title", title.trim() || DOCUMENT_TYPE_MAP[docType].label);
-      fd.append("status", uploadFile ? "VERIFIED" : "PROVIDED");
-      fd.append("summaryData", summaryData.trim());
+      fd.append("title", baseTitle);
+      fd.append("status", uploadFiles.length > 0 ? "VERIFIED" : "PROVIDED");
+      fd.append(
+        "summaryData",
+        summaryData.trim() ||
+          (uploadFiles.length === 1
+            ? `Uploaded ${uploadFiles[0].name} to ${meta?.shortLabel ?? docType}.`
+            : `Uploaded ${uploadFiles.length} files to ${meta?.shortLabel ?? docType}.`)
+      );
       fd.append("relevantCategories", JSON.stringify(selectedCategories));
       fd.append(
         "shareWithInvited",
@@ -362,8 +403,11 @@ export function DataRoomTab({
       fd.append("allowDownload", String(allowDownload));
       fd.append("uploadedBy", project.sponsorContact);
       fd.append("uploadedByRole", "PROJECT_OWNER");
-      if (uploadFile) {
-        fd.append("file", uploadFile);
+      if (hasExistingUploadedInCategory || uploadFiles.length > 1) {
+        fd.append("alwaysCreateNew", "true");
+      }
+      for (const file of uploadFiles) {
+        fd.append("files", file);
       }
 
       const res = await fetch(`/api/projects/${project.id}/documents`, {
@@ -373,7 +417,7 @@ export function DataRoomTab({
       if (res.ok) {
         setShowAddForm(false);
         setSummaryData("");
-        setUploadFile(null);
+        setUploadFiles([]);
         setParsedBanner(null);
         await onRefresh();
       }
@@ -383,10 +427,78 @@ export function DataRoomTab({
   }
 
   function startEditing(doc: SerializedProjectDocument) {
+    setVersioningDocId(null);
     setEditingId(doc.id);
     setEditSummary(doc.summaryData);
     setEditStatus(doc.status === "REQUESTED" ? "PROVIDED" : doc.status);
     setEditFile(null);
+  }
+
+  function openNewVersionForm(doc: SerializedProjectDocument) {
+    if (versioningDocId === doc.id) {
+      setVersioningDocId(null);
+      return;
+    }
+    setEditingId(null);
+    setVersioningDocId(doc.id);
+    setNewVersionFile(null);
+    setNewVersionNote("");
+    setNewVersionSummary(doc.summaryData);
+    setVersionError(null);
+  }
+
+  async function handleUploadNewVersion(doc: SerializedProjectDocument) {
+    if (!newVersionFile && !newVersionNote.trim() && newVersionSummary.trim() === doc.summaryData) {
+      setVersionError("Attach a revised file or enter a change note / updated summary.");
+      return;
+    }
+    setUploadingVersion(true);
+    setVersionError(null);
+    try {
+      const fd = new FormData();
+      if (newVersionFile) fd.append("file", newVersionFile);
+      if (newVersionNote.trim()) fd.append("changeNote", newVersionNote.trim());
+      if (newVersionSummary.trim()) fd.append("summaryData", newVersionSummary.trim());
+      fd.append("uploadedBy", project.sponsorContact);
+      fd.append("uploadedByRole", "PROJECT_OWNER");
+
+      const res = await fetch(`/api/documents/${doc.id}/versions`, {
+        method: "POST",
+        body: fd,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setVersionError(err.error || "Failed to publish new version.");
+        return;
+      }
+      setVersioningDocId(null);
+      setNewVersionFile(null);
+      setNewVersionNote("");
+      setNewVersionSummary("");
+      setExpandedHistoryDocId(doc.id);
+      await onRefresh();
+    } finally {
+      setUploadingVersion(false);
+    }
+  }
+
+  async function handleRestoreVersion(docId: string, versionId: string) {
+    setRestoringVersionId(versionId);
+    try {
+      const res = await fetch(`/api/documents/${docId}/versions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          restoreVersionId: versionId,
+          uploadedBy: project.sponsorContact,
+        }),
+      });
+      if (res.ok) {
+        await onRefresh();
+      }
+    } finally {
+      setRestoringVersionId(null);
+    }
   }
 
   async function handleSaveEdit(docId: string) {
@@ -511,24 +623,43 @@ export function DataRoomTab({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-ink-secondary mb-1">
-                Information Package Type
+                Information Package Category
               </label>
               <select
                 value={docType}
                 onChange={(e) => handleSelectDocType(e.target.value as DocumentType)}
                 className="w-full px-3 py-2 text-sm rounded-md border border-hairline bg-canvas text-ink"
               >
-                {DOCUMENT_TYPE_CATALOG.map((item) => (
-                  <option key={item.type} value={item.type}>
-                    {item.label}
-                  </option>
-                ))}
+                {DOCUMENT_TYPE_CATALOG.map((item) => {
+                  const countInCat = docs.filter(
+                    (d) => d.docType === item.type && d.status !== "REQUESTED"
+                  ).length;
+                  return (
+                    <option key={item.type} value={item.type}>
+                      {item.label}
+                      {countInCat > 0 ? ` (${countInCat} existing)` : ""}
+                    </option>
+                  );
+                })}
               </select>
+              {(() => {
+                const existingCount = docs.filter(
+                  (d) => d.docType === docType && d.status !== "REQUESTED"
+                ).length;
+                if (existingCount === 0) return null;
+                return (
+                  <p className="text-[11px] text-pine mt-1">
+                    {existingCount} file{existingCount === 1 ? "" : "s"} already in this category —
+                    new uploads will be added alongside existing files (or use{" "}
+                    <strong>+ New Version</strong> on an existing card to supersede a specific file).
+                  </p>
+                );
+              })()}
             </div>
 
             <div>
               <label className="block text-xs font-medium text-ink-secondary mb-1">
-                Package Title
+                Package Title {uploadFiles.length > 1 ? "(prefix for each file)" : ""}
               </label>
               <input
                 required
@@ -542,10 +673,12 @@ export function DataRoomTab({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <label className="block text-xs font-semibold text-ink">
-                    Upload Supporting File (CSV Rent Roll, JSON/TXT Spec, PDF, Excel)
+                    Upload Supporting File(s) — Multiple files supported (CSV, PDF, Excel, DOCX)
                   </label>
                   <p className="text-[11px] text-ink-muted">
-                    Attach your deal file to share with selected service providers (CSV/TXT/JSON files also pre-fill the summary below).
+                    Select one or multiple files to upload into this category at once. Each file
+                    starts at <span className="font-mono font-semibold text-ink">v1</span> with
+                    full version history as it is updated over time.
                   </p>
                 </div>
                 <a
@@ -560,10 +693,57 @@ export function DataRoomTab({
 
               <input
                 type="file"
+                multiple
                 id="dataroom-file-input"
-                onChange={(e) => handleFileSelected(e.target.files?.[0] ?? null)}
+                onChange={(e) => {
+                  handleFilesSelected(e.target.files);
+                  e.currentTarget.value = "";
+                }}
                 className="w-full text-xs text-ink-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border file:border-hairline file:text-xs file:font-medium file:bg-surface file:text-ink hover:file:bg-subtle"
               />
+
+              {uploadFiles.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-[11px] text-ink-secondary">
+                    <span className="font-medium text-ink">
+                      {uploadFiles.length} file{uploadFiles.length === 1 ? "" : "s"} queued for{" "}
+                      {DOCUMENT_TYPE_MAP[docType]?.shortLabel ?? docType}
+                      {uploadFiles.length > 1
+                        ? " — each will be added as its own v1 document entry"
+                        : ""}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setUploadFiles([])}
+                      className="text-ink-muted hover:text-ink underline"
+                    >
+                      Clear all
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {uploadFiles.map((f, idx) => (
+                      <span
+                        key={`${f.name}-${f.size}-${idx}`}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface border border-hairline text-[11px] font-mono text-ink"
+                      >
+                        <FileText className="w-3 h-3 text-pine shrink-0" />
+                        <span className="truncate max-w-[220px]">{f.name}</span>
+                        <span className="text-ink-muted">
+                          ({Math.max(1, Math.round(f.size / 1024))} KB)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removeSelectedFile(idx)}
+                          className="text-ink-muted hover:text-[#a63a2b]"
+                          aria-label={`Remove ${f.name}`}
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {parsedBanner && (
                 <div className="flex items-start gap-2 text-xs text-pine bg-pine-soft px-3 py-2 rounded-md border border-[#c3dad2]">
@@ -575,10 +755,13 @@ export function DataRoomTab({
 
             <div className="sm:col-span-2">
               <label className="block text-xs font-medium text-ink-secondary mb-1">
-                Key Information Summary (Directly visible to matched providers)
+                Key Information Summary{" "}
+                {uploadFiles.length > 0
+                  ? "(Optional when files are attached — visible to matched providers)"
+                  : "(Directly visible to matched providers)"}
               </label>
               <textarea
-                required
+                required={uploadFiles.length === 0}
                 rows={3}
                 value={summaryData}
                 onChange={(e) => setSummaryData(e.target.value)}
@@ -635,11 +818,15 @@ export function DataRoomTab({
             </button>
             <button
               type="submit"
-              disabled={savingNew}
+              disabled={savingNew || (!summaryData.trim() && uploadFiles.length === 0)}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover disabled:opacity-50"
             >
               <Upload className="w-3.5 h-3.5" />
-              {savingNew ? "Publishing..." : "Publish to Data Room"}
+              {savingNew
+                ? "Publishing..."
+                : uploadFiles.length > 1
+                  ? `Publish ${uploadFiles.length} Files to Vault`
+                  : "Publish to Data Room"}
             </button>
           </div>
         </form>
@@ -782,6 +969,9 @@ export function DataRoomTab({
             const producerLabel = producerCat
               ? SERVICE_CATEGORIES[producerCat]?.shortLabel ?? producerCat
               : null;
+            const catFileCount = docs.filter(
+              (d) => d.docType === item.meta.type && d.status !== "REQUESTED"
+            ).length;
 
             return (
               <div
@@ -804,6 +994,11 @@ export function DataRoomTab({
                     <p className="text-xs font-semibold text-ink truncate">
                       {item.meta.shortLabel}
                     </p>
+                    {catFileCount > 1 && (
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-pine-soft text-pine font-semibold shrink-0">
+                        {catFileCount} files
+                      </span>
+                    )}
                     {producerLabel && (
                       <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-subtle text-ink-secondary shrink-0">
                         {producerLabel}
@@ -815,11 +1010,22 @@ export function DataRoomTab({
                   </p>
                 </div>
 
-                <div className="shrink-0">
+                <div className="shrink-0 flex items-center gap-1.5">
                   {item.state === "SHARED" ? (
-                    <span className="inline-flex items-center px-2 py-1 rounded text-[10px] font-semibold bg-pine text-white">
-                      {isProviderFile ? "Uploaded" : "Shared"}
-                    </span>
+                    <>
+                      <span className="inline-flex items-center px-2 py-1 rounded text-[10px] font-semibold bg-pine text-white">
+                        {isProviderFile ? "Uploaded" : "Shared"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openPrefilledAddForm(item.meta.type, roleCat)}
+                        title={`Add another file to ${item.meta.shortLabel}`}
+                        className="inline-flex items-center gap-0.5 px-2 py-1 rounded text-[10px] font-semibold bg-surface text-pine border border-[#c3dad2] hover:bg-pine-soft"
+                      >
+                        <Plus className="w-3 h-3" />
+                        Add
+                      </button>
+                    </>
                   ) : item.state === "RESTRICTED" && item.docId ? (
                     <button
                       type="button"
@@ -1307,7 +1513,28 @@ export function DataRoomTab({
             const cats = parseJsonArray(doc.relevantCategories);
             const autoCats = parseJsonArray(doc.autoRoutedTo);
             const isEditing = editingId === doc.id;
+            const isVersioning = versioningDocId === doc.id;
+            const isHistoryOpen = expandedHistoryDocId === doc.id;
             const typeMeta = DOCUMENT_TYPE_MAP[doc.docType as DocumentType];
+            const currentVersion = doc.versionNumber ?? 1;
+            const versionList =
+              doc.versions && doc.versions.length > 0
+                ? doc.versions
+                : [
+                    {
+                      id: `current-${doc.id}`,
+                      documentId: doc.id,
+                      versionNumber: currentVersion,
+                      fileName: doc.fileName,
+                      fileUrl: doc.fileUrl,
+                      summaryData: doc.summaryData,
+                      changeNote: doc.latestChangeNote || "Initial version",
+                      uploadedBy: doc.uploadedBy,
+                      uploadedByRole: doc.uploadedByRole,
+                      createdAt: doc.updatedAt,
+                    },
+                  ];
+            const historyCount = versionList.length;
 
             return (
               <article key={doc.id} className="arch-card rounded-xl p-5 space-y-3">
@@ -1317,6 +1544,14 @@ export function DataRoomTab({
                       <StatusBadge status={doc.status} />
                       <span className="text-[11px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-subtle text-ink-secondary">
                         {typeMeta?.shortLabel ?? doc.docType}
+                      </span>
+                      <span
+                        title={`Current version v${currentVersion} (${historyCount} ${
+                          historyCount === 1 ? "version" : "versions"
+                        } stored)`}
+                        className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-pine-soft text-pine border border-[#c3dad2]"
+                      >
+                        v{currentVersion}
                       </span>
                       {doc.uploadedByRole === "PROPERTY_MANAGER" && (
                         <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-brass-soft text-brass">
@@ -1340,9 +1575,41 @@ export function DataRoomTab({
                       )}
                     </div>
                     <h3 className="text-base font-semibold text-ink">{doc.title}</h3>
+                    {doc.latestChangeNote && (
+                      <p className="text-[11px] text-ink-muted">
+                        <span className="font-mono font-medium text-pine">v{currentVersion}:</span>{" "}
+                        {doc.latestChangeNote}
+                      </p>
+                    )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openNewVersionForm(doc)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+                        isVersioning
+                          ? "bg-pine text-white border-pine"
+                          : "bg-pine-soft/70 text-pine border-[#c3dad2] hover:bg-pine-soft"
+                      }`}
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      + New Version
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedHistoryDocId(isHistoryOpen ? null : doc.id)
+                      }
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+                        isHistoryOpen
+                          ? "bg-ink text-white border-ink"
+                          : "bg-surface text-ink-secondary border-hairline hover:border-pine hover:text-pine"
+                      }`}
+                    >
+                      <History className="w-3.5 h-3.5" />
+                      History ({historyCount})
+                    </button>
                     <button
                       type="button"
                       onClick={() => (isEditing ? setEditingId(null) : startEditing(doc))}
@@ -1362,6 +1629,176 @@ export function DataRoomTab({
                     </button>
                   </div>
                 </div>
+
+                {/* Inline New Version Uploader (v2, v3, ...) */}
+                {isVersioning && (
+                  <div className="p-4 rounded-lg bg-canvas border border-pine/45 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold text-ink">
+                          Publish Version{" "}
+                          <span className="font-mono text-pine">v{currentVersion + 1}</span>
+                        </p>
+                        <p className="text-[11px] text-ink-muted">
+                          Previous version (v{currentVersion}) stays archived in Version History and
+                          can be downloaded or restored anytime.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setVersioningDocId(null)}
+                        className="text-xs text-ink-muted hover:text-ink"
+                      >
+                        Close
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                          Revised File (PDF, Excel, CSV, DOCX)
+                        </label>
+                        <input
+                          type="file"
+                          onChange={(e) => setNewVersionFile(e.target.files?.[0] ?? null)}
+                          className="w-full text-xs text-ink-secondary file:mr-2.5 file:py-1 file:px-2.5 file:rounded file:border file:border-hairline file:text-xs file:font-medium file:bg-surface file:text-ink hover:file:bg-subtle"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                          Version Change Note
+                        </label>
+                        <input
+                          value={newVersionNote}
+                          onChange={(e) => setNewVersionNote(e.target.value)}
+                          placeholder="e.g., Updated Q2 Rent Roll with 3 renewed leases"
+                          className="w-full px-2.5 py-1.5 text-xs rounded-md border border-hairline bg-surface text-ink"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                        Updated Summary (optional — defaults to current summary)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={newVersionSummary}
+                        onChange={(e) => setNewVersionSummary(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs rounded-md border border-hairline bg-surface text-ink"
+                      />
+                    </div>
+
+                    {versionError && (
+                      <p className="text-xs text-[#a63a2b] font-medium">{versionError}</p>
+                    )}
+
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setVersioningDocId(null)}
+                        className="px-3 py-1.5 text-xs text-ink-secondary"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={uploadingVersion}
+                        onClick={() => handleUploadNewVersion(doc)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover disabled:opacity-50"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        {uploadingVersion ? "Publishing..." : `Publish v${currentVersion + 1}`}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Expandable Chronological Version History Drawer */}
+                {isHistoryOpen && (
+                  <div className="p-3.5 rounded-lg bg-canvas border border-hairline space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[11px] font-mono uppercase tracking-wider font-semibold text-ink flex items-center gap-1.5">
+                        <History className="w-3.5 h-3.5 text-pine" />
+                        Version History ({historyCount}{" "}
+                        {historyCount === 1 ? "revision" : "revisions"})
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => openNewVersionForm(doc)}
+                        className="text-[11px] font-semibold text-pine hover:underline"
+                      >
+                        + Upload v{currentVersion + 1}
+                      </button>
+                    </div>
+
+                    <div className="divide-y divide-hairline/70">
+                      {versionList.map((ver) => {
+                        const isLatest = ver.versionNumber === currentVersion;
+                        const isSynthetic = ver.id.startsWith("current-");
+                        return (
+                          <div
+                            key={ver.id}
+                            className="py-2 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded ${
+                                    isLatest
+                                      ? "bg-pine text-white"
+                                      : "bg-subtle text-ink-secondary"
+                                  }`}
+                                >
+                                  v{ver.versionNumber}
+                                </span>
+                                {isLatest && (
+                                  <span className="text-[10px] font-mono uppercase text-pine font-semibold">
+                                    Current
+                                  </span>
+                                )}
+                                <span className="text-xs font-medium text-ink truncate">
+                                  {ver.changeNote || "Initial version"}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-ink-muted">
+                                {ver.uploadedBy || "Project Owner"} · {formatDate(ver.createdAt)}
+                                {ver.fileName ? ` · ${ver.fileName}` : ""}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              {ver.fileName && ver.fileUrl && (
+                                <a
+                                  href={ver.fileUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded bg-surface border border-hairline text-[11px] font-mono text-pine hover:border-pine"
+                                >
+                                  <Download className="w-3 h-3" />
+                                  Download
+                                </a>
+                              )}
+                              {!isLatest && !isSynthetic && (
+                                <button
+                                  type="button"
+                                  disabled={restoringVersionId === ver.id}
+                                  onClick={() => handleRestoreVersion(doc.id, ver.id)}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded bg-surface border border-hairline text-[11px] font-medium text-ink hover:border-pine hover:text-pine disabled:opacity-50"
+                                >
+                                  <RotateCcw className="w-3 h-3" />
+                                  {restoringVersionId === ver.id
+                                    ? "Restoring..."
+                                    : "Restore as Latest"}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {isEditing ? (
                   <div className="p-4 rounded-lg bg-canvas border border-hairline space-y-3">
@@ -1388,13 +1825,16 @@ export function DataRoomTab({
                       </div>
                       <div>
                         <label className="block text-[11px] font-medium text-ink-secondary mb-1">
-                          Attach / Replace File (optional)
+                          Upload Revised File (auto-saves as v{currentVersion + 1})
                         </label>
                         <input
                           type="file"
                           onChange={(e) => setEditFile(e.target.files?.[0] ?? null)}
                           className="w-full text-xs text-ink-secondary"
                         />
+                        <p className="text-[10px] text-ink-muted mt-1">
+                          Current file stays preserved in Version History.
+                        </p>
                       </div>
                     </div>
                     <div className="flex justify-end gap-2">

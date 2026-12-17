@@ -21,6 +21,9 @@ export async function GET(
 
     let documents = await prisma.projectDocument.findMany({
       where: { projectId },
+      include: {
+        versions: { orderBy: { versionNumber: "desc" } },
+      },
       orderBy: [{ status: "asc" }, { createdAt: "desc" }],
     });
 
@@ -116,27 +119,129 @@ export async function POST(
         }
       }
 
-      const file = formData.get("file");
-      if (file && file instanceof File && file.size > 0) {
-        const bytes = await file.arrayBuffer();
-        const buffer = Buffer.from(bytes);
-        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-        const uniqueName = `${Date.now()}-${safeName}`;
+      let alwaysCreateNew = formData.get("alwaysCreateNew") === "true";
+      const uploadedFiles: { fileName: string; fileUrl: string }[] = [];
+      const multiRaw = formData.getAll("files");
+      const singleRaw = formData.get("file");
+      const candidateFiles: File[] = [];
+      for (const f of multiRaw) {
+        if (f && f instanceof File && f.size > 0) candidateFiles.push(f);
+      }
+      if (candidateFiles.length === 0 && singleRaw && singleRaw instanceof File && singleRaw.size > 0) {
+        candidateFiles.push(singleRaw);
+      }
+
+      if (candidateFiles.length > 0) {
         const uploadDir = path.join(process.cwd(), "public", "uploads", projectId);
         await mkdir(uploadDir, { recursive: true });
-        await writeFile(path.join(uploadDir, uniqueName), buffer);
-        fileName = file.name;
-        fileUrl = `/uploads/${projectId}/${uniqueName}`;
+        for (let idx = 0; idx < candidateFiles.length; idx++) {
+          const file = candidateFiles[idx];
+          const bytes = await file.arrayBuffer();
+          const buffer = Buffer.from(bytes);
+          const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+          const uniqueName = `${Date.now()}-${idx}-${safeName}`;
+          await writeFile(path.join(uploadDir, uniqueName), buffer);
+          uploadedFiles.push({
+            fileName: file.name,
+            fileUrl: `/uploads/${projectId}/${uniqueName}`,
+          });
 
-        if (/\.(csv|tsv|txt|json)$/i.test(file.name)) {
-          const parsedStats = parseProjectDocumentText(file.name, buffer.toString("utf-8"));
-          if (!summaryData.trim() && parsedStats.generatedSummary) {
-            summaryData = parsedStats.generatedSummary;
-          }
-          if (!syncStats && Object.keys(parsedStats).length > 0) {
-            syncStats = parsedStats;
+          if (idx === 0 && /\.(csv|tsv|txt|json)$/i.test(file.name)) {
+            const parsedStats = parseProjectDocumentText(file.name, buffer.toString("utf-8"));
+            if (!summaryData.trim() && parsedStats.generatedSummary) {
+              summaryData = parsedStats.generatedSummary;
+            }
+            if (!syncStats && Object.keys(parsedStats).length > 0) {
+              syncStats = parsedStats;
+            }
           }
         }
+        fileName = uploadedFiles[0]?.fileName ?? null;
+        fileUrl = uploadedFiles[0]?.fileUrl ?? null;
+      }
+
+      // If multiple files were uploaded at once into the same category, store each as its own versioned document entry
+      if (uploadedFiles.length > 1) {
+        const catalogDefaultMulti = DOCUMENT_TYPE_MAP[docType as DocumentType];
+        const baseTitle = title.trim() || catalogDefaultMulti?.label || "Project Information Package";
+        const baseCats =
+          relevantCategories.length > 0
+            ? relevantCategories
+            : catalogDefaultMulti?.relevantCategories ?? ["LENDER", "LEGAL_COUNSEL"];
+        const canAutoRouteMulti =
+          status !== "REQUESTED" &&
+          project.autoRouteDeliverables &&
+          shareWithInvited &&
+          accessScope !== "OWNER_ONLY" &&
+          accessScope !== "OWNER_AND_PM";
+        const autoRoutedMulti = canAutoRouteMulti
+          ? getAutoRoutedCategories(docType, sourceCategory)
+          : [];
+        const mergedMulti = Array.from(new Set([...baseCats, ...autoRoutedMulti]));
+        const effectiveSummary =
+          summaryData.trim() || `Uploaded ${uploadedFiles.length} files to ${baseTitle}.`;
+
+        const createdDocs = [];
+        for (const uf of uploadedFiles) {
+          const cleanFileLabel = uf.fileName.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
+          const itemTitle = `${baseTitle} — ${cleanFileLabel}`;
+          const created = await prisma.projectDocument.create({
+            data: {
+              projectId,
+              docType,
+              title: itemTitle,
+              status: "VERIFIED",
+              summaryData: effectiveSummary,
+              fileName: uf.fileName,
+              fileUrl: uf.fileUrl,
+              relevantCategories: JSON.stringify(mergedMulti),
+              shareWithInvited,
+              accessScope,
+              allowDownload,
+              allowInterPartyForward,
+              uploadedBy,
+              uploadedByRole,
+              sourceCategory,
+              autoRoutedTo: JSON.stringify(autoRoutedMulti),
+              versionNumber: 1,
+              latestChangeNote: "Initial upload (v1)",
+              versions: {
+                create: {
+                  versionNumber: 1,
+                  fileName: uf.fileName,
+                  fileUrl: uf.fileUrl,
+                  summaryData: effectiveSummary,
+                  changeNote: "Initial upload (v1)",
+                  uploadedBy,
+                  uploadedByRole,
+                },
+              },
+            },
+            include: { versions: { orderBy: { versionNumber: "desc" } } },
+          });
+          createdDocs.push(created);
+        }
+
+        await prisma.dealNote.create({
+          data: {
+            projectId,
+            authorName: uploadedBy,
+            authorRole: uploadedByRole === "PROPERTY_MANAGER" ? "PROPERTY_MANAGER" : "SPONSOR",
+            content: `Uploaded ${createdDocs.length} files to ${
+              catalogDefaultMulti?.shortLabel ?? docType
+            }: ${uploadedFiles.map((f) => f.fileName).join(", ")}.`,
+          },
+        });
+
+        return NextResponse.json(
+          { document: createdDocs[0], documents: createdDocs, count: createdDocs.length },
+          { status: 201 }
+        );
+      }
+
+      // Attach alwaysCreateNew on single-file path too
+      if (alwaysCreateNew) {
+        (req as unknown as { __alwaysCreateNew?: boolean }).__alwaysCreateNew = true;
       }
     } else {
       const body = await req.json();
@@ -161,6 +266,9 @@ export async function POST(
       }
       if (body.syncStats && typeof body.syncStats === "object") {
         syncStats = body.syncStats as ExtractedProjectStats;
+      }
+      if (body.alwaysCreateNew === true) {
+        (req as unknown as { __alwaysCreateNew?: boolean }).__alwaysCreateNew = true;
       }
     }
 
@@ -199,9 +307,11 @@ export async function POST(
 
     const mergedCategories = Array.from(new Set([...relevantCategories, ...autoRoutedCategories]));
 
-    // Fulfill existing REQUESTED placeholder in place when matching docType is uploaded
+    const forceNew = Boolean((req as unknown as { __alwaysCreateNew?: boolean }).__alwaysCreateNew);
+
+    // Fulfill existing REQUESTED placeholder in place only if not explicitly creating a new entry
     const existingRequested =
-      status !== "REQUESTED"
+      !forceNew && status !== "REQUESTED"
         ? await prisma.projectDocument.findFirst({
             where: { projectId, docType, status: "REQUESTED" },
           })
@@ -225,6 +335,8 @@ export async function POST(
             uploadedByRole,
             sourceCategory,
             autoRoutedTo: JSON.stringify(autoRoutedCategories),
+            versionNumber: 1,
+            latestChangeNote: "Initial upload (v1)",
           },
         })
       : await prisma.projectDocument.create({
@@ -245,8 +357,39 @@ export async function POST(
             uploadedByRole,
             sourceCategory,
             autoRoutedTo: JSON.stringify(autoRoutedCategories),
+            versionNumber: 1,
+            latestChangeNote: status !== "REQUESTED" ? "Initial upload (v1)" : null,
           },
         });
+
+    // Record v1 snapshot in DocumentVersion when actual content is provided
+    if (status !== "REQUESTED") {
+      await prisma.documentVersion.upsert({
+        where: {
+          documentId_versionNumber: {
+            documentId: document.id,
+            versionNumber: 1,
+          },
+        },
+        update: {
+          fileName: document.fileName,
+          fileUrl: document.fileUrl,
+          summaryData: document.summaryData,
+          uploadedBy,
+          uploadedByRole,
+        },
+        create: {
+          documentId: document.id,
+          versionNumber: 1,
+          fileName: document.fileName,
+          fileUrl: document.fileUrl,
+          summaryData: document.summaryData,
+          changeNote: "Initial upload (v1)",
+          uploadedBy,
+          uploadedByRole,
+        },
+      });
+    }
 
     // If auto-routed to downstream parties (e.g. Planner -> Lender & Architect; QS/ESA/Appraisal -> Lender), log an InterPartyRequest handoff!
     if (autoRoutedCategories.length > 0) {
