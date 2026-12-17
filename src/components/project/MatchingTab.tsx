@@ -30,6 +30,7 @@ import {
   SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES,
   getProviderFileChecklist,
   isServiceProviderUploadDoc,
+  parseProviderRequestedChecklist,
   type DocumentType,
 } from "@/lib/information-exchange";
 import { CategoryTag, StatusBadge } from "@/components/ui";
@@ -394,12 +395,21 @@ export function MatchingTab({
                 </span>
               </div>
 
-              {/* Suggested Files to Share with this Service Provider Role (Split: Owner vs Service Provider Uploads) */}
+              {/* Suggested / Provider-Confirmed Files to Share with this Service Provider Role */}
               {selectedCategory && fileChecklist.length > 0 && (() => {
-                const ownerItems = fileChecklist.filter(
+                const providerChecklist = parseProviderRequestedChecklist(
+                  selectedReq.providerRequestedChecklist
+                );
+                const neededSet = providerChecklist
+                  ? new Set(providerChecklist.neededDocTypes)
+                  : null;
+                const activeChecklist = neededSet
+                  ? fileChecklist.filter((i) => neededSet.has(i.meta.type))
+                  : fileChecklist;
+                const ownerItems = activeChecklist.filter(
                   (i) => !isServiceProviderUploadDoc(i.meta.type)
                 );
-                const providerItems = fileChecklist.filter((i) =>
+                const providerItems = activeChecklist.filter((i) =>
                   isServiceProviderUploadDoc(i.meta.type)
                 );
                 const ownerSharedCount = ownerItems.filter((i) => i.state === "SHARED").length;
@@ -407,7 +417,7 @@ export function MatchingTab({
                 return (
                   <div className="p-3.5 rounded-lg bg-canvas border border-hairline space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <FolderLock className="w-3.5 h-3.5 text-pine shrink-0" />
                         <span className="text-xs font-semibold text-ink">
                           Files to Upload &amp; Share for {selectedRoleLabel}
@@ -421,6 +431,15 @@ export function MatchingTab({
                         >
                           {ownerSharedCount}/{ownerItems.length} owner files ready
                         </span>
+                        {providerChecklist ? (
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-pine-soft text-pine">
+                            Sent by {providerChecklist.sentByFirm}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-ink-muted">
+                            Suggested (provider can mark Needed / Not Needed)
+                          </span>
+                        )}
                       </div>
                       {onOpenDataRoom && (
                         <button

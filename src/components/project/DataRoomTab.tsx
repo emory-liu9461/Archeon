@@ -36,6 +36,7 @@ import {
   SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES,
   getProviderFileChecklist,
   isServiceProviderUploadDoc,
+  parseProviderRequestedChecklist,
   type DocumentType,
 } from "@/lib/information-exchange";
 import {
@@ -806,16 +807,45 @@ export function DataRoomTab({
           </div>
         )}
 
-        {/* Specific Provider Role Mode: Two-Section Suggested Files Checklist */}
+        {/* Specific Provider Role Mode: Two-Section Required Files Checklist */}
         {disciplineView !== "ALL" && selectedChecklist.length > 0 && (() => {
           const roleCat = disciplineView as ServiceCategory;
-          const ownerItems = selectedChecklist.filter(
+          const matchingReq = project.requirements.find((r) => r.category === roleCat);
+          const providerChecklist = parseProviderRequestedChecklist(
+            matchingReq?.providerRequestedChecklist
+          );
+          const neededSet = providerChecklist ? new Set(providerChecklist.neededDocTypes) : null;
+
+          const activeChecklist = neededSet
+            ? selectedChecklist.filter((i) => neededSet.has(i.meta.type))
+            : selectedChecklist;
+
+          const ownerItems = activeChecklist.filter(
             (i) => !isServiceProviderUploadDoc(i.meta.type)
           );
-          const providerItems = selectedChecklist.filter((i) =>
+          const providerItems = activeChecklist.filter((i) =>
             isServiceProviderUploadDoc(i.meta.type)
           );
-          const ownerSharedCount = ownerItems.filter((i) => i.state === "SHARED").length;
+          const customOwnerItems = (providerChecklist?.customItems ?? []).filter(
+            (c) => c.owner === "PROJECT_OWNER"
+          );
+          const customProviderItems = (providerChecklist?.customItems ?? []).filter(
+            (c) => c.owner === "SERVICE_PROVIDER"
+          );
+          const notNeededLabels = (providerChecklist?.notNeededDocTypes ?? []).map(
+            (dt) => DOCUMENT_TYPE_MAP[dt]?.shortLabel ?? dt
+          );
+
+          const ownerSharedCount =
+            ownerItems.filter((i) => i.state === "SHARED").length +
+            customOwnerItems.filter((ci) => {
+              const linked =
+                (ci.docId && docs.find((d) => d.id === ci.docId)) ||
+                docs.find((d) => d.title.toLowerCase() === ci.title.toLowerCase());
+              return linked && linked.status !== "REQUESTED";
+            }).length;
+          const totalOwnerCount = ownerItems.length + customOwnerItems.length;
+
           const providerSharedCount = providerItems.filter(
             (i) => i.state === "SHARED"
           ).length;
@@ -912,13 +942,25 @@ export function DataRoomTab({
           return (
             <div className="space-y-4 pt-2 border-t border-hairline">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="text-ink-secondary">
-                  Required files for{" "}
-                  <strong className="text-ink">
-                    {SERVICE_CATEGORIES[roleCat]?.shortLabel}
-                  </strong>{" "}
-                  — separated by who uploads them
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-ink-secondary">
+                    Required files for{" "}
+                    <strong className="text-ink">
+                      {SERVICE_CATEGORIES[roleCat]?.shortLabel}
+                    </strong>{" "}
+                    — separated by who uploads them
+                  </span>
+                  {providerChecklist ? (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-pine-soft text-pine">
+                      <CheckCircle2 className="w-3 h-3" />
+                      Confirmed List Sent by {providerChecklist.sentByFirm}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-subtle text-ink-muted">
+                      Suggested · provider can mark Needed / Not Needed
+                    </span>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={() => setDisciplineView("ALL")}
@@ -928,6 +970,13 @@ export function DataRoomTab({
                 </button>
               </div>
 
+              {providerChecklist?.note && (
+                <div className="p-2.5 rounded-lg bg-pine-soft/45 border border-[#c3dad2] text-xs text-ink">
+                  <strong className="text-pine">Note from {providerChecklist.sentByFirm}:</strong>{" "}
+                  {providerChecklist.note}
+                </div>
+              )}
+
               {/* Section 1: Project Owner Files to Upload */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -935,16 +984,76 @@ export function DataRoomTab({
                     1. Project Owner Files to Upload
                   </p>
                   <span className="text-[11px] font-mono text-ink-muted">
-                    {ownerSharedCount}/{ownerItems.length} shared
+                    {ownerSharedCount}/{totalOwnerCount} shared
                   </span>
                 </div>
-                {ownerItems.length === 0 ? (
+                {totalOwnerCount === 0 ? (
                   <p className="text-xs text-ink-muted italic">
                     No owner-uploaded files required for this role.
                   </p>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                     {ownerItems.map((item) => renderChecklistCard(item, false))}
+                    {customOwnerItems.map((ci) => {
+                      const linked =
+                        (ci.docId && docs.find((d) => d.id === ci.docId)) ||
+                        docs.find((d) => d.title.toLowerCase() === ci.title.toLowerCase());
+                      const isDone = Boolean(linked && linked.status !== "REQUESTED");
+                      return (
+                        <div
+                          key={ci.id}
+                          className={`p-3 rounded-lg border flex items-start justify-between gap-3 ${
+                            isDone
+                              ? "bg-pine-soft/45 border-[#c3dad2]"
+                              : "bg-brass-soft/40 border-[#e4d3b3]"
+                          }`}
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {isDone ? (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-pine shrink-0" />
+                              ) : (
+                                <Upload className="w-3.5 h-3.5 text-brass shrink-0" />
+                              )}
+                              <p className="text-xs font-semibold text-ink truncate">
+                                {ci.title}
+                              </p>
+                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface text-brass border border-[#e4d3b3]">
+                                Custom Request
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-ink-muted leading-snug line-clamp-2">
+                              {ci.notes || `Requested directly by ${providerChecklist?.sentByFirm}`}
+                            </p>
+                          </div>
+                          <div className="shrink-0">
+                            {isDone ? (
+                              <span className="inline-flex items-center px-2 py-1 rounded text-[10px] font-semibold bg-pine text-white">
+                                Shared
+                              </span>
+                            ) : linked ? (
+                              <button
+                                type="button"
+                                onClick={() => startEditing(linked)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-surface text-pine border border-pine hover:bg-pine-soft"
+                              >
+                                <Edit3 className="w-3 h-3" />
+                                Provide
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => openPrefilledAddForm("OWNER_SPONSOR_INFO", roleCat)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-pine text-white hover:bg-pine-hover"
+                              >
+                                <Plus className="w-3 h-3" />
+                                Upload
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -956,10 +1065,10 @@ export function DataRoomTab({
                     2. Service Provider Files to Upload
                   </p>
                   <span className="text-[11px] font-mono text-ink-muted">
-                    {providerSharedCount}/{providerItems.length} uploaded
+                    {providerSharedCount}/{providerItems.length + customProviderItems.length} uploaded
                   </span>
                 </div>
-                {providerItems.length === 0 ? (
+                {providerItems.length === 0 && customProviderItems.length === 0 ? (
                   <p className="text-xs text-ink-muted italic">
                     This role does not wait on third-party consultant report uploads; its own
                     deliverables appear here once posted.
@@ -967,9 +1076,34 @@ export function DataRoomTab({
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                     {providerItems.map((item) => renderChecklistCard(item, true))}
+                    {customProviderItems.map((ci) => (
+                      <div
+                        key={ci.id}
+                        className="p-3 rounded-lg border bg-canvas border-hairline flex items-start justify-between gap-3"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-xs font-semibold text-ink truncate">{ci.title}</p>
+                          <p className="text-[11px] text-ink-muted">
+                            {ci.notes || "Service provider deliverable"}
+                          </p>
+                        </div>
+                        <span className="text-[10px] font-mono px-2 py-1 rounded bg-subtle text-ink-secondary shrink-0">
+                          Provider Upload
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
+
+              {notNeededLabels.length > 0 && (
+                <p className="text-[11px] text-ink-muted pt-1 border-t border-hairline/60">
+                  <span className="font-mono uppercase text-[10px]">
+                    Marked Not Needed by {providerChecklist?.sentByFirm}:
+                  </span>{" "}
+                  {notNeededLabels.join(", ")}
+                </p>
+              )}
             </div>
           );
         })()}

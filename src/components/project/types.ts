@@ -82,6 +82,7 @@ export interface SerializedRequirement {
   assignedDeliverables?: string | null;
   neededInputsNote?: string | null;
   consultantProgress?: string;
+  providerRequestedChecklist?: string | null;
   invitations: SerializedInvitation[];
   bids: SerializedBid[];
 }

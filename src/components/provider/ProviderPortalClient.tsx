@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  ClipboardList,
   Download,
   EyeOff,
   FileText,
@@ -25,6 +26,7 @@ import {
   Share2,
   Sliders,
   Upload,
+  X,
 } from "lucide-react";
 import {
   ASSET_CLASSES,
@@ -136,7 +138,13 @@ interface ProviderOpportunity {
     milestoneTitle: string;
     milestoneDueDate: string | null;
     stepLabel: string;
+    isProviderConfirmed: boolean;
+    confirmedByFirm: string | null;
+    confirmedAt: string | null;
+    providerNote: string | null;
+    notNeededLabels: string[];
     ownerFiles: { docType: string; shortLabel: string; ready: boolean }[];
+    ownerCustomRequests: { id: string; title: string; notes?: string; ready: boolean }[];
     ownerDeliverables: { label: string; ready: boolean }[];
     providerDeliverables: string[];
     providerFiles: {
@@ -145,6 +153,31 @@ interface ProviderOpportunity {
       producerLabel: string;
       uploaded: boolean;
     }[];
+    providerCustomItems: { id: string; title: string; notes?: string; uploaded: boolean }[];
+    suggestedItems: {
+      docType: string;
+      shortLabel: string;
+      description: string;
+      owner: "PROJECT_OWNER" | "SERVICE_PROVIDER";
+      producerLabel: string | null;
+      defaultNeeded: boolean;
+      checked: boolean;
+      uploaded: boolean;
+    }[];
+    savedChecklist: {
+      neededDocTypes: string[];
+      notNeededDocTypes: string[];
+      customItems: {
+        id: string;
+        title: string;
+        notes?: string;
+        owner: "PROJECT_OWNER" | "SERVICE_PROVIDER";
+        docId?: string | null;
+      }[];
+      note?: string;
+      sentByFirm: string;
+      sentAt: string;
+    } | null;
   } | null;
 }
 
@@ -260,6 +293,26 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
   const [editCreds, setEditCreds] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
+
+  // Required-items checklist builder state (Service Provider checks Needed / Not Needed + custom items)
+  const [editingChecklistReqId, setEditingChecklistReqId] = useState<string | null>(null);
+  const [checkedDocTypes, setCheckedDocTypes] = useState<string[]>([]);
+  const [customChecklistItems, setCustomChecklistItems] = useState<
+    {
+      id: string;
+      title: string;
+      notes: string;
+      owner: "PROJECT_OWNER" | "SERVICE_PROVIDER";
+      docId?: string | null;
+    }[]
+  >([]);
+  const [newCustomItemTitle, setNewCustomItemTitle] = useState("");
+  const [newCustomItemNotes, setNewCustomItemNotes] = useState("");
+  const [newCustomItemOwner, setNewCustomItemOwner] = useState<
+    "PROJECT_OWNER" | "SERVICE_PROVIDER"
+  >("PROJECT_OWNER");
+  const [checklistCoverNote, setChecklistCoverNote] = useState("");
+  const [savingChecklist, setSavingChecklist] = useState(false);
 
   const loadProvider = useCallback(async (id: string) => {
     if (!id) return;
@@ -499,6 +552,102 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
       }
     } finally {
       setSendingInfoReq(false);
+    }
+  }
+
+  function openChecklistBuilder(opp: ProviderOpportunity) {
+    if (editingChecklistReqId === opp.requirement.id) {
+      setEditingChecklistReqId(null);
+      return;
+    }
+    const summary = opp.nextMilestoneSummary;
+    setEditingChecklistReqId(opp.requirement.id);
+    setCheckedDocTypes(
+      summary?.suggestedItems.filter((i) => i.checked).map((i) => i.docType) ?? []
+    );
+    setCustomChecklistItems(
+      (summary?.savedChecklist?.customItems ?? []).map((c) => ({
+        id: c.id,
+        title: c.title,
+        notes: c.notes ?? "",
+        owner: c.owner,
+        docId: c.docId ?? null,
+      }))
+    );
+    setChecklistCoverNote(summary?.providerNote ?? "");
+    setNewCustomItemTitle("");
+    setNewCustomItemNotes("");
+    setNewCustomItemOwner("PROJECT_OWNER");
+  }
+
+  function toggleChecklistDocType(docType: string) {
+    setCheckedDocTypes((prev) =>
+      prev.includes(docType) ? prev.filter((d) => d !== docType) : [...prev, docType]
+    );
+  }
+
+  function addCustomChecklistItem() {
+    const cleaned = newCustomItemTitle.trim();
+    if (!cleaned) return;
+    setCustomChecklistItems((prev) => [
+      ...prev,
+      {
+        id: `custom-${Date.now()}-${prev.length}`,
+        title: cleaned,
+        notes: newCustomItemNotes.trim(),
+        owner: newCustomItemOwner,
+        docId: null,
+      },
+    ]);
+    setNewCustomItemTitle("");
+    setNewCustomItemNotes("");
+  }
+
+  function removeCustomChecklistItem(itemId: string) {
+    setCustomChecklistItems((prev) => prev.filter((c) => c.id !== itemId));
+  }
+
+  async function handleSendChecklist(opp: ProviderOpportunity) {
+    if (!provider || !opp.nextMilestoneSummary) return;
+    setSavingChecklist(true);
+    setNetworkBanner(null);
+    try {
+      const allSuggestedTypes = opp.nextMilestoneSummary.suggestedItems.map((i) => i.docType);
+      const checkedSet = new Set(checkedDocTypes);
+      const notNeededDocTypes = allSuggestedTypes.filter((dt) => !checkedSet.has(dt));
+
+      const res = await fetch(`/api/requirements/${opp.requirement.id}/checklist`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          providerId: provider.id,
+          sentByFirm: provider.name,
+          sentByContact: provider.contactName,
+          neededDocTypes: checkedDocTypes,
+          notNeededDocTypes,
+          customItems: customChecklistItems.map((c) => ({
+            id: c.id,
+            title: c.title,
+            notes: c.notes || undefined,
+            owner: c.owner,
+            docId: c.docId ?? null,
+          })),
+          note: checklistCoverNote.trim() || undefined,
+        }),
+      });
+
+      if (res.ok) {
+        const totalNeeded = checkedDocTypes.length + customChecklistItems.length;
+        setEditingChecklistReqId(null);
+        setNetworkBanner(
+          `Sent Required Items List to ${opp.project.sponsorName}: ${totalNeeded} item${
+            totalNeeded === 1 ? "" : "s"
+          } marked needed, ${notNeededDocTypes.length} marked not needed.`
+        );
+        await loadProvider(provider.id);
+      }
+    } finally {
+      setSavingChecklist(false);
     }
   }
 
@@ -1167,122 +1316,528 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
                       ))}
                     </div>
 
-                    {/* Band 4: Two-Sided Deliverables & Upload Split to Reach Next Milestone */}
-                    {opp.nextMilestoneSummary && (
-                      <div className="rounded-lg border border-hairline bg-canvas/70 overflow-hidden">
-                        <div className="px-3.5 py-2 bg-pine-soft/45 border-b border-hairline flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-pine text-white font-semibold">
-                              Next Milestone · {opp.nextMilestoneSummary.stepLabel}
-                            </span>
-                            <span className="font-semibold text-ink">
-                              {opp.nextMilestoneSummary.milestoneTitle}
-                            </span>
+                    {/* Band 4: Two-Sided Deliverables & Customizable Needed/Not-Needed Required Items List */}
+                    {opp.nextMilestoneSummary && (() => {
+                      const ms = opp.nextMilestoneSummary;
+                      const isBuildingChecklist = editingChecklistReqId === opp.requirement.id;
+                      const ownerSuggested = ms.suggestedItems.filter(
+                        (s) => s.owner === "PROJECT_OWNER"
+                      );
+                      const providerSuggested = ms.suggestedItems.filter(
+                        (s) => s.owner === "SERVICE_PROVIDER"
+                      );
+                      const checkedSet = new Set(checkedDocTypes);
+                      const checkedCount = checkedDocTypes.length + customChecklistItems.length;
+                      const notNeededCount = ms.suggestedItems.filter(
+                        (s) => !checkedSet.has(s.docType)
+                      ).length;
+
+                      return (
+                        <div className="rounded-lg border border-hairline bg-canvas/70 overflow-hidden">
+                          <div className="px-3.5 py-2.5 bg-pine-soft/45 border-b border-hairline flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="flex flex-wrap items-center gap-2 min-w-0">
+                              <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-pine text-white font-semibold">
+                                Next Milestone · {ms.stepLabel}
+                              </span>
+                              <span className="font-semibold text-ink">{ms.milestoneTitle}</span>
+                              {ms.isProviderConfirmed ? (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-surface text-pine border border-[#c3dad2]">
+                                  <Check className="w-3 h-3" />
+                                  Required List Sent
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-surface text-ink-muted border border-hairline">
+                                  Suggested Checklist
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              {ms.milestoneDueDate && (
+                                <span className="text-[11px] font-mono text-ink-muted">
+                                  Target: {formatDate(ms.milestoneDueDate)}
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => openChecklistBuilder(opp)}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold transition-colors ${
+                                  isBuildingChecklist
+                                    ? "bg-surface text-ink border border-hairline hover:bg-subtle"
+                                    : "bg-pine text-white hover:bg-pine-hover shadow-xs"
+                                }`}
+                              >
+                                <ClipboardList className="w-3.5 h-3.5" />
+                                {isBuildingChecklist
+                                  ? "Close Checklist"
+                                  : ms.isProviderConfirmed
+                                    ? "Edit Sent Items List"
+                                    : "Select & Send Required Items"}
+                              </button>
+                            </div>
                           </div>
-                          {opp.nextMilestoneSummary.milestoneDueDate && (
-                            <span className="text-[11px] font-mono text-ink-muted">
-                              Target: {formatDate(opp.nextMilestoneSummary.milestoneDueDate)}
-                            </span>
+
+                          {/* Interactive Service Provider Checklist Builder: Check Needed vs Not Needed + Custom Items */}
+                          {isBuildingChecklist ? (
+                            <div className="p-4 bg-surface space-y-4 text-xs">
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div>
+                                  <p className="text-xs font-semibold text-ink">
+                                    Check what is Needed vs. Not Needed for {opp.project.name}
+                                  </p>
+                                  <p className="text-[11px] text-ink-secondary">
+                                    Archeon suggested the items below for your role. Check what you
+                                    need provided, uncheck what is not needed, or add custom items —
+                                    then send the list directly to the Project Owner.
+                                  </p>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setCheckedDocTypes(
+                                        ms.suggestedItems
+                                          .filter((s) => s.defaultNeeded)
+                                          .map((s) => s.docType)
+                                      )
+                                    }
+                                    className="px-2 py-1 rounded text-[11px] font-medium bg-canvas border border-hairline text-ink-secondary hover:border-pine hover:text-pine"
+                                  >
+                                    Milestone Defaults
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setCheckedDocTypes(ms.suggestedItems.map((s) => s.docType))
+                                    }
+                                    className="px-2 py-1 rounded text-[11px] font-medium bg-canvas border border-hairline text-ink-secondary hover:border-pine hover:text-pine"
+                                  >
+                                    Check All
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setCheckedDocTypes([])}
+                                    className="px-2 py-1 rounded text-[11px] font-medium bg-canvas border border-hairline text-ink-secondary hover:border-pine hover:text-pine"
+                                  >
+                                    Clear All
+                                  </button>
+                                </div>
+                              </div>
+
+                              {/* Section 1: Suggested Project Owner Files (Needed / Not Needed checkboxes) */}
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <p className="text-[10px] font-mono uppercase tracking-wider font-semibold text-brass">
+                                    1. Project Owner Files — Check Needed / Uncheck Not Needed
+                                  </p>
+                                  <span className="text-[11px] font-mono text-ink-muted">
+                                    {
+                                      ownerSuggested.filter((s) => checkedSet.has(s.docType)).length
+                                    }
+                                    /{ownerSuggested.length} needed
+                                  </span>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                  {ownerSuggested.map((item) => {
+                                    const isNeeded = checkedSet.has(item.docType);
+                                    return (
+                                      <button
+                                        key={item.docType}
+                                        type="button"
+                                        onClick={() => toggleChecklistDocType(item.docType)}
+                                        className={`text-left p-2.5 rounded-lg border transition-all flex items-start gap-2 ${
+                                          isNeeded
+                                            ? "bg-pine-soft/45 border-pine/60 text-ink"
+                                            : "bg-canvas/60 border-hairline text-ink-muted opacity-75 hover:opacity-100"
+                                        }`}
+                                      >
+                                        <span
+                                          className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                                            isNeeded
+                                              ? "bg-pine border-pine text-white"
+                                              : "bg-surface border-border-strong"
+                                          }`}
+                                        >
+                                          {isNeeded && <Check className="w-3 h-3" />}
+                                        </span>
+                                        <div className="min-w-0 flex-1">
+                                          <div className="flex items-center justify-between gap-1.5">
+                                            <span
+                                              className={`text-xs font-semibold truncate ${
+                                                isNeeded ? "text-ink" : "line-through text-ink-muted"
+                                              }`}
+                                            >
+                                              {item.shortLabel}
+                                            </span>
+                                            {item.uploaded ? (
+                                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-pine-soft text-pine shrink-0">
+                                                In Vault
+                                              </span>
+                                            ) : (
+                                              <span
+                                                className={`text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0 ${
+                                                  isNeeded
+                                                    ? "bg-brass-soft text-brass"
+                                                    : "bg-subtle text-ink-muted"
+                                                }`}
+                                              >
+                                                {isNeeded ? "Needed" : "Not needed"}
+                                              </span>
+                                            )}
+                                          </div>
+                                          <p className="text-[10px] text-ink-muted line-clamp-1 mt-0.5">
+                                            {item.description}
+                                          </p>
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+
+                              {/* Section 2: Suggested Service Provider / Third-Party Files */}
+                              {providerSuggested.length > 0 && (
+                                <div className="space-y-2 pt-2 border-t border-hairline/70">
+                                  <div className="flex items-center justify-between">
+                                    <p className="text-[10px] font-mono uppercase tracking-wider font-semibold text-pine">
+                                      2. Service Provider / Third-Party Reports — Check Needed / Not Needed
+                                    </p>
+                                    <span className="text-[11px] font-mono text-ink-muted">
+                                      {
+                                        providerSuggested.filter((s) => checkedSet.has(s.docType))
+                                          .length
+                                      }
+                                      /{providerSuggested.length} needed
+                                    </span>
+                                  </div>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                    {providerSuggested.map((item) => {
+                                      const isNeeded = checkedSet.has(item.docType);
+                                      return (
+                                        <button
+                                          key={item.docType}
+                                          type="button"
+                                          onClick={() => toggleChecklistDocType(item.docType)}
+                                          className={`text-left p-2.5 rounded-lg border transition-all flex items-start gap-2 ${
+                                            isNeeded
+                                              ? "bg-pine-soft/45 border-pine/60 text-ink"
+                                              : "bg-canvas/60 border-hairline text-ink-muted opacity-75 hover:opacity-100"
+                                          }`}
+                                        >
+                                          <span
+                                            className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                                              isNeeded
+                                                ? "bg-pine border-pine text-white"
+                                                : "bg-surface border-border-strong"
+                                            }`}
+                                          >
+                                            {isNeeded && <Check className="w-3 h-3" />}
+                                          </span>
+                                          <div className="min-w-0 flex-1">
+                                            <div className="flex items-center justify-between gap-1.5">
+                                              <span
+                                                className={`text-xs font-semibold truncate ${
+                                                  isNeeded
+                                                    ? "text-ink"
+                                                    : "line-through text-ink-muted"
+                                                }`}
+                                              >
+                                                {item.shortLabel}
+                                              </span>
+                                              <span
+                                                className={`text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0 ${
+                                                  item.uploaded
+                                                    ? "bg-pine-soft text-pine"
+                                                    : isNeeded
+                                                      ? "bg-subtle text-pine"
+                                                      : "bg-subtle text-ink-muted"
+                                                }`}
+                                              >
+                                                {item.uploaded
+                                                  ? "Uploaded"
+                                                  : isNeeded
+                                                    ? item.producerLabel || "Needed"
+                                                    : "Not needed"}
+                                              </span>
+                                            </div>
+                                            <p className="text-[10px] text-ink-muted line-clamp-1 mt-0.5">
+                                              {item.description}
+                                            </p>
+                                          </div>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Section 3: Add Custom Required Items */}
+                              <div className="space-y-2 pt-2 border-t border-hairline/70">
+                                <p className="text-[10px] font-mono uppercase tracking-wider font-semibold text-ink-secondary">
+                                  3. Add Custom Items Needed (Beyond Standard List)
+                                </p>
+                                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                                  <input
+                                    type="text"
+                                    value={newCustomItemTitle}
+                                    onChange={(e) => setNewCustomItemTitle(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter") {
+                                        e.preventDefault();
+                                        addCustomChecklistItem();
+                                      }
+                                    }}
+                                    placeholder="e.g., 2nd Guarantor Net Worth Statement or Signed Reliance Letter"
+                                    className="sm:col-span-5 px-2.5 py-1.5 text-xs rounded border border-hairline bg-canvas text-ink"
+                                  />
+                                  <select
+                                    aria-label="Who uploads this custom item"
+                                    value={newCustomItemOwner}
+                                    onChange={(e) =>
+                                      setNewCustomItemOwner(
+                                        e.target.value as "PROJECT_OWNER" | "SERVICE_PROVIDER"
+                                      )
+                                    }
+                                    className="sm:col-span-3 px-2.5 py-1.5 text-xs rounded border border-hairline bg-canvas text-ink"
+                                  >
+                                    <option value="PROJECT_OWNER">Project Owner Upload</option>
+                                    <option value="SERVICE_PROVIDER">Service Provider Upload</option>
+                                  </select>
+                                  <input
+                                    type="text"
+                                    value={newCustomItemNotes}
+                                    onChange={(e) => setNewCustomItemNotes(e.target.value)}
+                                    placeholder="Optional instructions..."
+                                    className="sm:col-span-3 px-2.5 py-1.5 text-xs rounded border border-hairline bg-canvas text-ink"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={!newCustomItemTitle.trim()}
+                                    onClick={addCustomChecklistItem}
+                                    className="sm:col-span-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded text-xs font-semibold bg-subtle text-ink hover:bg-pine hover:text-white disabled:opacity-40 transition-colors"
+                                  >
+                                    <Plus className="w-3.5 h-3.5" />
+                                    Add
+                                  </button>
+                                </div>
+
+                                {customChecklistItems.length > 0 && (
+                                  <div className="flex flex-wrap gap-1.5 pt-1">
+                                    {customChecklistItems.map((ci) => (
+                                      <span
+                                        key={ci.id}
+                                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] border ${
+                                          ci.owner === "PROJECT_OWNER"
+                                            ? "bg-brass-soft/60 text-ink border-[#e4d3b3]"
+                                            : "bg-pine-soft/60 text-pine border-[#c3dad2]"
+                                        }`}
+                                      >
+                                        <span className="font-semibold">{ci.title}</span>
+                                        <span className="text-[10px] font-mono opacity-75">
+                                          ({ci.owner === "PROJECT_OWNER" ? "Owner" : "Provider"})
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() => removeCustomChecklistItem(ci.id)}
+                                          className="text-ink-muted hover:text-[#a63a2b]"
+                                          aria-label={`Remove ${ci.title}`}
+                                        >
+                                          <X className="w-3 h-3" />
+                                        </button>
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Cover Note + Submit Footer */}
+                              <div className="pt-2 border-t border-hairline flex flex-col sm:flex-row sm:items-center gap-2.5">
+                                <input
+                                  type="text"
+                                  value={checklistCoverNote}
+                                  onChange={(e) => setChecklistCoverNote(e.target.value)}
+                                  placeholder="Optional note to Project Owner (e.g., Needed by Friday to lock rate / issue draft report)"
+                                  className="flex-1 px-3 py-1.5 text-xs rounded border border-hairline bg-canvas text-ink"
+                                />
+                                <div className="flex items-center justify-end gap-2 shrink-0">
+                                  <span className="text-[11px] font-mono text-ink-muted">
+                                    {checkedCount} needed · {notNeededCount} not needed
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingChecklistReqId(null)}
+                                    className="px-2.5 py-1.5 text-xs text-ink-secondary hover:text-ink"
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={savingChecklist}
+                                    onClick={() => handleSendChecklist(opp)}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover disabled:opacity-50 shadow-xs"
+                                  >
+                                    <Send className="w-3.5 h-3.5" />
+                                    {savingChecklist
+                                      ? "Sending..."
+                                      : `Send Required Items List (${checkedCount})`}
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-hairline text-xs">
+                                {/* Left: Project Owner Deliverables & Files to Upload */}
+                                <div className="p-3.5 space-y-2">
+                                  <p className="text-[10px] font-mono uppercase tracking-wider font-semibold text-brass">
+                                    Project Owner Deliverables &amp; Uploads
+                                  </p>
+                                  {ms.ownerDeliverables.length > 0 && (
+                                    <ul className="space-y-1">
+                                      {ms.ownerDeliverables.slice(0, 2).map((od) => (
+                                        <li
+                                          key={od.label}
+                                          className="flex items-start gap-1.5 text-ink-secondary leading-snug"
+                                        >
+                                          <CheckCircle2
+                                            className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                                              od.ready ? "text-pine" : "text-brass"
+                                            }`}
+                                          />
+                                          <span>{od.label}</span>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  )}
+                                  {ms.providerNote && (
+                                    <p className="text-[11px] bg-brass-soft/60 text-ink px-2.5 py-1.5 rounded border border-[#e4d3b3]">
+                                      <strong className="text-brass">Your note to owner:</strong>{" "}
+                                      {ms.providerNote}
+                                    </p>
+                                  )}
+                                  {(ms.ownerFiles.length > 0 || ms.ownerCustomRequests.length > 0) && (
+                                    <div className="pt-1.5 border-t border-hairline/70 space-y-1">
+                                      <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                                        {ms.isProviderConfirmed
+                                          ? "Requested Owner Files (Your Confirmed List)"
+                                          : "Suggested Project Owner Files to Upload"}
+                                      </p>
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {ms.ownerFiles.map((of) => (
+                                          <span
+                                            key={of.docType}
+                                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] border ${
+                                              of.ready
+                                                ? "bg-pine-soft/50 text-pine border-[#c3dad2]"
+                                                : "bg-surface text-brass border-[#e4d3b3]"
+                                            }`}
+                                          >
+                                            {of.ready ? (
+                                              <Check className="w-3 h-3 shrink-0" />
+                                            ) : (
+                                              <Upload className="w-3 h-3 shrink-0" />
+                                            )}
+                                            {of.shortLabel}
+                                          </span>
+                                        ))}
+                                        {ms.ownerCustomRequests.map((cr) => (
+                                          <span
+                                            key={cr.id}
+                                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] border ${
+                                              cr.ready
+                                                ? "bg-pine-soft/50 text-pine border-[#c3dad2]"
+                                                : "bg-brass-soft/70 text-brass border-[#e4d3b3] font-medium"
+                                            }`}
+                                          >
+                                            {cr.ready ? (
+                                              <Check className="w-3 h-3 shrink-0" />
+                                            ) : (
+                                              <Upload className="w-3 h-3 shrink-0" />
+                                            )}
+                                            {cr.title}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+
+                                {/* Right: Service Provider Deliverables & Files to Upload */}
+                                <div className="p-3.5 space-y-2">
+                                  <p className="text-[10px] font-mono uppercase tracking-wider font-semibold text-pine">
+                                    Your Deliverables &amp; Uploads (Service Provider)
+                                  </p>
+                                  <ul className="space-y-1">
+                                    {ms.providerDeliverables.slice(0, 3).map((pd) => (
+                                      <li
+                                        key={pd}
+                                        className="flex items-start gap-1.5 text-ink-secondary leading-snug"
+                                      >
+                                        <FileText className="w-3.5 h-3.5 text-pine shrink-0 mt-0.5" />
+                                        <span>{pd}</span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                  {(ms.providerFiles.length > 0 ||
+                                    ms.providerCustomItems.length > 0) && (
+                                    <div className="pt-1.5 border-t border-hairline/70 space-y-1">
+                                      <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                                        Service Provider Files to Upload
+                                      </p>
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {ms.providerFiles.map((pf) => (
+                                          <span
+                                            key={pf.docType}
+                                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] border ${
+                                              pf.uploaded
+                                                ? "bg-pine-soft/50 text-pine border-[#c3dad2]"
+                                                : "bg-surface text-ink-secondary border-hairline"
+                                            }`}
+                                          >
+                                            {pf.uploaded ? (
+                                              <Check className="w-3 h-3 shrink-0" />
+                                            ) : (
+                                              <Upload className="w-3 h-3 shrink-0 text-pine" />
+                                            )}
+                                            {pf.shortLabel} ({pf.producerLabel})
+                                          </span>
+                                        ))}
+                                        {ms.providerCustomItems.map((pci) => (
+                                          <span
+                                            key={pci.id}
+                                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] border ${
+                                              pci.uploaded
+                                                ? "bg-pine-soft/50 text-pine border-[#c3dad2]"
+                                                : "bg-surface text-ink-secondary border-hairline"
+                                            }`}
+                                          >
+                                            {pci.uploaded ? (
+                                              <Check className="w-3 h-3 shrink-0" />
+                                            ) : (
+                                              <Upload className="w-3 h-3 shrink-0 text-pine" />
+                                            )}
+                                            {pci.title}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+
+                              {ms.notNeededLabels.length > 0 && (
+                                <div className="px-3.5 py-2 border-t border-hairline/70 bg-surface/60 text-[11px] text-ink-muted flex flex-wrap items-center gap-1.5">
+                                  <span className="font-mono uppercase text-[10px]">
+                                    Marked Not Needed:
+                                  </span>
+                                  <span>{ms.notNeededLabels.join(", ")}</span>
+                                </div>
+                              )}
+                            </>
                           )}
                         </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-hairline text-xs">
-                          {/* Left: Project Owner Deliverables & Files to Upload */}
-                          <div className="p-3.5 space-y-2">
-                            <p className="text-[10px] font-mono uppercase tracking-wider font-semibold text-brass">
-                              Project Owner Deliverables &amp; Uploads
-                            </p>
-                            {opp.nextMilestoneSummary.ownerDeliverables.length > 0 && (
-                              <ul className="space-y-1">
-                                {opp.nextMilestoneSummary.ownerDeliverables.slice(0, 2).map((od) => (
-                                  <li
-                                    key={od.label}
-                                    className="flex items-start gap-1.5 text-ink-secondary leading-snug"
-                                  >
-                                    <CheckCircle2
-                                      className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
-                                        od.ready ? "text-pine" : "text-brass"
-                                      }`}
-                                    />
-                                    <span>{od.label}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-                            {opp.nextMilestoneSummary.ownerFiles.length > 0 && (
-                              <div className="pt-1.5 border-t border-hairline/70 space-y-1">
-                                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-                                  Project Owner Files to Upload
-                                </p>
-                                <div className="flex flex-wrap gap-1.5">
-                                  {opp.nextMilestoneSummary.ownerFiles.map((of) => (
-                                    <span
-                                      key={of.docType}
-                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] border ${
-                                        of.ready
-                                          ? "bg-pine-soft/50 text-pine border-[#c3dad2]"
-                                          : "bg-surface text-brass border-[#e4d3b3]"
-                                      }`}
-                                    >
-                                      {of.ready ? (
-                                        <Check className="w-3 h-3 shrink-0" />
-                                      ) : (
-                                        <Upload className="w-3 h-3 shrink-0" />
-                                      )}
-                                      {of.shortLabel}
-                                    </span>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Right: Service Provider Deliverables & Files to Upload */}
-                          <div className="p-3.5 space-y-2">
-                            <p className="text-[10px] font-mono uppercase tracking-wider font-semibold text-pine">
-                              Your Deliverables &amp; Uploads (Service Provider)
-                            </p>
-                            <ul className="space-y-1">
-                              {opp.nextMilestoneSummary.providerDeliverables.slice(0, 3).map((pd) => (
-                                <li
-                                  key={pd}
-                                  className="flex items-start gap-1.5 text-ink-secondary leading-snug"
-                                >
-                                  <FileText className="w-3.5 h-3.5 text-pine shrink-0 mt-0.5" />
-                                  <span>{pd}</span>
-                                </li>
-                              ))}
-                            </ul>
-                            {opp.nextMilestoneSummary.providerFiles.length > 0 && (
-                              <div className="pt-1.5 border-t border-hairline/70 space-y-1">
-                                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-                                  Service Provider Files to Upload
-                                </p>
-                                <div className="flex flex-wrap gap-1.5">
-                                  {opp.nextMilestoneSummary.providerFiles.map((pf) => (
-                                    <span
-                                      key={pf.docType}
-                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] border ${
-                                        pf.uploaded
-                                          ? "bg-pine-soft/50 text-pine border-[#c3dad2]"
-                                          : "bg-surface text-ink-secondary border-hairline"
-                                      }`}
-                                    >
-                                      {pf.uploaded ? (
-                                        <Check className="w-3 h-3 shrink-0" />
-                                      ) : (
-                                        <Upload className="w-3 h-3 shrink-0 text-pine" />
-                                      )}
-                                      {pf.shortLabel} ({pf.producerLabel})
-                                    </span>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    )}
+                      );
+                    })()}
                   </div>
 
                   {/* Discipline-Filtered Relevant Information Package from Project Owner */}

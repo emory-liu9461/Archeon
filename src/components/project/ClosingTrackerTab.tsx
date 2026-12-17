@@ -1100,22 +1100,26 @@ export function ClosingTrackerTab({
                           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                             {/* LEFT SECTION: PROJECT OWNER DELIVERABLES & FILES TO UPLOAD */}
                             <div className="p-4 rounded-lg bg-surface border border-hairline space-y-3">
-                              <div className="flex items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="text-[10px] font-mono uppercase tracking-wider text-pine font-semibold">
                                   Project Owner Deliverables (To Reach Next Milestone)
                                 </span>
                                 {(() => {
                                   const files = item.nextMilestonePlan.ownerRequiredFiles;
-                                  const shared = files.filter((f) => f.state === "SHARED").length;
+                                  const customReqs = item.nextMilestonePlan.ownerCustomRequests;
+                                  const totalOwner = files.length + customReqs.length;
+                                  const readyOwner =
+                                    files.filter((f) => f.state === "SHARED").length +
+                                    customReqs.filter((c) => c.status !== "REQUESTED").length;
                                   return (
                                     <span
                                       className={`text-[10px] font-mono px-2 py-0.5 rounded font-semibold ${
-                                        shared === files.length
+                                        readyOwner === totalOwner
                                           ? "bg-pine-soft text-pine"
                                           : "bg-brass-soft text-brass"
                                       }`}
                                     >
-                                      {shared}/{files.length} files ready
+                                      {readyOwner}/{totalOwner} ready
                                     </span>
                                   );
                                 })()}
@@ -1140,19 +1144,42 @@ export function ClosingTrackerTab({
                                 ))}
                               </ul>
 
-                              {item.neededInputsNote && (
-                                <div className="p-2.5 rounded-md bg-brass-soft/80 border border-[#e4d3b3] text-xs text-ink">
-                                  <span className="font-semibold text-brass">Owner blocker: </span>
-                                  {item.neededInputsNote}
+                              {item.nextMilestonePlan.providerNote && (
+                                <div className="p-2.5 rounded-md bg-pine-soft/50 border border-[#c3dad2] text-xs text-ink">
+                                  <span className="font-semibold text-pine">
+                                    Note from {item.nextMilestonePlan.confirmedByFirm || item.roleLabel}:{" "}
+                                  </span>
+                                  {item.nextMilestonePlan.providerNote}
                                 </div>
                               )}
 
+                              {item.neededInputsNote &&
+                                item.neededInputsNote !== item.nextMilestonePlan.providerNote && (
+                                  <div className="p-2.5 rounded-md bg-brass-soft/80 border border-[#e4d3b3] text-xs text-ink">
+                                    <span className="font-semibold text-brass">Owner blocker: </span>
+                                    {item.neededInputsNote}
+                                  </div>
+                                )}
+
                               {/* Section 1: Project Owner Files to Upload / Share */}
                               <div className="pt-2 border-t border-hairline/70 space-y-1.5">
-                                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted font-semibold">
-                                  Project Owner Files to Upload
-                                </p>
-                                {item.nextMilestonePlan.ownerRequiredFiles.length === 0 ? (
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted font-semibold">
+                                    Project Owner Files to Upload
+                                  </p>
+                                  {item.nextMilestonePlan.isProviderConfirmed ? (
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-pine-soft text-pine">
+                                      <CheckCircle2 className="w-3 h-3" />
+                                      Sent by {item.nextMilestonePlan.confirmedByFirm}
+                                    </span>
+                                  ) : (
+                                    <span className="text-[10px] text-ink-muted">
+                                      Suggested · provider can adjust Needed/Not Needed
+                                    </span>
+                                  )}
+                                </div>
+                                {item.nextMilestonePlan.ownerRequiredFiles.length === 0 &&
+                                item.nextMilestonePlan.ownerCustomRequests.length === 0 ? (
                                   <p className="text-xs text-pine">
                                     No additional owner file uploads required for this milestone.
                                   </p>
@@ -1211,7 +1238,49 @@ export function ClosingTrackerTab({
                                         </button>
                                       );
                                     })}
+
+                                    {/* Custom items requested by the Service Provider */}
+                                    {item.nextMilestonePlan.ownerCustomRequests.map((cr) =>
+                                      cr.status !== "REQUESTED" ? (
+                                        <span
+                                          key={cr.id}
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium bg-pine-soft/80 text-pine border border-[#c3dad2]"
+                                        >
+                                          <CheckCircle2 className="w-3 h-3" />
+                                          {cr.title}
+                                        </span>
+                                      ) : (
+                                        <button
+                                          key={cr.id}
+                                          type="button"
+                                          onClick={() =>
+                                            onOpenDataRoom?.({
+                                              category: item.category,
+                                              editDocId: cr.docId ?? undefined,
+                                            })
+                                          }
+                                          title={cr.notes || "Requested by service provider"}
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium bg-brass-soft/80 text-ink border border-[#e4d3b3] hover:border-pine hover:text-pine"
+                                        >
+                                          <Upload className="w-3 h-3 text-brass" />
+                                          <span>{cr.title}</span>
+                                          <span className="text-[10px] font-semibold text-pine">
+                                            Provide
+                                          </span>
+                                        </button>
+                                      )
+                                    )}
                                   </div>
+                                )}
+
+                                {item.nextMilestonePlan.notNeededLabels.length > 0 && (
+                                  <p className="text-[11px] text-ink-muted pt-1">
+                                    <span className="font-mono uppercase text-[10px]">
+                                      Marked Not Needed by{" "}
+                                      {item.nextMilestonePlan.confirmedByFirm || item.roleLabel}:
+                                    </span>{" "}
+                                    {item.nextMilestonePlan.notNeededLabels.join(", ")}
+                                  </p>
                                 )}
                               </div>
                             </div>
@@ -1257,7 +1326,8 @@ export function ClosingTrackerTab({
                                 <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted font-semibold">
                                   Service Provider Files to Upload
                                 </p>
-                                {item.nextMilestonePlan.providerRequiredFiles.length === 0 ? (
+                                {item.nextMilestonePlan.providerRequiredFiles.length === 0 &&
+                                item.nextMilestonePlan.providerCustomItems.length === 0 ? (
                                   <p className="text-xs text-ink-muted">
                                     Uploaded by {item.firmName || item.roleLabel} via the Provider Portal upon completion.
                                   </p>
@@ -1282,6 +1352,23 @@ export function ClosingTrackerTab({
                                           ({pf.producerLabel}:{" "}
                                           {pf.uploaded ? "Uploaded" : "Pending"})
                                         </span>
+                                      </span>
+                                    ))}
+                                    {item.nextMilestonePlan.providerCustomItems.map((pci) => (
+                                      <span
+                                        key={pci.id}
+                                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium border ${
+                                          pci.uploaded
+                                            ? "bg-pine-soft/80 text-pine border-[#c3dad2]"
+                                            : "bg-canvas text-ink-secondary border-hairline"
+                                        }`}
+                                      >
+                                        {pci.uploaded ? (
+                                          <CheckCircle2 className="w-3 h-3 text-pine" />
+                                        ) : (
+                                          <ArrowRight className="w-3 h-3 text-brass" />
+                                        )}
+                                        <span>{pci.title}</span>
                                       </span>
                                     ))}
                                   </div>

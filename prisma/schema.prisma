@@ -108,9 +108,10 @@ model ServiceRequirement {
   assignedContactName  String?
   assignedContactEmail String?
   assignedDeliverables String?         // JSON array of deliverable strings
-  neededInputsNote     String?         // Specific inputs/blockers needed to complete work
-  consultantProgress   String          @default("NOT_STARTED") // NOT_STARTED | WAITING_ON_INPUTS | IN_PROGRESS | IN_REVIEW | COMPLETED
-  createdAt            DateTime        @default(now())
+  neededInputsNote           String?         // Specific inputs/blockers needed to complete work
+  consultantProgress         String          @default("NOT_STARTED") // NOT_STARTED | WAITING_ON_INPUTS | IN_PROGRESS | IN_REVIEW | COMPLETED
+  providerRequestedChecklist String?         // JSON: ProviderRequestedChecklist (needed/not-needed toggles + custom items sent by provider)
+  createdAt                  DateTime        @default(now())
   updatedAt            DateTime        @updatedAt
 
   invitations          RfpInvitation[]

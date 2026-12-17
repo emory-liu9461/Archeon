@@ -502,14 +502,23 @@ export function ConsultantsHubClient({
                     )}
 
                     <div className="pt-2 border-t border-hairline/70 space-y-1">
-                      <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-                        <span>Project Owner Files to Upload</span>
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                        <span>
+                          {plan.isProviderConfirmed
+                            ? `Requested by ${plan.confirmedByFirm}`
+                            : "Project Owner Files to Upload"}
+                        </span>
                         <span
                           className={
-                            ownerMissingFiles.length === 0 ? "text-pine font-semibold" : "text-brass font-semibold"
+                            ownerMissingFiles.length === 0 &&
+                            plan.ownerCustomRequests.every((c) => c.status !== "REQUESTED")
+                              ? "text-pine font-semibold"
+                              : "text-brass font-semibold"
                           }
                         >
-                          {ownerSharedCount}/{plan.ownerRequiredFiles.length} shared
+                          {ownerSharedCount +
+                            plan.ownerCustomRequests.filter((c) => c.status !== "REQUESTED").length}
+                          /{plan.ownerRequiredFiles.length + plan.ownerCustomRequests.length} ready
                         </span>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
@@ -530,7 +539,29 @@ export function ConsultantsHubClient({
                             {f.meta.shortLabel}
                           </span>
                         ))}
+                        {plan.ownerCustomRequests.map((cr) => (
+                          <span
+                            key={cr.id}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] border ${
+                              cr.status !== "REQUESTED"
+                                ? "bg-pine-soft/50 text-pine border-[#c3dad2]"
+                                : "bg-brass-soft/70 text-brass border-[#e4d3b3] font-medium"
+                            }`}
+                          >
+                            {cr.status !== "REQUESTED" ? (
+                              <CheckCircle2 className="w-3 h-3 shrink-0" />
+                            ) : (
+                              <AlertCircle className="w-3 h-3 shrink-0" />
+                            )}
+                            {cr.title}
+                          </span>
+                        ))}
                       </div>
+                      {plan.notNeededLabels.length > 0 && (
+                        <p className="text-[10px] text-ink-muted pt-0.5">
+                          Not needed: {plan.notNeededLabels.join(", ")}
+                        </p>
+                      )}
                     </div>
 
                     {(item.assignmentSource === "UNASSIGNED" ||

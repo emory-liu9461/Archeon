@@ -86,6 +86,7 @@ export default async function ConsultantsPage() {
           assignedDeliverables: req.assignedDeliverables,
           neededInputsNote: req.neededInputsNote,
           consultantProgress: req.consultantProgress,
+          providerRequestedChecklist: req.providerRequestedChecklist,
           invitations: req.invitations,
           bids: req.bids,
         },

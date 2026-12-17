@@ -9,7 +9,10 @@ import {
   DOCUMENT_TYPE_MAP,
   SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES,
   getProviderFileChecklist,
+  isServiceProviderUploadDoc,
+  parseProviderRequestedChecklist,
   type DocumentType,
+  type ProviderRequestedChecklist,
   type SuggestedDocChecklistItem,
 } from "./information-exchange";
 import { INTERPARTY_ROUTING_RULES } from "./interparty-routing";
@@ -758,6 +761,13 @@ export interface NextMilestoneActionPlan {
     done: boolean;
   }[];
   ownerRequiredFiles: SuggestedDocChecklistItem[];
+  ownerCustomRequests: {
+    id: string;
+    title: string;
+    notes?: string;
+    docId?: string | null;
+    status: "REQUESTED" | "PROVIDED" | "VERIFIED";
+  }[];
   providerDeliverables: {
     label: string;
     done: boolean;
@@ -770,6 +780,17 @@ export interface NextMilestoneActionPlan {
     uploaded: boolean;
     fileName?: string | null;
   }[];
+  providerCustomItems: {
+    id: string;
+    title: string;
+    notes?: string;
+    uploaded: boolean;
+  }[];
+  isProviderConfirmed: boolean;
+  confirmedByFirm: string | null;
+  confirmedAt: string | null;
+  providerNote: string | null;
+  notNeededLabels: string[];
   peerDependencies: {
     category: ServiceCategory;
     label: string;
@@ -903,6 +924,7 @@ export function buildConsultantWorkItem(input: {
     assignedDeliverables?: string | null;
     neededInputsNote?: string | null;
     consultantProgress?: string | null;
+    providerRequestedChecklist?: string | null;
     invitations: { id: string }[];
     bids: {
       id: string;
@@ -1142,20 +1164,124 @@ export function buildConsultantWorkItem(input: {
   }
 
   const activeStep = steps[activeStepIndex] ?? steps[0];
+  const providerChecklist = parseProviderRequestedChecklist(req.providerRequestedChecklist);
 
   // Match only the owner-supplied files relevant to THIS milestone step (respecting dealType)
-  const checklistByType = new Map(fileChecklist.map((c) => [c.meta.type, c]));
-  const stepOwnerFiles: SuggestedDocChecklistItem[] = [];
-  for (const dt of activeStep.ownerDocTypes) {
-    const found = checklistByType.get(dt);
-    if (found) stepOwnerFiles.push(found);
+  const checklistByType = new Map(fullChecklist.map((c) => [c.meta.type, c]));
+
+  const resolveDocTypeChecklistItem = (dt: DocumentType): SuggestedDocChecklistItem | null => {
+    const fromFull = checklistByType.get(dt);
+    if (fromFull) return fromFull;
+    const meta = DOCUMENT_TYPE_MAP[dt];
+    if (!meta) return null;
+    const matchingDoc = project.documents.find((d) => d.docType === dt);
+    if (!matchingDoc) {
+      return { meta, state: "MISSING", reasonHint: "Requested by service provider" };
+    }
+    if (matchingDoc.status === "REQUESTED") {
+      return {
+        meta,
+        state: "REQUESTED",
+        docId: matchingDoc.id,
+        docTitle: matchingDoc.title,
+        fileName: matchingDoc.fileName ?? null,
+        reasonHint: "Requested — pending upload",
+      };
+    }
+    return {
+      meta,
+      state: "SHARED",
+      docId: matchingDoc.id,
+      docTitle: matchingDoc.title,
+      fileName: matchingDoc.fileName ?? null,
+      reasonHint: `Shared with ${catMeta.shortLabel}`,
+    };
+  };
+
+  let effectiveStepFiles: SuggestedDocChecklistItem[];
+  if (providerChecklist) {
+    effectiveStepFiles = providerChecklist.neededDocTypes
+      .filter((dt) => !isServiceProviderUploadDoc(dt))
+      .map(resolveDocTypeChecklistItem)
+      .filter((x): x is SuggestedDocChecklistItem => Boolean(x));
+  } else {
+    const stepOwnerFiles: SuggestedDocChecklistItem[] = [];
+    for (const dt of activeStep.ownerDocTypes) {
+      const found = checklistByType.get(dt);
+      if (found && !THIRD_PARTY_OUTPUT_DOCS.has(found.meta.type)) {
+        stepOwnerFiles.push(found);
+      }
+    }
+    // If dealType filtered out all step docs (e.g. dev vs stabilized), show top 3 owner files from checklist
+    effectiveStepFiles = stepOwnerFiles.length > 0 ? stepOwnerFiles : fileChecklist.slice(0, 3);
   }
-  // If dealType filtered out all step docs (e.g. dev vs stabilized), show top 3 owner files from checklist
-  const effectiveStepFiles =
-    stepOwnerFiles.length > 0 ? stepOwnerFiles : fileChecklist.slice(0, 3);
+
+  // Resolve custom items requested by the service provider from the Project Owner
+  const ownerCustomRequests: NextMilestoneActionPlan["ownerCustomRequests"] = [];
+  if (providerChecklist) {
+    for (const ci of providerChecklist.customItems) {
+      if (ci.owner !== "PROJECT_OWNER") continue;
+      const linked =
+        (ci.docId && project.documents.find((d) => d.id === ci.docId)) ||
+        project.documents.find(
+          (d) => d.title.toLowerCase() === ci.title.toLowerCase()
+        );
+      const status =
+        linked?.status === "VERIFIED"
+          ? "VERIFIED"
+          : linked?.status === "PROVIDED"
+            ? "PROVIDED"
+            : "REQUESTED";
+      ownerCustomRequests.push({
+        id: ci.id,
+        title: ci.title,
+        notes: ci.notes,
+        docId: linked?.id ?? ci.docId ?? null,
+        status,
+      });
+    }
+  } else {
+    // Also surface any ad-hoc REQUESTED docs explicitly directed to this category that aren't already represented
+    const shownTypes = new Set(effectiveStepFiles.map((f) => f.meta.type));
+    for (const doc of project.documents) {
+      if (doc.status !== "REQUESTED") continue;
+      const cats = parseJsonArray(doc.relevantCategories);
+      if (!cats.includes(category)) continue;
+      const isCatalogAlreadyShown =
+        shownTypes.has(doc.docType as DocumentType) &&
+        DOCUMENT_TYPE_MAP[doc.docType as DocumentType]?.label.toLowerCase() ===
+          doc.title.toLowerCase();
+      if (isCatalogAlreadyShown) continue;
+      ownerCustomRequests.push({
+        id: doc.id,
+        title: doc.title,
+        docId: doc.id,
+        status: "REQUESTED",
+      });
+    }
+  }
+
+  const providerCustomItems: NextMilestoneActionPlan["providerCustomItems"] = (
+    providerChecklist?.customItems ?? []
+  )
+    .filter((ci) => ci.owner === "SERVICE_PROVIDER")
+    .map((ci) => ({
+      id: ci.id,
+      title: ci.title,
+      notes: ci.notes,
+      uploaded: project.documents.some(
+        (d) =>
+          (d.status === "PROVIDED" || d.status === "VERIFIED") &&
+          d.title.toLowerCase() === ci.title.toLowerCase()
+      ),
+    }));
 
   const isEngaged =
     assignmentSource === "ARCHEON_AWARDED" || assignmentSource === "EXTERNAL_ASSIGNED";
+
+  const allOwnerFilesReady =
+    effectiveStepFiles.every((f) => f.state === "SHARED") &&
+    ownerCustomRequests.every((c) => c.status !== "REQUESTED");
 
   const ownerActionItems: { label: string; done: boolean }[] = [];
   if (!isEngaged) {
@@ -1171,8 +1297,8 @@ export function buildConsultantWorkItem(input: {
     const done =
       consultantProgress === "COMPLETED" ||
       (isEngaged &&
-        effectiveStepFiles.length > 0 &&
-        effectiveStepFiles.every((f) => f.state === "SHARED"));
+        (effectiveStepFiles.length > 0 || ownerCustomRequests.length > 0) &&
+        allOwnerFilesReady);
     ownerActionItems.push({ label: actionLabel, done });
   }
 
@@ -1185,7 +1311,7 @@ export function buildConsultantWorkItem(input: {
     done: consultantProgress === "COMPLETED",
   }));
 
-  // Build Service Provider Files to Upload (this provider's own report output + any upstream specialist reports needed for this milestone)
+  // Build Service Provider Files to Upload (either provider-confirmed specialist reports OR milestone defaults)
   const providerFileSet = new Map<
     DocumentType,
     {
@@ -1198,32 +1324,54 @@ export function buildConsultantWorkItem(input: {
     }
   >();
 
-  for (const [dtStr, producerCat] of Object.entries(
-    SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES
-  ) as [DocumentType, ServiceCategory][]) {
-    const isOwnOutput = producerCat === category;
-    const isStepPeerReport =
-      (activeStep.peerDependencies ?? []).includes(producerCat) &&
-      project.requirements.some((r) => r.category === producerCat);
-    const isRelevantSpecialistReport =
-      fullChecklist.some((fc) => fc.meta.type === dtStr) &&
-      project.requirements.some((r) => r.category === producerCat);
-
-    if (isOwnOutput || isStepPeerReport || (isRelevantSpecialistReport && activeStepIndex >= 1)) {
+  if (providerChecklist) {
+    for (const dt of providerChecklist.neededDocTypes) {
+      const producerCat = SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES[dt];
+      if (!producerCat) continue;
       const existing = project.documents.find(
-        (d) => d.docType === dtStr && (d.status === "PROVIDED" || d.status === "VERIFIED")
+        (d) => d.docType === dt && (d.status === "PROVIDED" || d.status === "VERIFIED")
       );
-      providerFileSet.set(dtStr, {
-        docType: dtStr,
-        shortLabel: DOCUMENT_TYPE_MAP[dtStr]?.shortLabel ?? dtStr,
+      providerFileSet.set(dt, {
+        docType: dt,
+        shortLabel: DOCUMENT_TYPE_MAP[dt]?.shortLabel ?? dt,
         producerCategory: producerCat,
         producerLabel: SERVICE_CATEGORIES[producerCat]?.shortLabel ?? producerCat,
         uploaded: Boolean(existing),
         fileName: existing?.fileName ?? null,
       });
     }
+  } else {
+    for (const [dtStr, producerCat] of Object.entries(
+      SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES
+    ) as [DocumentType, ServiceCategory][]) {
+      const isOwnOutput = producerCat === category;
+      const isStepPeerReport =
+        (activeStep.peerDependencies ?? []).includes(producerCat) &&
+        project.requirements.some((r) => r.category === producerCat);
+      const isRelevantSpecialistReport =
+        fullChecklist.some((fc) => fc.meta.type === dtStr) &&
+        project.requirements.some((r) => r.category === producerCat);
+
+      if (isOwnOutput || isStepPeerReport || (isRelevantSpecialistReport && activeStepIndex >= 1)) {
+        const existing = project.documents.find(
+          (d) => d.docType === dtStr && (d.status === "PROVIDED" || d.status === "VERIFIED")
+        );
+        providerFileSet.set(dtStr, {
+          docType: dtStr,
+          shortLabel: DOCUMENT_TYPE_MAP[dtStr]?.shortLabel ?? dtStr,
+          producerCategory: producerCat,
+          producerLabel: SERVICE_CATEGORIES[producerCat]?.shortLabel ?? producerCat,
+          uploaded: Boolean(existing),
+          fileName: existing?.fileName ?? null,
+        });
+      }
+    }
   }
   const providerRequiredFiles = Array.from(providerFileSet.values());
+
+  const notNeededLabels = (providerChecklist?.notNeededDocTypes ?? []).map(
+    (dt) => DOCUMENT_TYPE_MAP[dt]?.shortLabel ?? dt
+  );
 
   const nextMilestonePlan: NextMilestoneActionPlan = {
     milestoneTitle: nextOpenLinkedMs?.title || activeStep.milestoneTitle,
@@ -1232,20 +1380,27 @@ export function buildConsultantWorkItem(input: {
       consultantProgress === "COMPLETED"
         ? "COMPLETED"
         : nextOpenLinkedMs?.status ||
-          (effectiveStepFiles.some((f) => f.state !== "SHARED")
-            ? "WAITING_ON_OWNER"
-            : "IN_PROGRESS"),
+          (!allOwnerFilesReady ? "WAITING_ON_OWNER" : "IN_PROGRESS"),
     linkedMilestoneId: nextOpenLinkedMs?.id ?? null,
     stepNumber: activeStep.stepNumber,
     totalSteps: steps.length,
     ownerActionItems,
     ownerRequiredFiles: effectiveStepFiles,
+    ownerCustomRequests,
     providerDeliverables: providerStepDeliverables,
     providerRequiredFiles,
+    providerCustomItems,
+    isProviderConfirmed: Boolean(providerChecklist),
+    confirmedByFirm: providerChecklist?.sentByFirm ?? null,
+    confirmedAt: providerChecklist?.sentAt ?? null,
+    providerNote: providerChecklist?.note ?? null,
+    notNeededLabels,
     peerDependencies: stepPeerDeps,
   };
 
-  const stepMissingCount = effectiveStepFiles.filter((f) => f.state !== "SHARED").length;
+  const stepMissingCount =
+    effectiveStepFiles.filter((f) => f.state !== "SHARED").length +
+    ownerCustomRequests.filter((c) => c.status === "REQUESTED").length;
 
   const needsAttention =
     consultantProgress !== "COMPLETED" &&
@@ -1302,14 +1457,15 @@ export function buildConsultantWorkItem(input: {
 }
 
 /**
- * Computes a clean, compact two-sided Next Milestone summary for a single
- * Service Provider viewing an opportunity in the Provider Portal.
+ * Computes a clean, compact two-sided Next Milestone summary + customizable
+ * Needed/Not Needed checklist suggestions for a Service Provider in the Provider Portal.
  */
 export function buildProviderNextMilestoneSummary(input: {
   category: ServiceCategory;
   dealType: string;
   projectStatus?: string;
   isEngaged: boolean;
+  providerRequestedChecklist?: string | null;
   documents: {
     id: string;
     docType: string;
@@ -1325,17 +1481,20 @@ export function buildProviderNextMilestoneSummary(input: {
   nextMilestone?: { title: string; dueDate: string; status: string } | null;
 }) {
   const playbook = CONSULTANT_PLAYBOOK[input.category] ?? CONSULTANT_PLAYBOOK.LENDER;
-  const fullChecklist = getProviderFileChecklist(
+  const fullRoleChecklist = getProviderFileChecklist(
     input.category,
     input.documents,
     input.defaultFileAccess,
     input.dealType
-  ).filter((item) => !THIRD_PARTY_OUTPUT_DOCS.has(item.meta.type));
+  );
+  const ownerOnlyRoleChecklist = fullRoleChecklist.filter(
+    (item) => !THIRD_PARTY_OUTPUT_DOCS.has(item.meta.type)
+  );
 
   const steps =
     playbook.milestoneSteps && playbook.milestoneSteps.length > 0
       ? playbook.milestoneSteps
-      : buildFallbackSteps(input.category, playbook, fullChecklist);
+      : buildFallbackSteps(input.category, playbook, ownerOnlyRoleChecklist);
 
   const stepIdx = !input.isEngaged
     ? 0
@@ -1344,53 +1503,158 @@ export function buildProviderNextMilestoneSummary(input: {
       : Math.min(steps.length - 1, 1);
   const step = steps[stepIdx] ?? steps[0];
 
-  const byType = new Map(fullChecklist.map((c) => [c.meta.type, c]));
+  const byType = new Map(fullRoleChecklist.map((c) => [c.meta.type, c]));
   const stepDocs = step.ownerDocTypes
     .map((dt) => byType.get(dt))
-    .filter((x): x is SuggestedDocChecklistItem => Boolean(x));
-  const ownerFiles = stepDocs.length > 0 ? stepDocs : fullChecklist.slice(0, 3);
+    .filter((x): x is SuggestedDocChecklistItem => Boolean(x) && !THIRD_PARTY_OUTPUT_DOCS.has(x!.meta.type));
+  const defaultStepOwnerFiles =
+    stepDocs.length > 0 ? stepDocs : ownerOnlyRoleChecklist.slice(0, 3);
+  const defaultStepOwnerSet = new Set(defaultStepOwnerFiles.map((f) => f.meta.type));
 
-  const providerFiles: {
+  const savedChecklist: ProviderRequestedChecklist | null = parseProviderRequestedChecklist(
+    input.providerRequestedChecklist
+  );
+  const savedNeededSet = savedChecklist ? new Set(savedChecklist.neededDocTypes) : null;
+
+  // Build full suggested catalog items for this role so the provider can check Needed / Not Needed
+  const suggestedItems = fullRoleChecklist.map((item) => {
+    const producerCat = SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES[item.meta.type];
+    const isProviderOwned = Boolean(producerCat);
+    const defaultNeeded = isProviderOwned
+      ? producerCat === input.category ||
+        (step.peerDependencies ?? []).includes(producerCat!)
+      : defaultStepOwnerSet.has(item.meta.type);
+
+    return {
+      docType: item.meta.type,
+      shortLabel: item.meta.shortLabel,
+      description: item.meta.description,
+      owner: (isProviderOwned ? "SERVICE_PROVIDER" : "PROJECT_OWNER") as
+        | "PROJECT_OWNER"
+        | "SERVICE_PROVIDER",
+      producerLabel: producerCat
+        ? SERVICE_CATEGORIES[producerCat]?.shortLabel ?? producerCat
+        : null,
+      defaultNeeded,
+      checked: savedNeededSet ? savedNeededSet.has(item.meta.type) : defaultNeeded,
+      uploaded: item.state === "SHARED",
+    };
+  });
+
+  // Compute active owner files & provider files (respecting savedChecklist if sent!)
+  const activeOwnerFiles = savedChecklist
+    ? savedChecklist.neededDocTypes
+        .filter((dt) => !isServiceProviderUploadDoc(dt))
+        .map((dt) => {
+          const found = byType.get(dt);
+          return {
+            docType: dt,
+            shortLabel: DOCUMENT_TYPE_MAP[dt]?.shortLabel ?? dt,
+            ready:
+              found?.state === "SHARED" ||
+              input.documents.some(
+                (d) => d.docType === dt && (d.status === "PROVIDED" || d.status === "VERIFIED")
+              ),
+          };
+        })
+    : defaultStepOwnerFiles.map((f) => ({
+        docType: f.meta.type,
+        shortLabel: DOCUMENT_TYPE_MAP[f.meta.type]?.shortLabel ?? f.meta.shortLabel,
+        ready: f.state === "SHARED",
+      }));
+
+  const activeProviderFiles: {
     docType: DocumentType;
     shortLabel: string;
     producerLabel: string;
     uploaded: boolean;
   }[] = [];
 
-  for (const [dtStr, producerCat] of Object.entries(
-    SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES
-  ) as [DocumentType, ServiceCategory][]) {
-    if (
-      producerCat === input.category ||
-      (step.peerDependencies ?? []).includes(producerCat)
-    ) {
+  if (savedChecklist) {
+    for (const dt of savedChecklist.neededDocTypes) {
+      const producerCat = SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES[dt];
+      if (!producerCat) continue;
       const existing = input.documents.find(
-        (d) => d.docType === dtStr && (d.status === "PROVIDED" || d.status === "VERIFIED")
+        (d) => d.docType === dt && (d.status === "PROVIDED" || d.status === "VERIFIED")
       );
-      providerFiles.push({
-        docType: dtStr,
-        shortLabel: DOCUMENT_TYPE_MAP[dtStr]?.shortLabel ?? dtStr,
+      activeProviderFiles.push({
+        docType: dt,
+        shortLabel: DOCUMENT_TYPE_MAP[dt]?.shortLabel ?? dt,
         producerLabel: SERVICE_CATEGORIES[producerCat]?.shortLabel ?? producerCat,
         uploaded: Boolean(existing),
       });
     }
+  } else {
+    for (const [dtStr, producerCat] of Object.entries(
+      SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES
+    ) as [DocumentType, ServiceCategory][]) {
+      if (
+        producerCat === input.category ||
+        (step.peerDependencies ?? []).includes(producerCat)
+      ) {
+        const existing = input.documents.find(
+          (d) => d.docType === dtStr && (d.status === "PROVIDED" || d.status === "VERIFIED")
+        );
+        activeProviderFiles.push({
+          docType: dtStr,
+          shortLabel: DOCUMENT_TYPE_MAP[dtStr]?.shortLabel ?? dtStr,
+          producerLabel: SERVICE_CATEGORIES[producerCat]?.shortLabel ?? producerCat,
+          uploaded: Boolean(existing),
+        });
+      }
+    }
   }
+
+  const ownerCustomRequests = (savedChecklist?.customItems ?? [])
+    .filter((ci) => ci.owner === "PROJECT_OWNER")
+    .map((ci) => {
+      const linked =
+        (ci.docId && input.documents.find((d) => d.id === ci.docId)) ||
+        input.documents.find((d) => d.title.toLowerCase() === ci.title.toLowerCase());
+      return {
+        id: ci.id,
+        title: ci.title,
+        notes: ci.notes,
+        ready: linked?.status === "PROVIDED" || linked?.status === "VERIFIED",
+      };
+    });
+
+  const providerCustomItems = (savedChecklist?.customItems ?? [])
+    .filter((ci) => ci.owner === "SERVICE_PROVIDER")
+    .map((ci) => ({
+      id: ci.id,
+      title: ci.title,
+      notes: ci.notes,
+      uploaded: input.documents.some(
+        (d) =>
+          (d.status === "PROVIDED" || d.status === "VERIFIED") &&
+          d.title.toLowerCase() === ci.title.toLowerCase()
+      ),
+    }));
 
   return {
     milestoneTitle: input.nextMilestone?.title || step.milestoneTitle,
     milestoneDueDate: input.nextMilestone?.dueDate || null,
     stepLabel: `Step ${step.stepNumber} of ${steps.length}`,
-    ownerFiles: ownerFiles.map((f) => ({
-      docType: f.meta.type,
-      shortLabel: DOCUMENT_TYPE_MAP[f.meta.type]?.shortLabel ?? f.meta.shortLabel,
-      ready: f.state === "SHARED",
-    })),
+    isProviderConfirmed: Boolean(savedChecklist),
+    confirmedByFirm: savedChecklist?.sentByFirm ?? null,
+    confirmedAt: savedChecklist?.sentAt ?? null,
+    providerNote: savedChecklist?.note ?? null,
+    notNeededLabels: (savedChecklist?.notNeededDocTypes ?? []).map(
+      (dt) => DOCUMENT_TYPE_MAP[dt]?.shortLabel ?? dt
+    ),
+    ownerFiles: activeOwnerFiles,
+    ownerCustomRequests,
     ownerDeliverables: step.ownerDeliverables.map((label) => ({
       label,
-      ready: input.isEngaged && ownerFiles.every((f) => f.state === "SHARED"),
+      ready: input.isEngaged && activeOwnerFiles.every((f) => f.ready),
     })),
     providerDeliverables: step.providerDeliverables,
-    providerFiles,
+    providerFiles: activeProviderFiles,
+    providerCustomItems,
+    suggestedItems,
+    savedChecklist,
   };
 }
+
 

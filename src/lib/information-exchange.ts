@@ -717,3 +717,72 @@ export function generateDefaultProjectDocuments(input: {
 
   return docs;
 }
+
+export interface ProviderChecklistCustomItem {
+  id: string;
+  title: string;
+  notes?: string;
+  owner: "PROJECT_OWNER" | "SERVICE_PROVIDER";
+  docId?: string | null;
+}
+
+export interface ProviderRequestedChecklist {
+  /** Standard catalog docTypes checked as NEEDED by the service provider */
+  neededDocTypes: DocumentType[];
+  /** Standard catalog docTypes explicitly unchecked as NOT NEEDED by the service provider */
+  notNeededDocTypes: DocumentType[];
+  /** Custom items added by the service provider beyond the suggested catalog */
+  customItems: ProviderChecklistCustomItem[];
+  /** Optional cover note sent alongside the checklist */
+  note?: string;
+  sentByFirm: string;
+  sentByContact?: string;
+  sentAt: string;
+}
+
+export function parseProviderRequestedChecklist(
+  raw: string | null | undefined
+): ProviderRequestedChecklist | null {
+  if (!raw || !raw.trim()) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    return {
+      neededDocTypes: Array.isArray(parsed.neededDocTypes)
+        ? parsed.neededDocTypes.filter((t: unknown): t is DocumentType =>
+            typeof t === "string" && Boolean(DOCUMENT_TYPE_MAP[t as DocumentType])
+          )
+        : [],
+      notNeededDocTypes: Array.isArray(parsed.notNeededDocTypes)
+        ? parsed.notNeededDocTypes.filter((t: unknown): t is DocumentType =>
+            typeof t === "string" && Boolean(DOCUMENT_TYPE_MAP[t as DocumentType])
+          )
+        : [],
+      customItems: Array.isArray(parsed.customItems)
+        ? parsed.customItems
+            .filter(
+              (c: unknown): c is ProviderChecklistCustomItem =>
+                Boolean(c) && typeof c === "object" && typeof (c as { title?: unknown }).title === "string"
+            )
+            .map((c: ProviderChecklistCustomItem) => ({
+              id: String(c.id || `custom-${Math.random().toString(36).slice(2, 8)}`),
+              title: String(c.title).trim(),
+              notes: c.notes ? String(c.notes).trim() : undefined,
+              owner: c.owner === "SERVICE_PROVIDER" ? "SERVICE_PROVIDER" : "PROJECT_OWNER",
+              docId: c.docId ? String(c.docId) : null,
+            }))
+            .filter((c: ProviderChecklistCustomItem) => c.title.length > 0)
+        : [],
+      note: typeof parsed.note === "string" && parsed.note.trim() ? parsed.note.trim() : undefined,
+      sentByFirm: typeof parsed.sentByFirm === "string" ? parsed.sentByFirm : "Service Provider",
+      sentByContact:
+        typeof parsed.sentByContact === "string" && parsed.sentByContact.trim()
+          ? parsed.sentByContact.trim()
+          : undefined,
+      sentAt: typeof parsed.sentAt === "string" ? parsed.sentAt : new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+

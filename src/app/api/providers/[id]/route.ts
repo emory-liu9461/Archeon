@@ -256,6 +256,7 @@ export async function GET(
           dealType: reqItem.project.dealType,
           projectStatus: reqItem.project.status,
           isEngaged,
+          providerRequestedChecklist: reqItem.providerRequestedChecklist,
           documents: canSeeDocs ? relevantDocuments : [],
           defaultFileAccess: reqItem.project.defaultFileAccess,
           nextMilestone: linkedNextMs
