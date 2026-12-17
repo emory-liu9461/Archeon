@@ -45,6 +45,10 @@ import {
 } from "@/lib/interparty-routing";
 import { parseProjectDocumentText } from "@/lib/document-parser";
 import { StatusBadge } from "@/components/ui";
+import {
+  ExternalSharePackagesPanel,
+  type ExternalPackagePrefill,
+} from "./ExternalSharePackagesPanel";
 import type {
   SerializedGuarantorProfile,
   SerializedProject,
@@ -58,6 +62,8 @@ interface DataRoomTabProps {
   prefillDocType?: DocumentType | null;
   editDocId?: string | null;
   onConsumeIntent?: () => void;
+  externalPackagePrefill?: ExternalPackagePrefill | null;
+  onConsumeExternalPrefill?: () => void;
 }
 
 export function DataRoomTab({
@@ -67,6 +73,8 @@ export function DataRoomTab({
   prefillDocType,
   editDocId,
   onConsumeIntent,
+  externalPackagePrefill,
+  onConsumeExternalPrefill,
 }: DataRoomTabProps) {
   const [disciplineView, setDisciplineView] = useState<string>(initialDiscipline || "ALL");
   const [showAddForm, setShowAddForm] = useState(false);
@@ -1121,6 +1129,14 @@ export function DataRoomTab({
           );
         })()}
       </section>
+
+      {/* External Share & Document Request Packages for Off-Platform Lenders & Consultants */}
+      <ExternalSharePackagesPanel
+        project={project}
+        onRefresh={onRefresh}
+        prefill={externalPackagePrefill}
+        onConsumePrefill={onConsumeExternalPrefill}
+      />
 
       {/* Reusable Financing Sponsors & Guarantors Panel */}
       {(() => {

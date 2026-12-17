@@ -52,6 +52,9 @@ export default async function ProjectDetailPage({
         orderBy: { createdAt: "asc" },
         include: { guarantor: true },
       },
+      externalSharePackages: {
+        orderBy: { createdAt: "desc" },
+      },
     },
   });
 

@@ -46,6 +46,9 @@ export async function GET(
           orderBy: { createdAt: "asc" },
           include: { guarantor: true },
         },
+        externalSharePackages: {
+          orderBy: { createdAt: "desc" },
+        },
       },
     });
 

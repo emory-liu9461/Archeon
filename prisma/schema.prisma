@@ -90,6 +90,7 @@ model Project {
   portfolioRecords           PortfolioRecord[]
   accessRequests             ProjectAccessRequest[]
   projectGuarantors          ProjectGuarantor[]
+  externalSharePackages      ExternalSharePackage[]
 }
 
 model ServiceRequirement {
@@ -369,6 +370,31 @@ model ProjectGuarantor {
 
   @@unique([projectId, guarantorId])
 }
+
+model ExternalSharePackage {
+  id                   String    @id @default(cuid())
+  token                String    @unique @default(cuid())
+  projectId            String
+  project              Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  requirementId        String?
+  recipientRole        String    // ServiceCategory code (LENDER, LEGAL_COUNSEL, APPRAISER, etc.)
+  recipientFirm        String
+  recipientName        String?
+  recipientEmail       String
+  packageTitle         String
+  message              String?
+  sharedDocumentIds    String    @default("[]") // JSON array of ProjectDocument IDs shared with this external party
+  requestedItems       String    @default("[]") // JSON array of { id, title, docType?, notes?, status: "PENDING"|"UPLOADED", fulfilledDocId?, fileName? }
+  allowExternalUploads Boolean   @default(true)
+  includeGuarantors    Boolean   @default(false)
+  status               String    @default("SENT") // SENT | VIEWED | PARTIAL | COMPLETED | REVOKED
+  sentAt               DateTime  @default(now())
+  viewedAt             DateTime?
+  expiresAt            DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+}
+
 
 
 

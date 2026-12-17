@@ -43,6 +43,7 @@ import {
 } from "@/lib/consultant-playbook";
 import type { DocumentType } from "@/lib/information-exchange";
 import { CategoryTag, StatusBadge } from "@/components/ui";
+import type { ExternalPackagePrefill } from "./ExternalSharePackagesPanel";
 import type { SerializedProject } from "./types";
 
 interface ClosingTrackerTabProps {
@@ -55,6 +56,7 @@ interface ClosingTrackerTabProps {
     editDocId?: string;
   }) => void;
   onOpenMatchingForRequirement?: (requirementId: string) => void;
+  onSendExternalPackage?: (prefill: ExternalPackagePrefill) => void;
 }
 
 const MILESTONE_STATUSES = [
@@ -86,6 +88,7 @@ export function ClosingTrackerTab({
   onStageChange,
   onOpenDataRoom,
   onOpenMatchingForRequirement,
+  onSendExternalPackage,
 }: ClosingTrackerTabProps) {
   const [phaseFilter, setPhaseFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
@@ -1083,6 +1086,24 @@ export function ClosingTrackerTab({
                                 <Plus className="w-3 h-3" />
                                 Track Milestone
                               </button>
+                              {onSendExternalPackage && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onSendExternalPackage({
+                                      requirementId: item.requirementId,
+                                      recipientRole: item.category,
+                                      recipientFirm: item.firmName ?? undefined,
+                                      recipientName: item.contactName ?? undefined,
+                                      recipientEmail: item.contactEmail ?? undefined,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded bg-surface border border-pine/40 text-pine font-semibold hover:bg-pine-soft"
+                                >
+                                  <Send className="w-3 h-3" />
+                                  Send External Package
+                                </button>
+                              )}
                               {!item.firmName && onOpenMatchingForRequirement && (
                                 <button
                                   type="button"

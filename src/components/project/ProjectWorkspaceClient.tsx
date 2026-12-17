@@ -32,6 +32,7 @@ import { BidComparisonTab } from "./BidComparisonTab";
 import { ClosingTrackerTab } from "./ClosingTrackerTab";
 import { DataRoomTab } from "./DataRoomTab";
 import { InterPartyHubTab } from "./InterPartyHubTab";
+import type { ExternalPackagePrefill } from "./ExternalSharePackagesPanel";
 import type { SerializedMatchResult, SerializedProject } from "./types";
 
 interface ProjectWorkspaceClientProps {
@@ -71,10 +72,16 @@ export function ProjectWorkspaceClient({
     docType?: DocumentType;
     editDocId?: string;
   } | null>(null);
+  const [externalPackagePrefill, setExternalPackagePrefill] =
+    useState<ExternalPackagePrefill | null>(null);
   const [updatingStage, setUpdatingStage] = useState(false);
 
   const clearDataRoomIntent = useCallback(() => {
     setDataRoomIntent(null);
+  }, []);
+
+  const clearExternalPackagePrefill = useCallback(() => {
+    setExternalPackagePrefill(null);
   }, []);
 
   const refreshProject = useCallback(async () => {
@@ -445,6 +452,8 @@ export function ProjectWorkspaceClient({
             prefillDocType={dataRoomIntent?.docType ?? null}
             editDocId={dataRoomIntent?.editDocId ?? null}
             onConsumeIntent={clearDataRoomIntent}
+            externalPackagePrefill={externalPackagePrefill}
+            onConsumeExternalPrefill={clearExternalPackagePrefill}
           />
         )}
 
@@ -490,6 +499,10 @@ export function ProjectWorkspaceClient({
             onOpenMatchingForRequirement={(reqId) => {
               setFocusedMatchingReqId(reqId);
               setActiveTab("matching");
+            }}
+            onSendExternalPackage={(prefill) => {
+              setExternalPackagePrefill(prefill);
+              setActiveTab("dataroom");
             }}
           />
         )}

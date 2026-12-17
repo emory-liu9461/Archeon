@@ -290,6 +290,41 @@ export interface SerializedProject {
   portfolioRecords: SerializedPortfolioRecord[];
   accessRequests?: SerializedAccessRequest[];
   projectGuarantors?: SerializedProjectGuarantor[];
+  externalSharePackages?: SerializedExternalSharePackage[];
+}
+
+export interface ExternalPackageRequestedItem {
+  id: string;
+  title: string;
+  docType?: string;
+  notes?: string;
+  status: "PENDING" | "UPLOADED";
+  fulfilledDocId?: string | null;
+  fileName?: string | null;
+  uploadedAt?: string | null;
+}
+
+export interface SerializedExternalSharePackage {
+  id: string;
+  token: string;
+  projectId: string;
+  requirementId: string | null;
+  recipientRole: string;
+  recipientFirm: string;
+  recipientName: string | null;
+  recipientEmail: string;
+  packageTitle: string;
+  message: string | null;
+  sharedDocumentIds: string;
+  requestedItems: string;
+  allowExternalUploads: boolean;
+  includeGuarantors: boolean;
+  status: string;
+  sentAt: string;
+  viewedAt: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface SerializedMatchResult {
