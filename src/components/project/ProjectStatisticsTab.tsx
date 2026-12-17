@@ -5,15 +5,18 @@ import {
   BarChart3,
   Building2,
   CheckCircle2,
+  Download,
   Edit3,
   Hammer,
   Layers,
   Save,
   TrendingUp,
+  Upload,
   X,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/constants";
 import { computeProjectStatistics } from "@/lib/project-statistics";
+import { parseProjectDocumentText } from "@/lib/document-parser";
 import type { SerializedProject } from "./types";
 
 interface ProjectStatisticsTabProps {
@@ -36,6 +39,60 @@ export function ProjectStatisticsTab({ project, onRefresh }: ProjectStatisticsTa
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
+
+  // Separate Verified Statistics Sync state (kept cleanly separate from Vault file uploads)
+  const [syncGfa, setSyncGfa] = useState<string>(toNumStr(project.squareFeet));
+  const [syncUnits, setSyncUnits] = useState<string>(toNumStr(project.units));
+  const [syncNoi, setSyncNoi] = useState<string>(toNumStr(project.inPlaceNoi));
+  const [syncOccupancy, setSyncOccupancy] = useState<string>(toNumStr(project.occupancyPct));
+  const [syncWalt, setSyncWalt] = useState<string>(toNumStr(project.waltYears));
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [syncingStats, setSyncingStats] = useState(false);
+
+  async function handleScanStatsFile(file: File | null) {
+    setSyncNotice(null);
+    if (!file) return;
+    if (/\.(csv|tsv|txt|json)$/i.test(file.name)) {
+      const text = await file.text();
+      const extracted = parseProjectDocumentText(file.name, text);
+      if (extracted.squareFeet) setSyncGfa(String(extracted.squareFeet));
+      if (extracted.units) setSyncUnits(String(extracted.units));
+      if (extracted.inPlaceNoi) setSyncNoi(String(extracted.inPlaceNoi));
+      if (extracted.occupancyPct !== undefined) setSyncOccupancy(String(extracted.occupancyPct));
+      if (extracted.waltYears !== undefined) setSyncWalt(String(extracted.waltYears));
+      setSyncNotice(
+        `Extracted figures from ${file.name}. Review the 5 fields below and click "Sync Verified Statistics" to update the Project Profile.`
+      );
+    } else {
+      setSyncNotice("Please select a CSV, TSV, TXT, or JSON rent roll / spec file to auto-extract.");
+    }
+  }
+
+  async function handleSyncVerifiedStats(e: React.FormEvent) {
+    e.preventDefault();
+    setSyncingStats(true);
+    setSyncNotice(null);
+    try {
+      const res = await fetch(`/api/projects/${project.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          squareFeet: parseOptionalNumber(syncGfa) ?? project.squareFeet,
+          units: parseOptionalNumber(syncUnits),
+          inPlaceNoi: parseOptionalNumber(syncNoi),
+          occupancyPct: parseOptionalNumber(syncOccupancy),
+          waltYears: parseOptionalNumber(syncWalt),
+          statsVerifiedFromDocs: true,
+        }),
+      });
+      if (res.ok) {
+        setSyncNotice("Verified statistics synced directly to Project Profile.");
+        await onRefresh();
+      }
+    } finally {
+      setSyncingStats(false);
+    }
+  }
 
   // Editable form state
   const [capitalStackMode, setCapitalStackMode] = useState<"PROJECTED" | "ACTUAL">(
@@ -1153,6 +1210,118 @@ export function ProjectStatisticsTab({ project, onRefresh }: ProjectStatisticsTa
           </dl>
         </section>
       </div>
+
+      {/* Standalone Verified Statistics Sync Section (Kept Separate from Vault File Uploads) */}
+      <section className="arch-card rounded-xl p-5 space-y-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <p className="text-[10px] font-mono uppercase tracking-wider text-pine font-semibold flex items-center gap-1.5">
+              <Upload className="w-3.5 h-3.5" />
+              Verified Profile Statistics Sync (Separate from File Uploads)
+            </p>
+            <h3 className="text-base font-semibold text-ink mt-0.5">
+              Sync Verified Operating &amp; Building Statistics to Project Profile
+            </h3>
+            <p className="text-xs text-ink-secondary">
+              Optionally scan a CSV/JSON/TXT rent roll or spec sheet to auto-fill these 5 verified
+              figures, or edit and sync them directly without uploading a Vault document.
+            </p>
+          </div>
+          <a
+            href="/samples/sample-canadian-rent-roll.csv"
+            download
+            className="inline-flex items-center gap-1 text-xs font-medium text-pine hover:underline shrink-0 self-start sm:self-auto"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Sample Rent Roll CSV
+          </a>
+        </div>
+
+        <form onSubmit={handleSyncVerifiedStats} className="space-y-3">
+          <div className="p-3 rounded-lg bg-canvas border border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <label className="text-xs font-medium text-ink-secondary shrink-0">
+              Auto-Extract from CSV / JSON / TXT (optional):
+            </label>
+            <input
+              type="file"
+              accept=".csv,.tsv,.txt,.json"
+              onChange={(e) => handleScanStatsFile(e.target.files?.[0] ?? null)}
+              className="w-full sm:w-auto text-xs text-ink-secondary file:mr-3 file:py-1 file:px-2.5 file:rounded file:border file:border-hairline file:text-xs file:font-medium file:bg-surface file:text-ink hover:file:bg-subtle"
+            />
+          </div>
+
+          {syncNotice && (
+            <div className="flex items-start gap-2 text-xs text-pine bg-pine-soft px-3 py-2 rounded-md border border-[#c3dad2]">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{syncNotice}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <div>
+              <label className="block text-[10px] text-ink-muted mb-1">Building GFA (SF)</label>
+              <input
+                type="number"
+                step={1}
+                value={syncGfa}
+                onChange={(e) => setSyncGfa(e.target.value)}
+                className="w-full px-2.5 py-1.5 text-xs font-mono rounded border border-hairline bg-canvas text-ink"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] text-ink-muted mb-1">Units</label>
+              <input
+                type="number"
+                step={1}
+                value={syncUnits}
+                onChange={(e) => setSyncUnits(e.target.value)}
+                className="w-full px-2.5 py-1.5 text-xs font-mono rounded border border-hairline bg-canvas text-ink"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] text-ink-muted mb-1">In-Place NOI (CAD)</label>
+              <input
+                type="number"
+                step={1}
+                value={syncNoi}
+                onChange={(e) => setSyncNoi(e.target.value)}
+                className="w-full px-2.5 py-1.5 text-xs font-mono rounded border border-hairline bg-canvas text-ink"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] text-ink-muted mb-1">Occupancy (%)</label>
+              <input
+                type="number"
+                step="0.1"
+                value={syncOccupancy}
+                onChange={(e) => setSyncOccupancy(e.target.value)}
+                className="w-full px-2.5 py-1.5 text-xs font-mono rounded border border-hairline bg-canvas text-ink"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] text-ink-muted mb-1">WALT (Yrs)</label>
+              <input
+                type="number"
+                step="0.1"
+                value={syncWalt}
+                onChange={(e) => setSyncWalt(e.target.value)}
+                className="w-full px-2.5 py-1.5 text-xs font-mono rounded border border-hairline bg-canvas text-ink"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={syncingStats}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover disabled:opacity-50"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              {syncingStats ? "Syncing..." : "Sync Verified Statistics to Project Profile"}
+            </button>
+          </div>
+        </form>
+      </section>
     </div>
   );
 }

@@ -225,6 +225,9 @@ export async function PATCH(
     if (typeof body.zoningCode === "string") {
       updateData.zoningCode = body.zoningCode.trim() || null;
     }
+    if (typeof body.statsVerifiedFromDocs === "boolean") {
+      updateData.statsVerifiedFromDocs = body.statsVerifiedFromDocs;
+    }
     // Keep loanAmount synced if seniorDebtAmount was updated and loanAmount wasn't explicitly passed
     if (updateData.seniorDebtAmount !== undefined && updateData.loanAmount === undefined) {
       updateData.loanAmount =

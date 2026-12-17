@@ -146,18 +146,6 @@ export function DataRoomTab({
   );
   const [allowDownload, setAllowDownload] = useState(true);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
-  const [syncToProjectStats, setSyncToProjectStats] = useState(true);
-  const [syncGfa, setSyncGfa] = useState<string>(String(project.squareFeet || ""));
-  const [syncUnits, setSyncUnits] = useState<string>(project.units ? String(project.units) : "");
-  const [syncNoi, setSyncNoi] = useState<string>(project.inPlaceNoi ? String(project.inPlaceNoi) : "");
-  const [syncOccupancy, setSyncOccupancy] = useState<string>(
-    project.occupancyPct !== null && project.occupancyPct !== undefined
-      ? String(project.occupancyPct)
-      : ""
-  );
-  const [syncWalt, setSyncWalt] = useState<string>(
-    project.waltYears !== null && project.waltYears !== undefined ? String(project.waltYears) : ""
-  );
   const [parsedBanner, setParsedBanner] = useState<string | null>(null);
   const [savingNew, setSavingNew] = useState(false);
 
@@ -346,15 +334,10 @@ export function DataRoomTab({
     if (/\.(csv|tsv|txt|json)$/i.test(file.name)) {
       const text = await file.text();
       const extracted = parseProjectDocumentText(file.name, text);
-      if (extracted.squareFeet) setSyncGfa(String(extracted.squareFeet));
-      if (extracted.units) setSyncUnits(String(extracted.units));
-      if (extracted.inPlaceNoi) setSyncNoi(String(extracted.inPlaceNoi));
-      if (extracted.occupancyPct !== undefined) setSyncOccupancy(String(extracted.occupancyPct));
-      if (extracted.waltYears !== undefined) setSyncWalt(String(extracted.waltYears));
       if (extracted.generatedSummary) {
         setSummaryData(extracted.generatedSummary);
         setParsedBanner(
-          `Auto-extracted verified figures from ${file.name}. Review below and publish to sync accurate statistics across all matched service providers.`
+          `Auto-filled summary from ${file.name}. To update Project Profile statistics separately, use the Project Statistics tab.`
         );
       }
     }
@@ -381,21 +364,6 @@ export function DataRoomTab({
       fd.append("uploadedByRole", "PROJECT_OWNER");
       if (uploadFile) {
         fd.append("file", uploadFile);
-      }
-      if (syncToProjectStats) {
-        const statsPayload: Record<string, number> = {};
-        if (syncGfa && Number(syncGfa) > 0) statsPayload.squareFeet = Number(syncGfa);
-        if (syncUnits && Number(syncUnits) > 0) statsPayload.units = Number(syncUnits);
-        if (syncNoi && Number(syncNoi) > 0) statsPayload.inPlaceNoi = Number(syncNoi);
-        if (syncOccupancy !== "" && Number(syncOccupancy) >= 0) {
-          statsPayload.occupancyPct = Number(syncOccupancy);
-        }
-        if (syncWalt !== "" && Number(syncWalt) >= 0) {
-          statsPayload.waltYears = Number(syncWalt);
-        }
-        if (Object.keys(statsPayload).length > 0) {
-          fd.append("syncStats", JSON.stringify(statsPayload));
-        }
       }
 
       const res = await fetch(`/api/projects/${project.id}/documents`, {
@@ -577,7 +545,7 @@ export function DataRoomTab({
                     Upload Supporting File (CSV Rent Roll, JSON/TXT Spec, PDF, Excel)
                   </label>
                   <p className="text-[11px] text-ink-muted">
-                    Uploading a CSV/TXT/JSON rent roll or spec sheet automatically extracts accurate project statistics below.
+                    Attach your deal file to share with selected service providers (CSV/TXT/JSON files also pre-fill the summary below).
                   </p>
                 </div>
                 <a
@@ -603,73 +571,6 @@ export function DataRoomTab({
                   <span>{parsedBanner}</span>
                 </div>
               )}
-
-              <div className="pt-2 border-t border-hairline space-y-2.5">
-                <label className="inline-flex items-center gap-2 text-xs font-semibold text-ink cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={syncToProjectStats}
-                    onChange={(e) => setSyncToProjectStats(e.target.checked)}
-                    className="rounded border-hairline accent-pine"
-                  />
-                  Sync verified statistics from this document directly to Project Profile
-                </label>
-
-                {syncToProjectStats && (
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                    <div>
-                      <label className="block text-[10px] text-ink-muted mb-1">Building GFA (SF)</label>
-                      <input
-                        type="number"
-                        step={1}
-                        value={syncGfa}
-                        onChange={(e) => setSyncGfa(e.target.value)}
-                        className="w-full px-2 py-1.5 text-xs font-mono rounded border border-hairline bg-surface text-ink"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] text-ink-muted mb-1">Units</label>
-                      <input
-                        type="number"
-                        step={1}
-                        value={syncUnits}
-                        onChange={(e) => setSyncUnits(e.target.value)}
-                        className="w-full px-2 py-1.5 text-xs font-mono rounded border border-hairline bg-surface text-ink"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] text-ink-muted mb-1">In-Place NOI (CAD)</label>
-                      <input
-                        type="number"
-                        step={1}
-                        value={syncNoi}
-                        onChange={(e) => setSyncNoi(e.target.value)}
-                        className="w-full px-2 py-1.5 text-xs font-mono rounded border border-hairline bg-surface text-ink"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] text-ink-muted mb-1">Occupancy (%)</label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        value={syncOccupancy}
-                        onChange={(e) => setSyncOccupancy(e.target.value)}
-                        className="w-full px-2 py-1.5 text-xs font-mono rounded border border-hairline bg-surface text-ink"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] text-ink-muted mb-1">WALT (Yrs)</label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        value={syncWalt}
-                        onChange={(e) => setSyncWalt(e.target.value)}
-                        className="w-full px-2 py-1.5 text-xs font-mono rounded border border-hairline bg-surface text-ink"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
             </div>
 
             <div className="sm:col-span-2">
