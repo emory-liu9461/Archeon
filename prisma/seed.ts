@@ -4270,6 +4270,39 @@ async function main() {
     ],
   });
 
+  // 8. STATISTICS UPDATES READ FROM RELATED PARTIES (pending owner review)
+  await prisma.statisticsUpdateProposal.create({
+    data: {
+      projectId: p3.id,
+      sourceType: "DOCUMENT_VERSION",
+      sourceLabel: "Architectural Drawing Set — Area Schedule (v3)",
+      sourceParty: "Studio Bloc Architecture",
+      sourceRole: "SERVICE_PROVIDER",
+      sourceCategory: "ARCHITECT",
+      changes: JSON.stringify([
+        { field: "squareFeet", label: "Gross Floor Area (GFA)", group: "Areas & Building", kind: "area", currentValue: 96_500, proposedValue: 98_240 },
+        { field: "detail.netLeasableAreaSqFt", label: "Net Leasable Area (NLA / GLA)", group: "Areas & Building", kind: "area", currentValue: null, proposedValue: 82_900 },
+        { field: "detail.development.residentialGfaSqFt", label: "Residential GFA", group: "Areas & Building", kind: "area", currentValue: 78_500, proposedValue: 80_240 },
+        { field: "units", label: "Units", group: "Areas & Building", kind: "count", currentValue: 72, proposedValue: 74 },
+        { field: "detail.development.parkingStalls", label: "Parking Stalls", group: "Areas & Building", kind: "count", currentValue: 64, proposedValue: 58 },
+      ]),
+    },
+  });
+  await prisma.statisticsUpdateProposal.create({
+    data: {
+      projectId: p1.id,
+      sourceType: "DOCUMENT",
+      sourceLabel: "Lender Financing Commitment Letter & Term Sheet",
+      sourceParty: "Meridian Debt Partners",
+      sourceRole: "SERVICE_PROVIDER",
+      sourceCategory: "LENDER",
+      changes: JSON.stringify([
+        { field: "seniorDebtAmount", label: "Senior Debt Amount", group: "Debt & Capital", kind: "money", currentValue: 34_000_000, proposedValue: 33_950_000 },
+        { field: "seniorDebtRate", label: "Senior Debt Interest Rate", group: "Debt & Capital", kind: "percent", currentValue: 4.65, proposedValue: 4.42 },
+      ]),
+    },
+  });
+
   console.log(
     "Seeded 66 Canadian CRE providers across 26 disciplines, 4 portfolio assets, 4 reusable guarantor profiles, 28 Information Exchange docs, 8 leases/bills, 9 inter-party workflows, 2 info access requests, and 4 demo accounts."
   );

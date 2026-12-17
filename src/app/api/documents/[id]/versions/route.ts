@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { prisma } from "@/lib/prisma";
+import { extractStatsFromUpload } from "@/lib/stats-extraction-server";
+import { proposeStatisticsUpdate } from "@/lib/stats-proposals-server";
 
 /**
  * POST /api/documents/[id]/versions
@@ -127,9 +129,11 @@ export async function POST(
     let fileUrl: string | null = existing.fileUrl;
     const file = formData.get("file");
     let attachedNewFile = false;
+    let newFileBuffer: Buffer | null = null;
     if (file && file instanceof File && file.size > 0) {
       const bytes = await file.arrayBuffer();
       const buffer = Buffer.from(bytes);
+      newFileBuffer = buffer;
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const uniqueName = `${Date.now()}-v${nextVersionNumber}-${safeName}`;
       const uploadDir = path.join(process.cwd(), "public", "uploads", existing.projectId);
@@ -195,7 +199,38 @@ export async function POST(
       },
     });
 
-    return NextResponse.json({ document: updated }, { status: 201 });
+    // A revised drawing / term sheet / report may carry updated figures: propose them
+    let statsProposal = null;
+    if (attachedNewFile || summaryInput) {
+      try {
+        const sourceCategory = formData.get("sourceCategory")
+          ? String(formData.get("sourceCategory"))
+          : existing.sourceCategory;
+        const extracted = await extractStatsFromUpload({
+          fileName: attachedNewFile ? fileName : null,
+          buffer: newFileBuffer,
+          notes: summaryInput || null,
+          context: { docType: existing.docType, sourceCategory },
+        });
+        statsProposal = await proposeStatisticsUpdate(
+          existing.projectId,
+          extracted,
+          {
+            sourceType: "DOCUMENT_VERSION",
+            sourceLabel: `${existing.title} (v${nextVersionNumber})`,
+            sourceParty: uploadedBy,
+            sourceRole: uploadedByRole,
+            sourceCategory,
+            sourceDocumentId: existing.id,
+          },
+          { forceApply: uploadedByRole === "PROJECT_OWNER" }
+        );
+      } catch (err) {
+        console.error("Statistics extraction failed:", err);
+      }
+    }
+
+    return NextResponse.json({ document: updated, statsProposal }, { status: 201 });
   } catch (error) {
     console.error("POST /api/documents/[id]/versions error:", error);
     return NextResponse.json(

@@ -101,6 +101,7 @@ export interface DevelopmentProgram {
 
 export interface ProjectStatisticsDetail {
   profileMode: StatisticsProfileMode | null; // null = derived from project type
+  netLeasableAreaSqFt: number | null; // NLA / GLA from architect drawings or BOMA measurement
   income: Partial<Record<IncomeCategoryKey, number>>;
   expenses: Partial<Record<ExpenseCategoryKey, number>>;
   leases: InPlaceLease[];
@@ -123,6 +124,7 @@ export const EMPTY_DEVELOPMENT_PROGRAM: DevelopmentProgram = {
 export function emptyStatisticsDetail(): ProjectStatisticsDetail {
   return {
     profileMode: null,
+    netLeasableAreaSqFt: null,
     income: {},
     expenses: {},
     leases: [],
@@ -167,6 +169,7 @@ export function normalizeStatisticsDetail(raw: unknown): ProjectStatisticsDetail
   if (r.profileMode === "DEVELOPMENT" || r.profileMode === "INCOME_PROPERTY") {
     out.profileMode = r.profileMode;
   }
+  out.netLeasableAreaSqFt = nonNeg(r.netLeasableAreaSqFt);
 
   const income = (r.income ?? {}) as Record<string, unknown>;
   for (const c of INCOME_CATEGORIES) {

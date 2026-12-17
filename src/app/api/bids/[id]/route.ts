@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { extractStatsFromTermSheet } from "@/lib/stats-extraction";
+import { proposeStatisticsUpdate } from "@/lib/stats-proposals-server";
 import { getDefaultMilestonesForCategory } from "@/lib/service-blueprint";
 import type { ServiceCategory } from "@/lib/constants";
 
@@ -142,7 +144,23 @@ export async function PATCH(
       });
     }
 
-    // 5. Log system note in Deal Room
+    // 5. An awarded lender term sheet carries the deal's debt terms: propose them for Project Statistics
+    if (requirement.category === "LENDER" || requirement.category === "MORTGAGE_BROKER") {
+      try {
+        await proposeStatisticsUpdate(project.id, extractStatsFromTermSheet(bid), {
+          sourceType: "TERM_SHEET",
+          sourceLabel: `Awarded term sheet — ${bid.provider.name}`,
+          sourceParty: bid.provider.name,
+          sourceRole: "SERVICE_PROVIDER",
+          sourceCategory: requirement.category,
+          sourceBidId: bid.id,
+        });
+      } catch (err) {
+        console.error("Term sheet statistics proposal failed:", err);
+      }
+    }
+
+    // 6. Log system note in Deal Room
     await prisma.dealNote.create({
       data: {
         projectId: project.id,

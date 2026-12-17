@@ -311,6 +311,7 @@ export interface SerializedProject {
   financingCarryCosts?: number | null;
   contingencyAmount?: number | null;
   statisticsDetail?: string | null;
+  statsAutoApply?: boolean;
   targetCloseDate: string;
   description: string;
   specialFlags: string;

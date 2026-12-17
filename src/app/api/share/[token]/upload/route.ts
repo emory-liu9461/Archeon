@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { prisma } from "@/lib/prisma";
+import { extractStatsFromUpload } from "@/lib/stats-extraction-server";
+import { proposeStatisticsUpdate } from "@/lib/stats-proposals-server";
 import { DOCUMENT_TYPE_MAP, type DocumentType } from "@/lib/information-exchange";
 import {
   formatCategoryNames,
@@ -49,10 +51,12 @@ export async function POST(
 
     let fileName: string | null = null;
     let fileUrl: string | null = null;
+    let fileBuffer: Buffer | null = null;
     const file = formData.get("file");
     if (file && file instanceof File && file.size > 0) {
       const bytes = await file.arrayBuffer();
       const buffer = Buffer.from(bytes);
+      fileBuffer = buffer;
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const uniqueName = `${Date.now()}-${safeName}`;
       const uploadDir = path.join(process.cwd(), "public", "uploads", pkg.projectId);
@@ -107,6 +111,26 @@ export async function POST(
         autoRoutedTo: JSON.stringify(autoRoutedCategories),
       },
     });
+
+    // Off-platform lender / consultant deliverables can carry updated statistics: queue for owner review
+    try {
+      const extracted = await extractStatsFromUpload({
+        fileName,
+        buffer: fileBuffer,
+        notes: summaryInput || null,
+        context: { docType, sourceCategory: pkg.recipientRole },
+      });
+      await proposeStatisticsUpdate(pkg.projectId, extracted, {
+        sourceType: "EXTERNAL_UPLOAD",
+        sourceLabel: createdDoc.title,
+        sourceParty: uploaderAttribution,
+        sourceRole: "EXTERNAL",
+        sourceCategory: pkg.recipientRole,
+        sourceDocumentId: createdDoc.id,
+      });
+    } catch (err) {
+      console.error("Statistics extraction failed:", err);
+    }
 
     // Update matching requested item on the package, if any
     let items: ExternalPackageRequestedItem[] = [];

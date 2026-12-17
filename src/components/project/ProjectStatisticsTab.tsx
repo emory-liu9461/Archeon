@@ -45,6 +45,7 @@ import {
   type StatisticsProfileMode,
 } from "@/lib/project-statistics-detail";
 import { parseProjectDocumentText } from "@/lib/document-parser";
+import { StatisticsUpdatesPanel } from "./StatisticsUpdatesPanel";
 import type { SerializedProject } from "./types";
 
 interface ProjectStatisticsTabProps {
@@ -145,6 +146,7 @@ function DetailNumField({
 function cloneDetail(d: ProjectStatisticsDetail): ProjectStatisticsDetail {
   return {
     profileMode: d.profileMode,
+    netLeasableAreaSqFt: d.netLeasableAreaSqFt,
     income: { ...d.income },
     expenses: { ...d.expenses },
     leases: d.leases.map((l) => ({ ...l })),
@@ -621,6 +623,9 @@ export function ProjectStatisticsTab({ project, onRefresh }: ProjectStatisticsTa
           <span>Project underwriting statistics updated and synced across your deal room.</span>
         </div>
       )}
+
+      {/* Figures read from related parties' term sheets, drawings, reports and bills */}
+      <StatisticsUpdatesPanel project={project} onRefresh={onRefresh} />
 
       {/* Inline Statistics Editor */}
       {editing && (
@@ -1232,11 +1237,17 @@ export function ProjectStatisticsTab({ project, onRefresh }: ProjectStatisticsTa
             <p className={sectionLabelCls}>
               4. {draftMode === "DEVELOPMENT" ? "Site & Proposed Building" : "Building"} Specs
             </p>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               <MoneyField
                 label={draftMode === "DEVELOPMENT" ? "Proposed GFA (SF)" : "Building GFA (SF)"}
                 value={squareFeet}
                 onChange={setSquareFeet}
+                step="1"
+              />
+              <DetailNumField
+                label="Net Leasable Area (SF)"
+                value={draftDetail.netLeasableAreaSqFt}
+                onChange={(v) => setDraftDetail((d) => ({ ...d, netLeasableAreaSqFt: v }))}
                 step="1"
               />
               <MoneyField label="Lot Area (SF)" value={lotAreaSqFt} onChange={setLotAreaSqFt} step="1" />
@@ -2273,6 +2284,18 @@ export function ProjectStatisticsTab({ project, onRefresh }: ProjectStatisticsTa
               <dt className="text-ink-muted">{isDev ? "Proposed GFA" : "Gross Floor Area (GFA)"}</dt>
               <dd className="font-mono font-semibold text-ink">
                 {project.squareFeet.toLocaleString("en-CA")} SF
+              </dd>
+            </div>
+            <div className="py-2 flex justify-between gap-2">
+              <dt className="text-ink-muted">Net Leasable Area (NLA)</dt>
+              <dd className="font-mono font-semibold text-ink">
+                {viewDetail.netLeasableAreaSqFt
+                  ? `${viewDetail.netLeasableAreaSqFt.toLocaleString("en-CA")} SF${
+                      project.squareFeet > 0
+                        ? ` (${Math.round((viewDetail.netLeasableAreaSqFt / project.squareFeet) * 100)}% eff.)`
+                        : ""
+                    }`
+                  : "—"}
               </dd>
             </div>
             <div className="py-2 flex justify-between gap-2">

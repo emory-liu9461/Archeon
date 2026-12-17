@@ -5,6 +5,51 @@ import { prisma } from "@/lib/prisma";
 import { parseJsonArray } from "@/lib/constants";
 import { DOCUMENT_TYPE_MAP, type DocumentType } from "@/lib/information-exchange";
 import { parseProjectDocumentText, type ExtractedProjectStats } from "@/lib/document-parser";
+import { extractStatsFromUpload } from "@/lib/stats-extraction-server";
+import { proposeStatisticsUpdate } from "@/lib/stats-proposals-server";
+
+/**
+ * Reads statistics from an uploaded document and proposes them as project statistics updates.
+ * The owner's own uploads are applied right away (logged and revertible); uploads from lenders,
+ * consultants and the property manager wait for the owner's review unless auto-apply is on.
+ */
+async function proposeFromDocument(args: {
+  projectId: string;
+  documentId: string;
+  title: string;
+  docType: string;
+  fileName: string | null;
+  buffer: Buffer | null;
+  summary: string;
+  uploadedBy: string;
+  uploadedByRole: string;
+  sourceCategory: string | null;
+}) {
+  try {
+    const extracted = await extractStatsFromUpload({
+      fileName: args.fileName,
+      buffer: args.buffer,
+      notes: args.summary,
+      context: { docType: args.docType, sourceCategory: args.sourceCategory },
+    });
+    return await proposeStatisticsUpdate(
+      args.projectId,
+      extracted,
+      {
+        sourceType: "DOCUMENT",
+        sourceLabel: args.title,
+        sourceParty: args.uploadedBy,
+        sourceRole: args.uploadedByRole,
+        sourceCategory: args.sourceCategory,
+        sourceDocumentId: args.documentId,
+      },
+      { forceApply: args.uploadedByRole === "PROJECT_OWNER" }
+    );
+  } catch (err) {
+    console.error("Statistics extraction failed:", err);
+    return null;
+  }
+}
 import {
   formatCategoryNames,
   getAutoRoutedCategories,
@@ -74,6 +119,7 @@ export async function POST(
     let fileName: string | null = null;
     let fileUrl: string | null = null;
     let syncStats: ExtractedProjectStats | null = null;
+    let firstFileBuffer: Buffer | null = null;
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await req.formData();
@@ -120,7 +166,7 @@ export async function POST(
       }
 
       let alwaysCreateNew = formData.get("alwaysCreateNew") === "true";
-      const uploadedFiles: { fileName: string; fileUrl: string }[] = [];
+      const uploadedFiles: { fileName: string; fileUrl: string; buffer: Buffer }[] = [];
       const multiRaw = formData.getAll("files");
       const singleRaw = formData.get("file");
       const candidateFiles: File[] = [];
@@ -144,6 +190,7 @@ export async function POST(
           uploadedFiles.push({
             fileName: file.name,
             fileUrl: `/uploads/${projectId}/${uniqueName}`,
+            buffer,
           });
 
           if (idx === 0 && /\.(csv|tsv|txt|json)$/i.test(file.name)) {
@@ -151,11 +198,9 @@ export async function POST(
             if (!summaryData.trim() && parsedStats.generatedSummary) {
               summaryData = parsedStats.generatedSummary;
             }
-            if (!syncStats && Object.keys(parsedStats).length > 0) {
-              syncStats = parsedStats;
-            }
           }
         }
+        firstFileBuffer = uploadedFiles[0]?.buffer ?? null;
         fileName = uploadedFiles[0]?.fileName ?? null;
         fileUrl = uploadedFiles[0]?.fileUrl ?? null;
       }
@@ -220,6 +265,18 @@ export async function POST(
             include: { versions: { orderBy: { versionNumber: "desc" } } },
           });
           createdDocs.push(created);
+          await proposeFromDocument({
+            projectId,
+            documentId: created.id,
+            title: itemTitle,
+            docType,
+            fileName: uf.fileName,
+            buffer: uf.buffer,
+            summary: summaryData,
+            uploadedBy,
+            uploadedByRole,
+            sourceCategory,
+          });
         }
 
         await prisma.dealNote.create({
@@ -453,6 +510,23 @@ export async function POST(
       }
     }
 
+    // Read statistics from the document (term sheet, drawings, cost report, bills, rent roll...)
+    const statsProposal =
+      status !== "REQUESTED"
+        ? await proposeFromDocument({
+            projectId,
+            documentId: document.id,
+            title: document.title,
+            docType,
+            fileName: document.fileName,
+            buffer: firstFileBuffer,
+            summary: document.summaryData,
+            uploadedBy,
+            uploadedByRole,
+            sourceCategory,
+          })
+        : null;
+
     const routedSuffix =
       autoRoutedCategories.length > 0
         ? ` Auto-routed to ${formatCategoryNames(autoRoutedCategories)}.`
@@ -478,7 +552,12 @@ export async function POST(
     });
 
     return NextResponse.json(
-      { document, updatedProjectStats, autoRoutedCategories },
+      {
+        document,
+        updatedProjectStats: updatedProjectStats || statsProposal?.status === "APPLIED",
+        statsProposal,
+        autoRoutedCategories,
+      },
       { status: 201 }
     );
   } catch (error) {

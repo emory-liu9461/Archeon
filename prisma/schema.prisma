@@ -96,6 +96,9 @@ model Project {
   // Itemized statistics JSON (see src/lib/project-statistics-detail.ts): profile mode,
   // income by category, expenses by item, in-place leases, development program & future phases
   statisticsDetail           String               @default("{}")
+  // When true, statistics read from related parties' documents / term sheets are applied
+  // immediately (still logged and revertible); otherwise they wait for owner review.
+  statsAutoApply             Boolean              @default(false)
 
   targetCloseDate            DateTime
   description                String
@@ -113,6 +116,7 @@ model Project {
   accessRequests             ProjectAccessRequest[]
   projectGuarantors          ProjectGuarantor[]
   externalSharePackages      ExternalSharePackage[]
+  statisticsProposals        StatisticsUpdateProposal[]
 }
 
 model ServiceRequirement {
@@ -441,3 +445,28 @@ model ExternalSharePackage {
 
 
 
+
+/// Statistics read from a related party's submission (term sheet, drawing, report, bill),
+/// proposed as field-level changes to the project's statistics.
+model StatisticsUpdateProposal {
+  id               String    @id @default(cuid())
+  projectId        String
+  project          Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sourceType       String    // TERM_SHEET | DOCUMENT | DOCUMENT_VERSION | EXTERNAL_UPLOAD | VAULT_SCAN
+  sourceLabel      String    // e.g. "Term sheet — Meridian Debt Partners"
+  sourceParty      String    // who sent it
+  sourceRole       String    @default("SERVICE_PROVIDER") // PROJECT_OWNER | PROPERTY_MANAGER | SERVICE_PROVIDER | EXTERNAL
+  sourceCategory   String?   // ServiceCategory (LENDER, ARCHITECT, ...)
+  sourceDocumentId String?
+  sourceBidId      String?
+  changes          String    // JSON StatChange[]
+  appliedFields    String    @default("[]") // JSON string[]
+  status           String    @default("PENDING") // PENDING | APPLIED | PARTIALLY_APPLIED | DISMISSED | REVERTED
+  autoApplied      Boolean   @default(false)
+  resolvedBy       String?
+  resolvedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([projectId, status])
+}
