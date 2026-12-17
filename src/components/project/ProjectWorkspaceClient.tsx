@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  BarChart3,
   Calendar,
   CheckCircle2,
   Compass,
@@ -26,12 +27,14 @@ import {
   type ServiceCategory,
 } from "@/lib/constants";
 import type { DocumentType } from "@/lib/information-exchange";
+import { computeProjectStatistics } from "@/lib/project-statistics";
 import { StatusBadge } from "@/components/ui";
 import { MatchingTab } from "./MatchingTab";
 import { BidComparisonTab } from "./BidComparisonTab";
 import { ClosingTrackerTab } from "./ClosingTrackerTab";
 import { DataRoomTab } from "./DataRoomTab";
 import { InterPartyHubTab } from "./InterPartyHubTab";
+import { ProjectStatisticsTab } from "./ProjectStatisticsTab";
 import type { ExternalPackagePrefill } from "./ExternalSharePackagesPanel";
 import type { SerializedMatchResult, SerializedProject } from "./types";
 
@@ -40,7 +43,7 @@ interface ProjectWorkspaceClientProps {
   initialMatches: Record<string, SerializedMatchResult[]>;
 }
 
-type WorkspaceTab = "dataroom" | "interparty" | "matching" | "bids" | "closing";
+type WorkspaceTab = "stats" | "dataroom" | "interparty" | "matching" | "bids" | "closing";
 
 const PROJECT_STAGES = ["SOURCING", "DILIGENCE", "CLOSING", "CLOSED"] as const;
 
@@ -53,13 +56,14 @@ export function ProjectWorkspaceClient({
   const defaultTab: WorkspaceTab =
     initialTabParam === "consultants"
       ? "closing"
-      : initialTabParam === "bids" ||
+      : initialTabParam === "stats" ||
+          initialTabParam === "bids" ||
           initialTabParam === "closing" ||
           initialTabParam === "matching" ||
           initialTabParam === "dataroom" ||
           initialTabParam === "interparty"
         ? initialTabParam
-        : "dataroom";
+        : "stats";
 
   const [project, setProject] = useState<SerializedProject>(initialProject);
   const [matchesByRequirement, setMatchesByRequirement] =
@@ -117,6 +121,7 @@ export function ProjectWorkspaceClient({
       ? Math.round((project.loanAmount / project.purchasePrice) * 1000) / 10
       : 0;
   const daysLeft = daysUntil(project.targetCloseDate);
+  const stats = computeProjectStatistics(project);
 
   const totalBids = project.requirements.reduce((sum, r) => sum + r.bids.length, 0);
   const awardedCount = project.requirements.filter((r) => r.status === "AWARDED").length;
@@ -257,44 +262,82 @@ export function ProjectWorkspaceClient({
             </div>
           </div>
 
-          {/* Verified Operating Statistics Strip (Synced from Uploaded Docs) */}
-          {(project.inPlaceNoi || project.occupancyPct !== null || project.statsVerifiedFromDocs) && (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-lg bg-canvas border border-hairline text-xs">
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-                {project.inPlaceNoi && (
-                  <span>
-                    <span className="text-ink-muted">In-Place NOI: </span>
-                    <strong className="font-mono text-ink">
-                      {formatCurrency(project.inPlaceNoi, "CAD", true)}
-                    </strong>
-                    {project.purchasePrice > 0 && (
-                      <span className="font-mono text-pine ml-1">
-                        ({((project.inPlaceNoi / project.purchasePrice) * 100).toFixed(2)}% cap)
-                      </span>
-                    )}
+          {/* Underwriting & Operating Statistics Snapshot Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-lg bg-canvas border border-hairline text-xs">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+              <span>
+                <span className="text-ink-muted">
+                  {stats.isProjectedStack ? "Proj. Capital Stack: " : "Capital Stack: "}
+                </span>
+                <strong className="font-mono text-ink">
+                  {stats.debtPctOfCost.toFixed(0)}% Debt / {stats.equityPctOfCost.toFixed(0)}% Equity
+                </strong>
+              </span>
+              {(stats.projectedNoi || stats.inPlaceNoi) && (
+                <span>
+                  <span className="text-ink-muted">
+                    {stats.projectedNoi ? "Proj. NOI: " : "In-Place NOI: "}
                   </span>
-                )}
-                {project.occupancyPct !== null && (
-                  <span>
-                    <span className="text-ink-muted">Occupancy: </span>
-                    <strong className="font-mono text-ink">{project.occupancyPct.toFixed(1)}%</strong>
-                  </span>
-                )}
-                {project.waltYears !== null && project.waltYears > 0 && (
-                  <span>
-                    <span className="text-ink-muted">WALT: </span>
-                    <strong className="font-mono text-ink">{project.waltYears.toFixed(1)} yrs</strong>
-                  </span>
-                )}
-              </div>
-              {project.statsVerifiedFromDocs && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded bg-pine-soft text-pine">
-                  <CheckCircle2 className="w-3 h-3" />
-                  Stats Verified from Uploaded Docs
+                  <strong className="font-mono text-ink">
+                    {formatCurrency(stats.projectedNoi || stats.inPlaceNoi || 0, "CAD", true)}
+                  </strong>
+                  {stats.yieldOnCostPct ? (
+                    <span className="font-mono text-pine ml-1">
+                      ({stats.yieldOnCostPct.toFixed(2)}% YoC)
+                    </span>
+                  ) : stats.goingInCapRatePct ? (
+                    <span className="font-mono text-pine ml-1">
+                      ({stats.goingInCapRatePct.toFixed(2)}% cap)
+                    </span>
+                  ) : null}
+                </span>
+              )}
+              {stats.projectedOperatingExpenses && (
+                <span>
+                  <span className="text-ink-muted">Proj. OpEx: </span>
+                  <strong className="font-mono text-ink">
+                    {formatCurrency(stats.projectedOperatingExpenses, "CAD", true)}
+                  </strong>
+                  {stats.expenseRatioPct !== null && (
+                    <span className="font-mono text-ink-muted ml-1">
+                      ({stats.expenseRatioPct.toFixed(0)}%)
+                    </span>
+                  )}
+                </span>
+              )}
+              {stats.hasConstructionBudget && (
+                <span>
+                  <span className="text-ink-muted">Budget: </span>
+                  <strong className="font-mono text-ink">
+                    {formatCurrency(stats.constructionBudgetTotal, "CAD", true)}
+                  </strong>
+                </span>
+              )}
+              {project.occupancyPct !== null && (
+                <span>
+                  <span className="text-ink-muted">Occ: </span>
+                  <strong className="font-mono text-ink">{project.occupancyPct.toFixed(1)}%</strong>
                 </span>
               )}
             </div>
-          )}
+            <div className="flex items-center gap-2">
+              {project.statsVerifiedFromDocs && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded bg-pine-soft text-pine">
+                  <CheckCircle2 className="w-3 h-3" />
+                  Doc-Verified
+                </span>
+              )}
+              {activeTab !== "stats" && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("stats")}
+                  className="text-[11px] font-semibold text-pine hover:underline"
+                >
+                  Full Stats →
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </section>
 
@@ -304,6 +347,33 @@ export function ProjectWorkspaceClient({
         aria-label="Property Workspace Views"
         className="flex flex-wrap items-center gap-2 border-b border-hairline pb-3"
       >
+        <button
+          id="tab-stats"
+          role="tab"
+          aria-selected={activeTab === "stats"}
+          type="button"
+          onClick={() => setActiveTab("stats")}
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
+            activeTab === "stats"
+              ? "bg-pine text-white shadow-xs"
+              : "bg-surface text-ink-secondary border border-hairline hover:text-ink"
+          }`}
+        >
+          <BarChart3 className="w-4 h-4" />
+          <span>Project Statistics</span>
+          <span
+            className={`font-mono text-xs px-1.5 py-0.5 rounded ${
+              activeTab === "stats"
+                ? "bg-white/20 text-white"
+                : stats.isProjectedStack
+                  ? "bg-brass-soft text-brass"
+                  : "bg-pine-soft text-pine"
+            }`}
+          >
+            {stats.isProjectedStack ? "Projected" : "Closed"}
+          </span>
+        </button>
+
         <button
           id="tab-dataroom"
           role="tab"
@@ -444,6 +514,10 @@ export function ProjectWorkspaceClient({
 
       {/* Active Tab Content */}
       <div>
+        {activeTab === "stats" && (
+          <ProjectStatisticsTab project={project} onRefresh={refreshProject} />
+        )}
+
         {activeTab === "dataroom" && (
           <DataRoomTab
             project={project}

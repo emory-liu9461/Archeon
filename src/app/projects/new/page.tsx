@@ -126,6 +126,21 @@ export default function NewProjectPage() {
   const [inPlaceNoi, setInPlaceNoi] = useState<string>("3480000");
   const [occupancyPct, setOccupancyPct] = useState<string>("97.0");
   const [waltYears, setWaltYears] = useState<string>("");
+  // Projected Capital Stack, Income, OpEx & Construction Budget
+  const [showUnderwritingDrawer, setShowUnderwritingDrawer] = useState(true);
+  const [seniorDebtRate, setSeniorDebtRate] = useState<string>("5.85");
+  const [mezzanineDebtAmount, setMezzanineDebtAmount] = useState<string>("");
+  const [preferredEquityAmount, setPreferredEquityAmount] = useState<string>("8700000");
+  const [sponsorEquityAmount, setSponsorEquityAmount] = useState<string>("");
+  const [projectedGrossIncome, setProjectedGrossIncome] = useState<string>("5240000");
+  const [vacancyRatePct, setVacancyRatePct] = useState<string>("3.5");
+  const [projectedOperatingExpenses, setProjectedOperatingExpenses] = useState<string>("1480000");
+  const [exitCapRatePct, setExitCapRatePct] = useState<string>("5.25");
+  const [landAcquisitionCost, setLandAcquisitionCost] = useState<string>("14500000");
+  const [hardCosts, setHardCosts] = useState<string>("30800000");
+  const [softCosts, setSoftCosts] = useState<string>("6400000");
+  const [financingCarryCosts, setFinancingCarryCosts] = useState<string>("4100000");
+  const [contingencyAmount, setContingencyAmount] = useState<string>("2200000");
   const [intakeDocType, setIntakeDocType] = useState<DocumentType>("RENT_ROLL_T12");
   const [intakeFiles, setIntakeFiles] = useState<
     { file: File; docType: DocumentType; summary: string }[]
@@ -467,6 +482,22 @@ export default function NewProjectPage() {
           occupancyPct: occupancyPct !== "" ? Number(occupancyPct) : null,
           waltYears: waltYears !== "" ? Number(waltYears) : null,
           statsVerifiedFromDocs: intakeFiles.length > 0,
+          capitalStackMode: "PROJECTED",
+          seniorDebtAmount: loanAmount ? Number(loanAmount) : null,
+          seniorDebtRate: seniorDebtRate !== "" ? Number(seniorDebtRate) : null,
+          mezzanineDebtAmount: mezzanineDebtAmount !== "" ? Number(mezzanineDebtAmount) : null,
+          preferredEquityAmount: preferredEquityAmount !== "" ? Number(preferredEquityAmount) : null,
+          sponsorEquityAmount: sponsorEquityAmount !== "" ? Number(sponsorEquityAmount) : null,
+          projectedGrossIncome: projectedGrossIncome !== "" ? Number(projectedGrossIncome) : null,
+          vacancyRatePct: vacancyRatePct !== "" ? Number(vacancyRatePct) : null,
+          projectedOperatingExpenses:
+            projectedOperatingExpenses !== "" ? Number(projectedOperatingExpenses) : null,
+          exitCapRatePct: exitCapRatePct !== "" ? Number(exitCapRatePct) : null,
+          landAcquisitionCost: landAcquisitionCost !== "" ? Number(landAcquisitionCost) : null,
+          hardCosts: hardCosts !== "" ? Number(hardCosts) : null,
+          softCosts: softCosts !== "" ? Number(softCosts) : null,
+          financingCarryCosts: financingCarryCosts !== "" ? Number(financingCarryCosts) : null,
+          contingencyAmount: contingencyAmount !== "" ? Number(contingencyAmount) : null,
           marketDisclosureLevel,
           showOwnerNameToMarket,
           showProjectNameToMarket,
@@ -834,6 +865,216 @@ export default function NewProjectPage() {
                   />
                 </div>
               </div>
+            </div>
+
+            {/* Projected Capital Stack, Income, Operating Expenses & Construction Budget */}
+            <div className="p-4 rounded-lg bg-canvas border border-hairline space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold text-ink">
+                    Projected Capital Stack, Income, Operating Expenses &amp; Construction Budget (CAD)
+                  </p>
+                  <p className="text-[11px] text-ink-secondary">
+                    Pre-close projected underwriting &amp; budget breakdown — can be refined anytime in the Project Statistics tab.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowUnderwritingDrawer((v) => !v)}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-pine hover:underline shrink-0"
+                >
+                  {showUnderwritingDrawer ? "Hide" : "Expand"}
+                  {showUnderwritingDrawer ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </div>
+
+              {showUnderwritingDrawer && (
+                <div className="space-y-3 pt-2 border-t border-hairline/70 text-xs">
+                  {/* Capital Stack */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] text-ink-secondary mb-1">
+                        Senior Debt Rate (%)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.05"
+                        value={seniorDebtRate}
+                        onChange={(e) => setSeniorDebtRate(e.target.value)}
+                        placeholder="e.g., 5.25"
+                        className="w-full px-2.5 py-1.5 rounded border border-hairline bg-surface font-mono text-ink"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-ink-secondary mb-1">
+                        Mezzanine / 2nd Debt
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={mezzanineDebtAmount}
+                        onChange={(e) => setMezzanineDebtAmount(e.target.value)}
+                        placeholder="Optional"
+                        className="w-full px-2.5 py-1.5 rounded border border-hairline bg-surface font-mono text-ink"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-ink-secondary mb-1">
+                        JV / Preferred Equity
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={preferredEquityAmount}
+                        onChange={(e) => setPreferredEquityAmount(e.target.value)}
+                        placeholder="Optional"
+                        className="w-full px-2.5 py-1.5 rounded border border-hairline bg-surface font-mono text-ink"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-ink-secondary mb-1">
+                        Sponsor Equity (auto if blank)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={sponsorEquityAmount}
+                        onChange={(e) => setSponsorEquityAmount(e.target.value)}
+                        placeholder="Auto-balanced"
+                        className="w-full px-2.5 py-1.5 rounded border border-hairline bg-surface font-mono text-ink"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Projected Income & OpEx */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] text-ink-secondary mb-1">
+                        Projected Gross Income / yr
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={projectedGrossIncome}
+                        onChange={(e) => setProjectedGrossIncome(e.target.value)}
+                        placeholder="e.g., 5240000"
+                        className="w-full px-2.5 py-1.5 rounded border border-hairline bg-surface font-mono text-ink"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-ink-secondary mb-1">
+                        Vacancy Rate (%)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step="0.1"
+                        value={vacancyRatePct}
+                        onChange={(e) => setVacancyRatePct(e.target.value)}
+                        placeholder="3.5"
+                        className="w-full px-2.5 py-1.5 rounded border border-hairline bg-surface font-mono text-ink"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-ink-secondary mb-1">
+                        Projected OpEx / yr
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={projectedOperatingExpenses}
+                        onChange={(e) => setProjectedOperatingExpenses(e.target.value)}
+                        placeholder="e.g., 1480000"
+                        className="w-full px-2.5 py-1.5 rounded border border-hairline bg-surface font-mono text-ink"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-ink-secondary mb-1">
+                        Target Exit Cap Rate (%)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={25}
+                        step="0.05"
+                        value={exitCapRatePct}
+                        onChange={(e) => setExitCapRatePct(e.target.value)}
+                        placeholder="5.25"
+                        className="w-full px-2.5 py-1.5 rounded border border-hairline bg-surface font-mono text-ink"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Construction / CapEx Budget */}
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] text-ink-secondary mb-1">
+                        Land / Acquisition
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={landAcquisitionCost}
+                        onChange={(e) => setLandAcquisitionCost(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded border border-hairline bg-surface font-mono text-ink"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-ink-secondary mb-1">
+                        Hard Construction
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={hardCosts}
+                        onChange={(e) => setHardCosts(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded border border-hairline bg-surface font-mono text-ink"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-ink-secondary mb-1">
+                        Soft Costs &amp; DCs
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={softCosts}
+                        onChange={(e) => setSoftCosts(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded border border-hairline bg-surface font-mono text-ink"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-ink-secondary mb-1">
+                        Financing &amp; Carry
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={financingCarryCosts}
+                        onChange={(e) => setFinancingCarryCosts(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded border border-hairline bg-surface font-mono text-ink"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-ink-secondary mb-1">
+                        Contingency
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={contingencyAmount}
+                        onChange={(e) => setContingencyAmount(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded border border-hairline bg-surface font-mono text-ink"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Upload Supporting Project Information to Verify Stats & Share with Relevant Providers */}

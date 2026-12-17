@@ -170,6 +170,67 @@ export async function PATCH(
       updateData.propertyManagerEmail = body.propertyManagerEmail.trim() || null;
     }
 
+    // General Project Statistics: Capital Stack, Projected Income/OpEx & Construction Budget
+    const numOrNull = (val: unknown): number | null | undefined => {
+      if (val === undefined) return undefined;
+      if (val === null || val === "") return null;
+      const n = Number(val);
+      return Number.isFinite(n) ? n : null;
+    };
+
+    if (body.capitalStackMode === "PROJECTED" || body.capitalStackMode === "ACTUAL") {
+      updateData.capitalStackMode = body.capitalStackMode;
+    }
+    const numericFields = [
+      "purchasePrice",
+      "loanAmount",
+      "squareFeet",
+      "lotAreaSqFt",
+      "storeys",
+      "units",
+      "inPlaceNoi",
+      "occupancyPct",
+      "waltYears",
+      "seniorDebtAmount",
+      "seniorDebtRate",
+      "mezzanineDebtAmount",
+      "preferredEquityAmount",
+      "sponsorEquityAmount",
+      "projectedGrossIncome",
+      "vacancyRatePct",
+      "projectedOperatingExpenses",
+      "projectedNoi",
+      "exitCapRatePct",
+      "landAcquisitionCost",
+      "hardCosts",
+      "softCosts",
+      "financingCarryCosts",
+      "contingencyAmount",
+    ] as const;
+
+    for (const field of numericFields) {
+      const parsed = numOrNull(body[field]);
+      if (parsed !== undefined) {
+        if (field === "purchasePrice" || field === "loanAmount" || field === "squareFeet") {
+          if (parsed !== null && parsed >= 0) {
+            updateData[field] = field === "squareFeet" ? Math.round(parsed) : parsed;
+          }
+        } else if (field === "lotAreaSqFt" || field === "storeys" || field === "units") {
+          updateData[field] = parsed !== null ? Math.round(parsed) : null;
+        } else {
+          updateData[field] = parsed;
+        }
+      }
+    }
+    if (typeof body.zoningCode === "string") {
+      updateData.zoningCode = body.zoningCode.trim() || null;
+    }
+    // Keep loanAmount synced if seniorDebtAmount was updated and loanAmount wasn't explicitly passed
+    if (updateData.seniorDebtAmount !== undefined && updateData.loanAmount === undefined) {
+      updateData.loanAmount =
+        typeof updateData.seniorDebtAmount === "number" ? updateData.seniorDebtAmount : 0;
+    }
+
     const updated = await prisma.project.update({
       where: { id },
       data: updateData,

@@ -332,6 +332,25 @@ export function redactProjectForViewer<T extends RedactableProjectInput>(
     inPlaceNoi: visibleFields.operatingFinancials ? project.inPlaceNoi ?? null : null,
     occupancyPct: visibleFields.operatingFinancials ? project.occupancyPct ?? null : null,
     waltYears: visibleFields.operatingFinancials ? project.waltYears ?? null : null,
+    ...(visibleFields.operatingFinancials
+      ? {}
+      : {
+          seniorDebtAmount: null,
+          seniorDebtRate: null,
+          mezzanineDebtAmount: null,
+          preferredEquityAmount: null,
+          sponsorEquityAmount: null,
+          projectedGrossIncome: null,
+          vacancyRatePct: null,
+          projectedOperatingExpenses: null,
+          projectedNoi: null,
+          exitCapRatePct: null,
+          landAcquisitionCost: null,
+          hardCosts: null,
+          softCosts: null,
+          financingCarryCosts: null,
+          contingencyAmount: null,
+        }),
     privacyMeta,
   };
 }

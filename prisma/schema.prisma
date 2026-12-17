@@ -75,6 +75,25 @@ model Project {
   occupancyPct               Float?
   waltYears                  Float?
   statsVerifiedFromDocs      Boolean              @default(false)
+
+  // General Project Financial Statistics: Capital Stack, Projected Income/OpEx & Construction Budget
+  capitalStackMode           String               @default("PROJECTED") // PROJECTED | ACTUAL
+  seniorDebtAmount           Float?
+  seniorDebtRate             Float?               // Annual % e.g. 5.15
+  mezzanineDebtAmount        Float?
+  preferredEquityAmount      Float?
+  sponsorEquityAmount        Float?
+  projectedGrossIncome       Float?               // Annual PGI (CAD)
+  vacancyRatePct             Float?               // e.g. 3.5 (%)
+  projectedOperatingExpenses Float?               // Annual OpEx (CAD)
+  projectedNoi               Float?               // Annual Stabilized NOI (CAD)
+  exitCapRatePct             Float?               // Target exit/stabilized cap rate (%)
+  landAcquisitionCost        Float?               // Land / Acquisition cost (CAD)
+  hardCosts                  Float?               // Hard construction / rehab costs (CAD)
+  softCosts                  Float?               // Soft costs: consultants, permits, DCs (CAD)
+  financingCarryCosts        Float?               // Interest reserve, lender/CMHC fees, tax carry (CAD)
+  contingencyAmount          Float?               // Hard/soft contingency reserve (CAD)
+
   targetCloseDate            DateTime
   description                String
   specialFlags               String               @default("[]") // JSON array
