@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Compass,
   FolderLock,
+  FolderTree,
   MapPin,
   Network,
   Scale,
@@ -27,12 +28,14 @@ import {
   type ServiceCategory,
 } from "@/lib/constants";
 import type { DocumentType } from "@/lib/information-exchange";
+import { buildDataRoomItems } from "@/lib/dataroom-folders";
 import { computeProjectStatistics } from "@/lib/project-statistics";
 import { StatusBadge } from "@/components/ui";
 import { MatchingTab } from "./MatchingTab";
 import { BidComparisonTab } from "./BidComparisonTab";
 import { ClosingTrackerTab } from "./ClosingTrackerTab";
 import { DataRoomTab } from "./DataRoomTab";
+import { DataRoomExplorerTab } from "./DataRoomExplorerTab";
 import { InterPartyHubTab } from "./InterPartyHubTab";
 import { ProjectStatisticsTab } from "./ProjectStatisticsTab";
 import type { ExternalPackagePrefill } from "./ExternalSharePackagesPanel";
@@ -43,7 +46,7 @@ interface ProjectWorkspaceClientProps {
   initialMatches: Record<string, SerializedMatchResult[]>;
 }
 
-type WorkspaceTab = "stats" | "dataroom" | "interparty" | "matching" | "bids" | "closing";
+type WorkspaceTab = "stats" | "dataroom" | "explorer" | "interparty" | "matching" | "bids" | "closing";
 
 const PROJECT_STAGES = ["SOURCING", "DILIGENCE", "CLOSING", "CLOSED"] as const;
 
@@ -56,14 +59,16 @@ export function ProjectWorkspaceClient({
   const defaultTab: WorkspaceTab =
     initialTabParam === "consultants"
       ? "closing"
-      : initialTabParam === "stats" ||
-          initialTabParam === "bids" ||
-          initialTabParam === "closing" ||
-          initialTabParam === "matching" ||
-          initialTabParam === "dataroom" ||
-          initialTabParam === "interparty"
-        ? initialTabParam
-        : "stats";
+      : initialTabParam === "files" || initialTabParam === "explorer"
+        ? "explorer"
+        : initialTabParam === "stats" ||
+            initialTabParam === "bids" ||
+            initialTabParam === "closing" ||
+            initialTabParam === "matching" ||
+            initialTabParam === "dataroom" ||
+            initialTabParam === "interparty"
+          ? initialTabParam
+          : "stats";
 
   const [project, setProject] = useState<SerializedProject>(initialProject);
   const [matchesByRequirement, setMatchesByRequirement] =
@@ -126,6 +131,11 @@ export function ProjectWorkspaceClient({
   const totalBids = project.requirements.reduce((sum, r) => sum + r.bids.length, 0);
   const awardedCount = project.requirements.filter((r) => r.status === "AWARDED").length;
   const completedMilestones = project.milestones.filter((m) => m.status === "COMPLETED").length;
+  const totalDataRoomFiles = buildDataRoomItems({
+    documents: project.documents ?? [],
+    portfolioRecords: project.portfolioRecords ?? [],
+    projectGuarantors: project.projectGuarantors ?? [],
+  }).length;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-6">
@@ -399,6 +409,29 @@ export function ProjectWorkspaceClient({
         </button>
 
         <button
+          id="tab-explorer"
+          role="tab"
+          aria-selected={activeTab === "explorer"}
+          type="button"
+          onClick={() => setActiveTab("explorer")}
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
+            activeTab === "explorer"
+              ? "bg-pine text-white shadow-xs"
+              : "bg-surface text-ink-secondary border border-hairline hover:text-ink"
+          }`}
+        >
+          <FolderTree className="w-4 h-4" />
+          <span>Data Room & Export</span>
+          <span
+            className={`font-mono text-xs px-1.5 py-0.5 rounded ${
+              activeTab === "explorer" ? "bg-white/20 text-white" : "bg-pine-soft text-pine"
+            }`}
+          >
+            {totalDataRoomFiles}
+          </span>
+        </button>
+
+        <button
           id="tab-interparty"
           role="tab"
           aria-selected={activeTab === "interparty"}
@@ -528,6 +561,14 @@ export function ProjectWorkspaceClient({
             onConsumeIntent={clearDataRoomIntent}
             externalPackagePrefill={externalPackagePrefill}
             onConsumeExternalPrefill={clearExternalPackagePrefill}
+          />
+        )}
+
+        {activeTab === "explorer" && (
+          <DataRoomExplorerTab
+            project={project}
+            onRefresh={refreshProject}
+            onOpenVaultUpload={() => setActiveTab("dataroom")}
           />
         )}
 

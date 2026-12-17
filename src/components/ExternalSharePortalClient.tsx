@@ -407,9 +407,20 @@ export function ExternalSharePortalClient({ token }: { token: string }) {
               {sharedDocuments.length === 1 ? "file" : "files"})
             </h2>
           </div>
-          <span className="text-[11px] font-mono text-ink-muted">
-            Permissions controlled by {project.sponsorName}
-          </span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {sharedDocuments.length > 0 && (
+              <a
+                href={`/api/share/${token}/export`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover transition-colors shadow-xs"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Download Package (.zip)
+              </a>
+            )}
+            <span className="text-[11px] font-mono text-ink-muted">
+              Permissions controlled by {project.sponsorName}
+            </span>
+          </div>
         </div>
 
         {sharedDocuments.length === 0 ? (

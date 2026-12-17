@@ -22,6 +22,9 @@ export async function GET(
                 },
               },
             },
+            portfolioRecords: {
+              orderBy: { createdAt: "desc" },
+            },
             projectGuarantors: {
               include: { guarantor: true },
               orderBy: { createdAt: "asc" },
@@ -61,7 +64,45 @@ export async function GET(
     }
 
     const sharedDocIds = new Set(parseJsonArray(pkg.sharedDocumentIds));
-    const sharedDocuments = pkg.project.documents.filter((d) => sharedDocIds.has(d.id));
+    const sharedProjectDocs = pkg.project.documents.filter((d) => sharedDocIds.has(d.id));
+    const sharedPortfolioDocs = pkg.project.portfolioRecords
+      .filter((r) => sharedDocIds.has(`pr:${r.id}`))
+      .map((r) => ({
+        id: `pr:${r.id}`,
+        projectId: pkg.project.id,
+        docType: r.recordType === "LEASE" ? "LEASES_ESTOPPELS" : "OPERATING_BILLS",
+        title: r.title,
+        status: r.status,
+        summaryData: [
+          r.counterparty,
+          r.areaSqFt ? `${r.areaSqFt.toLocaleString("en-CA")} SF` : null,
+          r.amountAnnual
+            ? `CA$${r.amountAnnual.toLocaleString("en-CA")}/yr`
+            : r.amountMonthly
+              ? `CA$${r.amountMonthly.toLocaleString("en-CA")}/mo`
+              : null,
+          r.notes,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        fileName: r.fileName,
+        fileUrl: r.fileUrl,
+        relevantCategories: "[]",
+        shareWithInvited: true,
+        accessScope: "DISCIPLINE_SCOPED",
+        allowDownload: true,
+        allowInterPartyForward: true,
+        uploadedBy: r.uploadedBy,
+        uploadedByRole: r.uploadedByRole,
+        sourceCategory: null,
+        autoRoutedTo: "[]",
+        versionNumber: 1,
+        latestChangeNote: null,
+        versions: [],
+        createdAt: r.createdAt,
+        updatedAt: r.updatedAt,
+      }));
+    const sharedDocuments = [...sharedProjectDocs, ...sharedPortfolioDocs];
 
     let requestedItems: unknown[] = [];
     try {
