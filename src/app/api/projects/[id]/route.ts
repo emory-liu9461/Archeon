@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { scoreProviderForRequirement } from "@/lib/matching";
+import {
+  itemizedExpenses,
+  itemizedIncome,
+  normalizeStatisticsDetail,
+  sumLines,
+} from "@/lib/project-statistics-detail";
 
 export async function GET(
   _req: Request,
@@ -229,6 +235,16 @@ export async function PATCH(
     }
     if (typeof body.zoningCode === "string") {
       updateData.zoningCode = body.zoningCode.trim() || null;
+    }
+    if (body.statisticsDetail !== undefined) {
+      const detail = normalizeStatisticsDetail(body.statisticsDetail);
+      updateData.statisticsDetail = JSON.stringify(detail);
+      // Keep the single-line totals in sync with the itemized categories so listings,
+      // matching and exports that read the totals stay consistent.
+      const incomeLines = itemizedIncome(detail);
+      const expenseLines = itemizedExpenses(detail);
+      if (incomeLines.length > 0) updateData.projectedGrossIncome = sumLines(incomeLines);
+      if (expenseLines.length > 0) updateData.projectedOperatingExpenses = sumLines(expenseLines);
     }
     if (typeof body.statsVerifiedFromDocs === "boolean") {
       updateData.statsVerifiedFromDocs = body.statsVerifiedFromDocs;

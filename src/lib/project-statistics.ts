@@ -5,9 +5,23 @@
  * Expense Ratio, Debt Yield, DSCR, Stabilized Value, and Projected Value Creation).
  */
 
+import {
+  itemizedExpenses,
+  itemizedIncome,
+  parseStatisticsDetail,
+  resolveProfileMode,
+  sumLines,
+  type LineItem,
+  type ProjectStatisticsDetail,
+  type StatisticsProfileMode,
+} from "./project-statistics-detail";
+
 export interface ProjectStatisticsInput {
   status?: string;
   dealType: string;
+  propertyCategory?: string | null;
+  /** JSON string (as stored) or an already-parsed detail object (live editor preview). */
+  statisticsDetail?: string | ProjectStatisticsDetail | null;
   purchasePrice: number;
   loanAmount: number;
   squareFeet: number;
@@ -55,6 +69,8 @@ export interface ConstructionBudgetLine {
 }
 
 export interface ComputedProjectStatistics {
+  profileMode: StatisticsProfileMode;
+  detail: ProjectStatisticsDetail;
   isClosed: boolean;
   capitalStackLabel: string;
   isProjectedStack: boolean;
@@ -80,6 +96,10 @@ export interface ComputedProjectStatistics {
   fundingGap: number; // positive = shortfall vs totalProjectCost
 
   // Operating Pro-Forma (Projected Income, OpEx & NOI)
+  incomeLines: LineItem[];
+  expenseLines: LineItem[];
+  incomeIsItemized: boolean;
+  expensesAreItemized: boolean;
   projectedGrossIncome: number | null;
   vacancyRatePct: number;
   vacancyLoss: number | null;
@@ -103,6 +123,28 @@ export interface ComputedProjectStatistics {
   projectedProfitMarginPct: number | null;
 }
 
+/** Uses-of-funds labels depend on whether the project is a development or an existing property. */
+export function usesLabel(
+  key: ConstructionBudgetLine["key"],
+  mode: StatisticsProfileMode
+): string {
+  const dev: Record<ConstructionBudgetLine["key"], string> = {
+    LAND: "Land Acquisition",
+    HARD: "Hard Construction Costs",
+    SOFT: "Soft Costs, Consultants & Municipal DCs",
+    FINANCING: "Financing, Interest Reserve & Fees",
+    CONTINGENCY: "Contingency Reserve",
+  };
+  const income: Record<ConstructionBudgetLine["key"], string> = {
+    LAND: "Purchase Price",
+    HARD: "Capital Improvements / CapEx",
+    SOFT: "Closing Costs, LTT & Due Diligence",
+    FINANCING: "Financing & Lender / CMHC Fees",
+    CONTINGENCY: "Reserves & Contingency",
+  };
+  return (mode === "DEVELOPMENT" ? dev : income)[key];
+}
+
 function posNum(v: number | null | undefined): number {
   return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0;
 }
@@ -120,6 +162,12 @@ function estimateAnnualDebtService(principal: number, annualRatePct: number, amo
 export function computeProjectStatistics(
   input: ProjectStatisticsInput
 ): ComputedProjectStatistics {
+  const detail =
+    typeof input.statisticsDetail === "string" || !input.statisticsDetail
+      ? parseStatisticsDetail(input.statisticsDetail as string | null | undefined)
+      : input.statisticsDetail;
+  const profileMode = resolveProfileMode(detail, input);
+  const isDev = profileMode === "DEVELOPMENT";
   const isClosed = input.status === "CLOSED";
   const isProjectedStack =
     input.capitalStackMode === "ACTUAL" ? false : input.capitalStackMode === "PROJECTED" ? true : !isClosed;
@@ -153,11 +201,11 @@ export function computeProjectStatistics(
     amount: number;
     colorClass: string;
   }[] = [
-    { key: "LAND", label: "Land / Acquisition Cost", amount: land, colorClass: "bg-pine" },
-    { key: "HARD", label: "Hard Construction / Rehab Costs", amount: hard, colorClass: "bg-[#2e6b5e]" },
-    { key: "SOFT", label: "Soft Costs, Consultants & Municipal DCs", amount: soft, colorClass: "bg-brass" },
-    { key: "FINANCING", label: "Financing, CMHC Fees & Carry Costs", amount: carry, colorClass: "bg-[#7f8c8d]" },
-    { key: "CONTINGENCY", label: "Contingency Reserve", amount: contingency, colorClass: "bg-[#b09a78]" },
+    { key: "LAND", label: usesLabel("LAND", profileMode), amount: land, colorClass: "bg-pine" },
+    { key: "HARD", label: usesLabel("HARD", profileMode), amount: hard, colorClass: "bg-[#2e6b5e]" },
+    { key: "SOFT", label: usesLabel("SOFT", profileMode), amount: soft, colorClass: "bg-brass" },
+    { key: "FINANCING", label: usesLabel("FINANCING", profileMode), amount: carry, colorClass: "bg-[#7f8c8d]" },
+    { key: "CONTINGENCY", label: usesLabel("CONTINGENCY", profileMode), amount: contingency, colorClass: "bg-[#b09a78]" },
   ];
 
   const constructionBudgetLines: ConstructionBudgetLine[] = rawBudgetLines
@@ -208,7 +256,7 @@ export function computeProjectStatistics(
     {
       key: "SENIOR_DEBT",
       label:
-        input.dealType === "GROUND_UP_DEVELOPMENT"
+        isDev || input.dealType === "GROUND_UP_DEVELOPMENT"
           ? "Senior Construction Debt"
           : "Senior Mortgage Debt",
       shortLabel: "Senior Debt",
@@ -253,7 +301,13 @@ export function computeProjectStatistics(
   const fundingGap = Math.max(0, totalProjectCost - totalSources);
 
   // 3. Projected Operating Pro-Forma (Income, OpEx & NOI)
-  const projectedGrossIncome = posNum(input.projectedGrossIncome) || null;
+  // Itemized income / expense categories take precedence over the single-line totals
+  const incomeLines = itemizedIncome(detail);
+  const expenseLines = itemizedExpenses(detail);
+  const incomeIsItemized = incomeLines.length > 0;
+  const expensesAreItemized = expenseLines.length > 0;
+  const projectedGrossIncome =
+    (incomeIsItemized ? sumLines(incomeLines) : posNum(input.projectedGrossIncome)) || null;
   const vacancyRatePct =
     typeof input.vacancyRatePct === "number" && input.vacancyRatePct >= 0
       ? input.vacancyRatePct
@@ -269,13 +323,18 @@ export function computeProjectStatistics(
       ? projectedGrossIncome - vacancyLoss
       : null;
 
-  const projectedOperatingExpenses = posNum(input.projectedOperatingExpenses) || null;
+  const projectedOperatingExpenses =
+    (expensesAreItemized ? sumLines(expenseLines) : posNum(input.projectedOperatingExpenses)) ||
+    null;
   const computedNoi =
     effectiveGrossIncome !== null && projectedOperatingExpenses !== null
       ? Math.max(0, effectiveGrossIncome - projectedOperatingExpenses)
       : null;
 
-  const projectedNoi = posNum(input.projectedNoi) || computedNoi || null;
+  const projectedNoi =
+    (incomeIsItemized || expensesAreItemized
+      ? computedNoi
+      : posNum(input.projectedNoi) || computedNoi) || null;
   const inPlaceNoi = posNum(input.inPlaceNoi) || null;
 
   const expenseRatioPct =
@@ -332,6 +391,8 @@ export function computeProjectStatistics(
       : null;
 
   return {
+    profileMode,
+    detail,
     isClosed,
     capitalStackLabel,
     isProjectedStack,
@@ -351,6 +412,10 @@ export function computeProjectStatistics(
     debtPctOfCost,
     equityPctOfCost,
     fundingGap,
+    incomeLines,
+    expenseLines,
+    incomeIsItemized,
+    expensesAreItemized,
     projectedGrossIncome,
     vacancyRatePct,
     vacancyLoss,

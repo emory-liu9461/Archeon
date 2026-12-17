@@ -93,6 +93,9 @@ model Project {
   softCosts                  Float?               // Soft costs: consultants, permits, DCs (CAD)
   financingCarryCosts        Float?               // Interest reserve, lender/CMHC fees, tax carry (CAD)
   contingencyAmount          Float?               // Hard/soft contingency reserve (CAD)
+  // Itemized statistics JSON (see src/lib/project-statistics-detail.ts): profile mode,
+  // income by category, expenses by item, in-place leases, development program & future phases
+  statisticsDetail           String               @default("{}")
 
   targetCloseDate            DateTime
   description                String

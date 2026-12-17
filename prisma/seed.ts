@@ -2003,6 +2003,77 @@ async function main() {
       softCosts: 320_000,
       financingCarryCosts: 180_000,
       contingencyAmount: 0,
+      statisticsDetail: JSON.stringify({
+        "income": {
+          "RESIDENTIAL_RENT": 4180000,
+          "COMMERCIAL_RENT": 410000,
+          "PARKING": 120000,
+          "STORAGE": 18000,
+          "OTHER_INCOME": 32000
+        },
+        "expenses": {
+          "PROPERTY_TAX": 520000,
+          "UTILITIES": 310000,
+          "INSURANCE": 115000,
+          "REPAIRS_MAINTENANCE": 220000,
+          "MANAGEMENT": 185000,
+          "PAYROLL": 120000,
+          "ADMIN": 45000,
+          "RESERVES": 50000
+        },
+        "leases": [
+          {
+            "id": "l1",
+            "tenant": "Residential Suites (144 of 148 leased)",
+            "suite": "Floors 2–9",
+            "leaseType": "RESIDENTIAL",
+            "areaSqFt": null,
+            "annualRent": 4050000,
+            "startDate": "",
+            "expiryDate": ""
+          },
+          {
+            "id": "l2",
+            "tenant": "Neighbourhood Café",
+            "suite": "CRU-1",
+            "leaseType": "COMMERCIAL",
+            "areaSqFt": 2400,
+            "annualRent": 115000,
+            "startDate": "2022-03-01",
+            "expiryDate": "2029-02-28"
+          },
+          {
+            "id": "l3",
+            "tenant": "National Pharmacy",
+            "suite": "CRU-2",
+            "leaseType": "COMMERCIAL",
+            "areaSqFt": 3800,
+            "annualRent": 190000,
+            "startDate": "2020-06-01",
+            "expiryDate": "2030-05-31"
+          },
+          {
+            "id": "l4",
+            "tenant": "Boutique Fitness Studio",
+            "suite": "CRU-3",
+            "leaseType": "COMMERCIAL",
+            "areaSqFt": 2000,
+            "annualRent": 105000,
+            "startDate": "2023-09-01",
+            "expiryDate": "2028-08-31"
+          },
+          {
+            "id": "l5",
+            "tenant": "Underground Parking (58 stalls)",
+            "suite": "P1–P2",
+            "leaseType": "PARKING",
+            "areaSqFt": null,
+            "annualRent": 112000,
+            "startDate": "",
+            "expiryDate": ""
+          }
+        ]
+      }),
       targetCloseDate: daysFromNow(42),
       description:
         "Off-market acquisition of a 2019-vintage 148-unit mid-rise purpose-built rental building with 8,200 SF ground-floor retail in Toronto's King West corridor. Targeting CMHC MLI Select or competitive 7-year fixed Canadian LifeCo debt at 70% LTV.",
@@ -2359,6 +2430,54 @@ async function main() {
       softCosts: 230_000,
       financingCarryCosts: 120_000,
       contingencyAmount: 0,
+      statisticsDetail: JSON.stringify({
+        "income": {
+          "COMMERCIAL_RENT": 3020000,
+          "RECOVERIES": 910000,
+          "PARKING": 50000
+        },
+        "expenses": {
+          "PROPERTY_TAX": 470000,
+          "UTILITIES": 60000,
+          "INSURANCE": 95000,
+          "REPAIRS_MAINTENANCE": 150000,
+          "MANAGEMENT": 90000,
+          "ADMIN": 25000,
+          "RESERVES": 20000
+        },
+        "leases": [
+          {
+            "id": "l1",
+            "tenant": "National 3PL Operator (NNN)",
+            "suite": "Unit A",
+            "leaseType": "INDUSTRIAL",
+            "areaSqFt": 110000,
+            "annualRent": 1815000,
+            "startDate": "2022-04-01",
+            "expiryDate": "2032-03-31"
+          },
+          {
+            "id": "l2",
+            "tenant": "Regional E-Commerce Fulfilment (NNN)",
+            "suite": "Unit B",
+            "leaseType": "INDUSTRIAL",
+            "areaSqFt": 72000,
+            "annualRent": 1205000,
+            "startDate": "2024-09-01",
+            "expiryDate": "2034-08-31"
+          },
+          {
+            "id": "l3",
+            "tenant": "Trailer Parking Licence (40 stalls)",
+            "suite": "Yard",
+            "leaseType": "PARKING",
+            "areaSqFt": null,
+            "annualRent": 50000,
+            "startDate": "",
+            "expiryDate": ""
+          }
+        ]
+      }),
       targetCloseDate: daysFromNow(54),
       description:
         "Class-A 36' clear rear-load distribution facility directly off Highway 401 in Halton Region (GTA West), 100% leased to two investment-grade Canadian 3PL tenants on 6.5-year WALT NNN leases. Acquiring via a syndicated Canadian LP structure.",
@@ -2601,6 +2720,60 @@ async function main() {
       softCosts: 7_900_000,
       financingCarryCosts: 4_800_000,
       contingencyAmount: 3_100_000,
+      statisticsDetail: JSON.stringify({
+        "income": {
+          "RESIDENTIAL_RENT": 3180000,
+          "COMMERCIAL_RENT": 1480000,
+          "RECOVERIES": 820000,
+          "PARKING": 210000,
+          "STORAGE": 30000,
+          "OTHER_INCOME": 20000
+        },
+        "expenses": {
+          "PROPERTY_TAX": 430000,
+          "UTILITIES": 260000,
+          "INSURANCE": 140000,
+          "REPAIRS_MAINTENANCE": 210000,
+          "MANAGEMENT": 230000,
+          "PAYROLL": 150000,
+          "ADMIN": 70000,
+          "RESERVES": 60000,
+          "OTHER_EXPENSE": 40000
+        },
+        "development": {
+          "proposedZoning": "CD-1 Rezoning (Broadway Plan)",
+          "entitlementStatus": "APPLICATION_SUBMITTED",
+          "permittedFsr": 5.5,
+          "residentialGfaSqFt": 78500,
+          "commercialGfaSqFt": 18000,
+          "parkingStalls": 64,
+          "constructionStart": "2027-09",
+          "constructionMonths": 26,
+          "leaseUpMonths": 12
+        },
+        "futurePhases": [
+          {
+            "id": "ph1",
+            "name": "Phase 2 — Lane-Side Rental Infill",
+            "use": "Purpose-Built Rental",
+            "gfaSqFt": 22000,
+            "units": 24,
+            "estimatedCost": 14500000,
+            "targetStart": "2030-04",
+            "status": "CONCEPT"
+          },
+          {
+            "id": "ph2",
+            "name": "Phase 3 — Adjacent Lot Assembly (Mid-Rise)",
+            "use": "Mixed-Use Rental / Retail",
+            "gfaSqFt": 48000,
+            "units": 46,
+            "estimatedCost": 33000000,
+            "targetStart": "2031-09",
+            "status": "PLANNING"
+          }
+        ]
+      }),
       targetCloseDate: daysFromNow(78),
       description:
         "Six-storey ground-up mass-timber mixed-use development featuring 72 purpose-built rental residences over 18,000 SF of neighbourhood retail and creative workspace near the Broadway Subway extension.",
@@ -2833,6 +3006,76 @@ async function main() {
       softCosts: 680_000,
       financingCarryCosts: 490_000,
       contingencyAmount: 280_000,
+      statisticsDetail: JSON.stringify({
+        "income": {
+          "COMMERCIAL_RENT": 3520000,
+          "RECOVERIES": 520000,
+          "PARKING": 140000,
+          "OTHER_INCOME": 70000
+        },
+        "expenses": {
+          "PROPERTY_TAX": 410000,
+          "UTILITIES": 230000,
+          "INSURANCE": 120000,
+          "REPAIRS_MAINTENANCE": 190000,
+          "MANAGEMENT": 130000,
+          "PAYROLL": 60000,
+          "ADMIN": 50000,
+          "RESERVES": 50000
+        },
+        "leases": [
+          {
+            "id": "l1",
+            "tenant": "Creative Agency",
+            "suite": "Floors 2–3",
+            "leaseType": "OFFICE",
+            "areaSqFt": 18000,
+            "annualRent": 864000,
+            "startDate": "2021-01-01",
+            "expiryDate": "2030-12-31"
+          },
+          {
+            "id": "l2",
+            "tenant": "Architecture Studio",
+            "suite": "Floor 4 (part)",
+            "leaseType": "OFFICE",
+            "areaSqFt": 12500,
+            "annualRent": 562500,
+            "startDate": "2023-07-01",
+            "expiryDate": "2028-06-30"
+          },
+          {
+            "id": "l3",
+            "tenant": "Software Developer",
+            "suite": "Floor 5",
+            "leaseType": "OFFICE",
+            "areaSqFt": 9800,
+            "annualRent": 509600,
+            "startDate": "2021-05-01",
+            "expiryDate": "2031-04-30"
+          },
+          {
+            "id": "l4",
+            "tenant": "Ground-Floor Restaurant",
+            "suite": "CRU-1",
+            "leaseType": "COMMERCIAL",
+            "areaSqFt": 5700,
+            "annualRent": 285000,
+            "startDate": "2017-10-01",
+            "expiryDate": "2027-09-30"
+          },
+          {
+            "id": "l5",
+            "tenant": "Surface & Indoor Parking (42 stalls)",
+            "suite": "Lot",
+            "leaseType": "PARKING",
+            "areaSqFt": null,
+            "annualRent": 96000,
+            "startDate": "",
+            "expiryDate": ""
+          }
+        ]
+      }),
       targetCloseDate: daysFromNow(16),
       description:
         "Acquisition and CA$4.6M boutique CapEx repositioning of a 1912 limestone-and-heavy-timber heritage loft building in Old Montréal. Upgrading lobby, rooftop terrace, HVAC electrification, and turnkey creative suites.",

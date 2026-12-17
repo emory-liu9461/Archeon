@@ -350,6 +350,7 @@ export function redactProjectForViewer<T extends RedactableProjectInput>(
           softCosts: null,
           financingCarryCosts: null,
           contingencyAmount: null,
+          statisticsDetail: "{}",
         }),
     privacyMeta,
   };

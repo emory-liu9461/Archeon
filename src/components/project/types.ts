@@ -310,6 +310,7 @@ export interface SerializedProject {
   softCosts?: number | null;
   financingCarryCosts?: number | null;
   contingencyAmount?: number | null;
+  statisticsDetail?: string | null;
   targetCloseDate: string;
   description: string;
   specialFlags: string;
