@@ -103,7 +103,20 @@ export async function PATCH(
         updateData.allowInterPartyForward = body.allowInterPartyForward;
       }
       if (Array.isArray(body.relevantCategories)) {
-        updateData.relevantCategories = JSON.stringify(body.relevantCategories.map(String));
+        const nextCats = body.relevantCategories.map(String);
+        updateData.relevantCategories = JSON.stringify(nextCats);
+        // Ensure any party removed by the Project Owner is also removed from autoRoutedTo
+        try {
+          const prevAuto = JSON.parse(existing.autoRoutedTo || "[]");
+          if (Array.isArray(prevAuto) && prevAuto.length > 0) {
+            const allowedSet = new Set(nextCats);
+            updateData.autoRoutedTo = JSON.stringify(
+              prevAuto.filter((c: unknown) => allowedSet.has(String(c)))
+            );
+          }
+        } catch {
+          // ignore malformed autoRoutedTo
+        }
       }
       if (typeof body.fileName === "string") updateData.fileName = body.fileName;
       if (typeof body.uploadedBy === "string") updateData.uploadedBy = body.uploadedBy;

@@ -39,7 +39,12 @@ import {
   parseJsonArray,
   type ServiceCategory,
 } from "@/lib/constants";
-import { DOCUMENT_TYPE_MAP, type DocumentType } from "@/lib/information-exchange";
+import {
+  DOCUMENT_TYPE_MAP,
+  SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES,
+  isServiceProviderUploadDoc,
+  type DocumentType,
+} from "@/lib/information-exchange";
 import {
   formatCategoryNames,
   getPrimaryDeliverableForCategory,
@@ -1880,6 +1885,86 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
                       );
                     }
 
+                    const isProviderUploadedDoc = (doc: SerializedProjectDocument) =>
+                      doc.uploadedByRole === "SERVICE_PROVIDER" ||
+                      Boolean(doc.sourceCategory) ||
+                      isServiceProviderUploadDoc(doc.docType);
+
+                    const ownerSharedDocs = docs.filter((d) => !isProviderUploadedDoc(d));
+                    const partySharedDocs = docs.filter((d) => isProviderUploadedDoc(d));
+
+                    const renderSharedDocCard = (doc: SerializedProjectDocument) => {
+                      const typeMeta = DOCUMENT_TYPE_MAP[doc.docType as DocumentType];
+                      const autoCats = parseJsonArray(doc.autoRoutedTo);
+                      const producerCat =
+                        doc.sourceCategory ||
+                        SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES[doc.docType as DocumentType] ||
+                        null;
+                      const producerLabel = producerCat
+                        ? SERVICE_CATEGORIES[producerCat as ServiceCategory]?.shortLabel ??
+                          producerCat
+                        : doc.uploadedByRole === "PROPERTY_MANAGER"
+                          ? "Property Manager"
+                          : doc.uploadedByRole === "SERVICE_PROVIDER"
+                            ? doc.uploadedBy || "Service Provider"
+                            : "Project Owner";
+
+                      return (
+                        <div
+                          key={doc.id}
+                          className="p-3.5 rounded-lg bg-surface border border-hairline space-y-1.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-[10px] font-mono uppercase tracking-wider text-pine font-medium">
+                                {typeMeta?.shortLabel ?? doc.docType}
+                              </span>
+                              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-subtle text-ink-secondary">
+                                From {producerLabel}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              {autoCats.length > 0 && (
+                                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-pine-soft text-pine">
+                                  Shared by Owner Rules
+                                </span>
+                              )}
+                              <StatusBadge status={doc.status} />
+                            </div>
+                          </div>
+                          <p className="text-xs font-semibold text-ink">{doc.title}</p>
+                          <p className="text-[11px] text-ink-secondary leading-relaxed">
+                            {doc.summaryData}
+                          </p>
+                          {doc.fileName && (
+                            <div className="pt-1 flex items-center gap-2">
+                              {doc.fileUrl && doc.allowDownload !== false ? (
+                                <a
+                                  href={doc.fileUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded bg-pine-soft text-pine hover:underline"
+                                >
+                                  <Download className="w-3 h-3" />
+                                  {doc.fileName}
+                                </a>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded bg-canvas border border-hairline text-ink-secondary">
+                                  {doc.allowDownload === false ? (
+                                    <Lock className="w-3 h-3 text-brass" />
+                                  ) : (
+                                    <FileText className="w-3 h-3 text-pine" />
+                                  )}
+                                  {doc.fileName}
+                                  {doc.allowDownload === false && " (View-Only)"}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    };
+
                     return (
                       <div className="border-t border-hairline bg-canvas/55">
                         <div className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
@@ -1892,8 +1977,8 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
                           >
                             <FolderOpen className="w-4 h-4 text-pine" />
                             <span>
-                              Relevant {disciplineLabel} Information Package ({readyDocs} of{" "}
-                              {docs.length} ready)
+                              Shared Project &amp; Party Uploads for {disciplineLabel} ({readyDocs} of{" "}
+                              {docs.length} available)
                             </span>
                             {isDocsExpanded ? (
                               <ChevronUp className="w-3.5 h-3.5 text-ink-muted" />
@@ -1935,7 +2020,7 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
                         </div>
 
                         {isDocsExpanded && (
-                          <div className="px-5 pb-4 space-y-2.5">
+                          <div className="px-5 pb-4 space-y-3.5">
                             {requestingProjectId === opp.requirement.id && (
                               <div className="p-3.5 rounded-lg bg-surface border border-pine/40 space-y-2.5">
                                 <p className="text-xs font-semibold text-ink">
@@ -1982,63 +2067,56 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
 
                             {docs.length === 0 ? (
                               <p className="text-xs text-ink-muted py-1">
-                                No project documents shared for {disciplineLabel} yet. Use &ldquo;Request Info from Owner&rdquo; above to request underwriting items.
+                                No project documents shared for {disciplineLabel} under current
+                                Project Owner permissions yet. Use &ldquo;Select &amp; Send Required
+                                Items&rdquo; or &ldquo;Request Info from Owner&rdquo; above.
                               </p>
                             ) : (
-                              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                                {docs.map((doc) => {
-                                  const typeMeta = DOCUMENT_TYPE_MAP[doc.docType as DocumentType];
-                                  const autoCats = parseJsonArray(doc.autoRoutedTo);
-                                  return (
-                                    <div
-                                      key={doc.id}
-                                      className="p-3.5 rounded-lg bg-surface border border-hairline space-y-1.5"
-                                    >
-                                      <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <span className="text-[10px] font-mono uppercase tracking-wider text-pine font-medium">
-                                          {typeMeta?.shortLabel ?? doc.docType}
-                                        </span>
-                                        <div className="flex items-center gap-1.5">
-                                          {autoCats.length > 0 && (
-                                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-pine-soft text-pine">
-                                              Auto-Routed
-                                            </span>
-                                          )}
-                                          <StatusBadge status={doc.status} />
-                                        </div>
-                                      </div>
-                                      <p className="text-xs font-semibold text-ink">{doc.title}</p>
-                                      <p className="text-[11px] text-ink-secondary leading-relaxed">
-                                        {doc.summaryData}
-                                      </p>
-                                      {doc.fileName && (
-                                        <div className="pt-1 flex items-center gap-2">
-                                          {doc.fileUrl && doc.allowDownload !== false ? (
-                                            <a
-                                              href={doc.fileUrl}
-                                              target="_blank"
-                                              rel="noreferrer"
-                                              className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded bg-pine-soft text-pine hover:underline"
-                                            >
-                                              <Download className="w-3 h-3" />
-                                              {doc.fileName}
-                                            </a>
-                                          ) : (
-                                            <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded bg-canvas border border-hairline text-ink-secondary">
-                                              {doc.allowDownload === false ? (
-                                                <Lock className="w-3 h-3 text-brass" />
-                                              ) : (
-                                                <FileText className="w-3 h-3 text-pine" />
-                                              )}
-                                              {doc.fileName}
-                                              {doc.allowDownload === false && " (View-Only)"}
-                                            </span>
-                                          )}
-                                        </div>
-                                      )}
+                              <div className="space-y-4">
+                                {/* Section 1: Project Owner & Property Manager Uploads */}
+                                <div className="space-y-2">
+                                  <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider">
+                                    <span className="font-semibold text-brass">
+                                      1. Project Owner &amp; Property Manager Uploads
+                                    </span>
+                                    <span className="text-ink-muted">
+                                      {ownerSharedDocs.length}{" "}
+                                      {ownerSharedDocs.length === 1 ? "file" : "files"}
+                                    </span>
+                                  </div>
+                                  {ownerSharedDocs.length === 0 ? (
+                                    <p className="text-[11px] text-ink-muted italic">
+                                      No owner uploads shared for {disciplineLabel} yet.
+                                    </p>
+                                  ) : (
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                                      {ownerSharedDocs.map(renderSharedDocCard)}
                                     </div>
-                                  );
-                                })}
+                                  )}
+                                </div>
+
+                                {/* Section 2: Service Provider Uploads Permitted by Project Owner */}
+                                <div className="space-y-2 pt-2 border-t border-hairline/70">
+                                  <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider">
+                                    <span className="font-semibold text-pine">
+                                      2. Service Provider Uploads (Permitted by Owner)
+                                    </span>
+                                    <span className="text-ink-muted">
+                                      {partySharedDocs.length}{" "}
+                                      {partySharedDocs.length === 1 ? "file" : "files"}
+                                    </span>
+                                  </div>
+                                  {partySharedDocs.length === 0 ? (
+                                    <p className="text-[11px] text-ink-muted italic">
+                                      No specialist uploads (such as commitment letters, appraisals,
+                                      zoning notes, or ESA reports) shared with {disciplineLabel} yet.
+                                    </p>
+                                  ) : (
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                                      {partySharedDocs.map(renderSharedDocCard)}
+                                    </div>
+                                  )}
+                                </div>
                               </div>
                             )}
                           </div>

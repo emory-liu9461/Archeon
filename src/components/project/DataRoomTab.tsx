@@ -44,7 +44,7 @@ import {
   formatCategoryNames,
 } from "@/lib/interparty-routing";
 import { parseProjectDocumentText } from "@/lib/document-parser";
-import { CategoryTag, StatusBadge } from "@/components/ui";
+import { StatusBadge } from "@/components/ui";
 import type {
   SerializedGuarantorProfile,
   SerializedProject,
@@ -299,6 +299,19 @@ export function DataRoomTab({
       relevantCategories: nextCats,
       accessScope: nextScope,
       shareWithInvited: true,
+    });
+  }
+
+  async function toggleDocPartyAccess(doc: SerializedProjectDocument, role: string) {
+    const existingCats = parseJsonArray(doc.relevantCategories);
+    const hasRole = existingCats.includes(role);
+    const nextCats = hasRole
+      ? existingCats.filter((c) => c !== role)
+      : [...existingCats, role];
+    await updateDocPermission(doc.id, {
+      relevantCategories: nextCats,
+      accessScope: "DISCIPLINE_SCOPED",
+      shareWithInvited: nextCats.length > 0,
     });
   }
 
@@ -1393,6 +1406,15 @@ export function DataRoomTab({
                           PM Upload
                         </span>
                       )}
+                      {(doc.uploadedByRole === "SERVICE_PROVIDER" || doc.sourceCategory) && (
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-pine-soft/75 text-pine">
+                          From{" "}
+                          {doc.sourceCategory
+                            ? SERVICE_CATEGORIES[doc.sourceCategory as ServiceCategory]?.shortLabel ??
+                              doc.sourceCategory
+                            : doc.uploadedBy || "Service Provider"}
+                        </span>
+                      )}
                       {autoCats.length > 0 && (
                         <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded bg-pine-soft text-pine">
                           <Share2 className="w-3 h-3" />
@@ -1559,19 +1581,91 @@ export function DataRoomTab({
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-hairline/70 text-xs">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {doc.accessScope !== "OWNER_ONLY" && doc.accessScope !== "OWNER_AND_PM" && (
-                      <>
-                        <span className="text-[11px] text-ink-muted mr-1">Shared with:</span>
-                        {cats.map((c) => (
-                          <CategoryTag
-                            key={c}
-                            category={SERVICE_CATEGORIES[c as ServiceCategory] ? c : c}
-                          />
-                        ))}
-                      </>
-                    )}
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 pt-2 border-t border-hairline/70 text-xs">
+                  <div className="flex flex-wrap items-center gap-1.5 flex-1">
+                    {doc.accessScope === "OWNER_ONLY" ? (
+                      <span className="text-[11px] text-ink-muted italic">
+                        Hidden from all service providers (Owner Only).
+                      </span>
+                    ) : doc.accessScope === "OWNER_AND_PM" ? (
+                      <span className="text-[11px] text-brass italic">
+                        Shared only with Owner &amp; Property Manager.
+                      </span>
+                    ) : doc.accessScope === "ALL_PARTIES" ? (
+                      <span className="text-[11px] text-pine font-medium">
+                        Visible to all connected service providers on this project.
+                      </span>
+                    ) : (() => {
+                      const catSet = new Set(cats);
+                      const candidateRoles = Array.from(
+                        new Set<ServiceCategory>([
+                          ...projectRoleCategories,
+                          ...(cats.filter((c): c is ServiceCategory =>
+                            Boolean(SERVICE_CATEGORIES[c as ServiceCategory])
+                          )),
+                        ])
+                      );
+                      const extraRoles = SERVICE_CATEGORY_LIST.filter(
+                        (c) => !candidateRoles.includes(c.value)
+                      );
+
+                      return (
+                        <>
+                          <span className="text-[11px] text-ink-muted mr-1">
+                            Visible to (click to toggle):
+                          </span>
+                          {candidateRoles.map((role) => {
+                            const allowed = catSet.has(role);
+                            const label = SERVICE_CATEGORIES[role]?.shortLabel ?? role;
+                            return (
+                              <button
+                                key={role}
+                                type="button"
+                                disabled={busyId === doc.id}
+                                onClick={() => toggleDocPartyAccess(doc, role)}
+                                title={
+                                  allowed
+                                    ? `Click to hide "${doc.title}" from ${label}`
+                                    : `Click to allow ${label} to view "${doc.title}"`
+                                }
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
+                                  allowed
+                                    ? "bg-pine-soft text-pine border-[#c3dad2] hover:bg-[#d8ebe4]"
+                                    : "bg-canvas text-ink-muted border-dashed border-hairline hover:border-pine hover:text-pine"
+                                }`}
+                              >
+                                {allowed ? (
+                                  <CheckCircle2 className="w-3 h-3 shrink-0" />
+                                ) : (
+                                  <Plus className="w-3 h-3 shrink-0" />
+                                )}
+                                {label}
+                              </button>
+                            );
+                          })}
+                          {extraRoles.length > 0 && (
+                            <select
+                              aria-label={`Grant another party access to ${doc.title}`}
+                              disabled={busyId === doc.id}
+                              value=""
+                              onChange={(e) => {
+                                if (e.target.value) {
+                                  toggleDocPartyAccess(doc, e.target.value);
+                                }
+                              }}
+                              className="px-2 py-0.5 text-[11px] rounded border border-hairline bg-surface text-ink-secondary hover:border-pine"
+                            >
+                              <option value="">+ Grant other party...</option>
+                              {extraRoles.map((c) => (
+                                <option key={c.value} value={c.value}>
+                                  {c.shortLabel}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
 
                   <div className="flex items-center gap-3 text-[11px] text-ink-muted shrink-0">

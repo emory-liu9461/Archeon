@@ -17,6 +17,7 @@ export type DocumentType =
   | "CONSTRUCTION_BUDGET"
   | "QS_COSTING_REPORT"
   | "APPRAISAL_REPORT"
+  | "COMMITMENT_LETTER"
   | "TAX_STRUCTURE";
 
 export interface DocumentTypeMeta {
@@ -171,6 +172,26 @@ export const DOCUMENT_TYPE_CATALOG: DocumentTypeMeta[] = [
       "TAX_ADVISOR",
     ],
     defaultProducerCategory: "APPRAISER",
+  },
+  {
+    type: "COMMITMENT_LETTER",
+    label: "Lender Financing Commitment Letter & Term Sheet",
+    shortLabel: "Commitment Letter",
+    description:
+      "Formal financing commitment letter, loan covenants, closing conditions, and funding instructions uploaded by the Lender for Real Estate Counsel, Title, Insurance, and Tax review.",
+    placeholder:
+      "e.g., Committed CA$34.0M 5-yr fixed @ 5.10% (70% LTV) · Security & insurance conditions ready for Real Estate Lawyer",
+    relevantCategories: [
+      "LENDER",
+      "LEGAL_COUNSEL",
+      "TITLE_ESCROW",
+      "INSURANCE",
+      "TAX_ADVISOR",
+      "MORTGAGE_BROKER",
+      "EQUITY_RAISER",
+      "PROPERTY_MANAGER",
+    ],
+    defaultProducerCategory: "LENDER",
   },
   {
     type: "CORPORATE_ENTITY",
@@ -411,6 +432,7 @@ export const SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES: Partial<
   QS_COSTING_REPORT: "COST_CONSULTANT",
   ENVIRONMENTAL_REPORT: "ENVIRONMENTAL",
   APPRAISAL_REPORT: "APPRAISER",
+  COMMITMENT_LETTER: "LENDER",
 };
 
 export function isServiceProviderUploadDoc(docType: string): boolean {

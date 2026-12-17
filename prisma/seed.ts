@@ -3369,6 +3369,33 @@ async function main() {
     },
   });
 
+  await prisma.projectDocument.create({
+    data: {
+      projectId: p1.id,
+      docType: "COMMITMENT_LETTER",
+      title: "Senior CMHC MLI Select Financing Commitment Letter (CA$34.0M)",
+      status: "VERIFIED",
+      summaryData:
+        "Formal commitment for CA$34.0M 5-year fixed senior facility @ 5.10% (70% LTV, 40-yr amortization). Includes standard mortgage security, title insurance, and COI conditions routed to Real Estate Lawyer, Title & Insurance.",
+      fileName: "KingWest_Senior_Commitment_Letter_2026.pdf",
+      relevantCategories: JSON.stringify([
+        "LENDER",
+        "LEGAL_COUNSEL",
+        "TITLE_ESCROW",
+        "INSURANCE",
+        "TAX_ADVISOR",
+      ]),
+      shareWithInvited: true,
+      accessScope: "DISCIPLINE_SCOPED",
+      allowDownload: true,
+      allowInterPartyForward: true,
+      uploadedBy: "Maple Crest Commercial Lending",
+      uploadedByRole: "SERVICE_PROVIDER",
+      sourceCategory: "LENDER",
+      autoRoutedTo: JSON.stringify(["LEGAL_COUNSEL", "TITLE_ESCROW", "INSURANCE", "TAX_ADVISOR"]),
+    },
+  });
+
   const p1BillsDoc = await prisma.projectDocument.create({
     data: {
       projectId: p1.id,

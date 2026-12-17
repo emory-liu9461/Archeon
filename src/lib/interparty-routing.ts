@@ -61,6 +61,16 @@ export const INTERPARTY_ROUTING_RULES: InterPartyRoutingRule[] = [
       "CUSPAP-compliant AACI valuations route straight to the Lender to finalize LTV, debt yield, and CMHC/conventional commitment.",
   },
   {
+    id: "commitment-letter-to-lawyer-team",
+    triggerLabel: "Lender Commitment Letter & Term Sheet",
+    docTypes: ["COMMITMENT_LETTER"],
+    sourceLabel: "Commercial Lender",
+    sourceCategory: "LENDER",
+    targetCategories: ["LEGAL_COUNSEL", "TITLE_ESCROW", "INSURANCE", "TAX_ADVISOR"],
+    rationale:
+      "Financing commitment letters and funding conditions uploaded by the Lender route directly to Real Estate Counsel, Title, Insurance, and Tax teams to draft security and clear closing conditions.",
+  },
+  {
     id: "pm-leases-bills-to-team",
     triggerLabel: "Leases, Rent Rolls & Operating Bills",
     docTypes: ["LEASES_ESTOPPELS", "OPERATING_BILLS", "RENT_ROLL_T12"],
@@ -198,6 +208,12 @@ export function getPrimaryDeliverableForCategory(category: string): {
   autoRoutesTo: ServiceCategory[];
 } {
   switch (category) {
+    case "LENDER":
+      return {
+        docType: "COMMITMENT_LETTER",
+        label: "Financing Commitment Letter & Term Sheet",
+        autoRoutesTo: ["LEGAL_COUNSEL", "TITLE_ESCROW", "INSURANCE", "TAX_ADVISOR"],
+      };
     case "PLANNER":
       return {
         docType: "ZONING_APPROVAL_NOTES",

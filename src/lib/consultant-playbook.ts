@@ -872,6 +872,7 @@ const THIRD_PARTY_OUTPUT_DOCS = new Set<DocumentType>([
   "QS_COSTING_REPORT",
   "ENVIRONMENTAL_REPORT",
   "APPRAISAL_REPORT",
+  "COMMITMENT_LETTER",
 ]);
 
 function buildFallbackSteps(
