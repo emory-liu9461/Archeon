@@ -137,6 +137,7 @@ export function ClosingTrackerTab({
         requirement: req,
         project: {
           dealType: project.dealType,
+          status: project.status,
           defaultFileAccess: project.defaultFileAccess,
           requirements: project.requirements,
           documents: project.documents ?? [],
@@ -882,25 +883,30 @@ export function ClosingTrackerTab({
 
                       {/* Scannable Meta Line */}
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-muted">
-                        <span className="inline-flex items-center gap-1">
+                        <span className="inline-flex items-center gap-1 text-ink font-medium">
                           <ClipboardCheck className="w-3.5 h-3.5 text-pine" />
-                          {item.deliverables.length} deliverables
-                          {item.linkedMilestones.length > 0 &&
-                            ` · ${item.completedMilestones}/${item.linkedMilestones.length} milestones`}
+                          Next Milestone: {item.nextMilestonePlan.milestoneTitle}
                         </span>
-                        <span
-                          className={`inline-flex items-center gap-1 font-medium ${
-                            missingCount > 0 ? "text-brass" : "text-pine"
-                          }`}
-                        >
-                          <FolderLock className="w-3.5 h-3.5" />
-                          {item.sharedFileCount}/{item.fileChecklist.length} files shared
-                          {missingCount > 0 ? ` (${missingCount} needed)` : " ✓"}
-                        </span>
-                        {item.dueDate && (
+                        {(() => {
+                          const stepFiles = item.nextMilestonePlan.ownerRequiredFiles;
+                          const stepShared = stepFiles.filter((f) => f.state === "SHARED").length;
+                          const stepMissing = stepFiles.length - stepShared;
+                          return (
+                            <span
+                              className={`inline-flex items-center gap-1 font-medium ${
+                                stepMissing > 0 ? "text-brass" : "text-pine"
+                              }`}
+                            >
+                              <FolderLock className="w-3.5 h-3.5" />
+                              Owner files: {stepShared}/{stepFiles.length}
+                              {stepMissing > 0 ? ` (${stepMissing} needed)` : " ✓"}
+                            </span>
+                          );
+                        })()}
+                        {item.nextMilestonePlan.milestoneDueDate && (
                           <span className="inline-flex items-center gap-1">
                             <Calendar className="w-3.5 h-3.5" />
-                            Due {formatDate(item.dueDate)}
+                            Due {formatDate(item.nextMilestonePlan.milestoneDueDate)}
                           </span>
                         )}
                       </div>
@@ -958,13 +964,13 @@ export function ClosingTrackerTab({
                     </div>
                   </div>
 
-                  {/* Expanded 3-Column Consultant Management Body */}
+                  {/* Expanded Next-Milestone Two-Sided Management Body */}
                   {open && (
                     <div className="border-t border-hairline bg-canvas/55 p-4 sm:p-5 space-y-4">
                       {isEditingThis ? (
                         <div className="p-4 rounded-lg bg-surface border border-hairline space-y-3">
                           <p className="text-xs font-semibold text-ink">
-                            Update Consultant Contact, Deliverables & Needed Inputs ({item.roleLabel})
+                            Update Consultant Contact, Deliverables &amp; Needed Inputs ({item.roleLabel})
                           </p>
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div>
@@ -1044,260 +1050,301 @@ export function ClosingTrackerTab({
                           </div>
                         </div>
                       ) : (
-                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                          {/* Column 1: Who They Are & Where Needed (3 cols) */}
-                          <div className="lg:col-span-3 p-3.5 rounded-lg bg-surface border border-hairline space-y-2.5">
-                            <div className="flex items-center justify-between">
-                              <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted font-semibold">
-                                Where Needed
+                        <div className="space-y-3.5">
+                          {/* Next Milestone Banner Strip */}
+                          <div className="px-3.5 py-2.5 rounded-lg bg-surface border border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2 min-w-0">
+                              <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-pine-soft text-pine font-semibold shrink-0">
+                                Next Milestone · Step {item.nextMilestonePlan.stepNumber} of{" "}
+                                {item.nextMilestonePlan.totalSteps}
                               </span>
+                              <span className="text-xs font-semibold text-ink truncate">
+                                {item.nextMilestonePlan.milestoneTitle}
+                              </span>
+                              <span className="text-[11px] text-ink-muted hidden md:inline">
+                                · {item.whenNeeded}
+                              </span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2.5 shrink-0 text-[11px]">
                               <button
                                 type="button"
                                 onClick={() => startEditConsultant(item)}
-                                className="inline-flex items-center gap-1 text-[11px] font-medium text-pine hover:underline"
+                                className="inline-flex items-center gap-1 font-medium text-pine hover:underline"
                               >
                                 <Edit3 className="w-3 h-3" />
-                                {item.firmName ? "Edit" : "Assign"}
+                                {item.firmName ? "Edit / Blocker" : "Assign Firm"}
                               </button>
-                            </div>
-
-                            <p className="text-xs text-ink font-medium leading-snug">
-                              {item.whenNeeded}
-                            </p>
-
-                            {item.downstreamRoles.length > 0 && (
-                              <div className="pt-1 border-t border-hairline/70 space-y-1">
-                                <p className="text-[10px] font-mono uppercase text-ink-muted">
-                                  Deliverables Feed Into:
-                                </p>
-                                <div className="flex flex-wrap gap-1">
-                                  {item.downstreamRoles.map((dr) => (
-                                    <span
-                                      key={dr}
-                                      className="text-[10px] px-1.5 py-0.5 rounded bg-pine-soft/75 text-pine font-medium"
-                                    >
-                                      {SERVICE_CATEGORIES[dr]?.shortLabel ?? dr}
-                                    </span>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-
-                            {!item.firmName && onOpenMatchingForRequirement && (
-                              <button
-                                type="button"
-                                onClick={() => onOpenMatchingForRequirement(item.requirementId)}
-                                className="w-full mt-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover"
-                              >
-                                <Compass className="w-3.5 h-3.5" />
-                                Find & Invite on Archeon
-                              </button>
-                            )}
-                          </div>
-
-                          {/* Column 2: Deliverables & Linked Milestones (4 cols) */}
-                          <div className="lg:col-span-4 p-3.5 rounded-lg bg-surface border border-hairline space-y-2.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted font-semibold">
-                                Deliverables ({item.deliverables.length})
-                              </span>
                               <button
                                 type="button"
                                 onClick={() => openAddMilestoneForConsultant(item)}
-                                className="inline-flex items-center gap-1 text-[11px] font-medium text-pine hover:underline"
+                                className="inline-flex items-center gap-1 font-medium text-ink-secondary hover:text-pine"
                               >
                                 <Plus className="w-3 h-3" />
                                 Track Milestone
                               </button>
-                            </div>
-
-                            <ul className="space-y-1.5">
-                              {item.deliverables.map((deliv) => (
-                                <li
-                                  key={deliv}
-                                  className="text-xs text-ink-secondary flex items-start gap-1.5 leading-snug"
+                              {!item.firmName && onOpenMatchingForRequirement && (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenMatchingForRequirement(item.requirementId)}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded bg-pine text-white font-semibold hover:bg-pine-hover"
                                 >
-                                  <CheckCircle2
-                                    className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
-                                      item.consultantProgress === "COMPLETED"
-                                        ? "text-pine"
-                                        : "text-ink-muted/60"
-                                    }`}
-                                  />
-                                  <span>{deliv}</span>
-                                </li>
-                              ))}
-                            </ul>
-
-                            {item.linkedMilestones.length > 0 && (
-                              <div className="pt-2 border-t border-hairline/70 space-y-1.5">
-                                <p className="text-[10px] font-mono uppercase text-ink-muted">
-                                  Active Deliverable Milestones
-                                </p>
-                                {item.linkedMilestones.map((ms) => (
-                                  <div
-                                    key={ms.id}
-                                    className="flex items-center justify-between gap-2 text-xs p-2 rounded bg-canvas border border-hairline"
-                                  >
-                                    <span
-                                      className={`truncate ${
-                                        ms.status === "COMPLETED"
-                                          ? "line-through text-ink-muted"
-                                          : "text-ink font-medium"
-                                      }`}
-                                    >
-                                      {ms.title}
-                                    </span>
-                                    <select
-                                      aria-label={`Status for ${ms.title}`}
-                                      disabled={busyId === ms.id}
-                                      value={ms.status}
-                                      onChange={(e) =>
-                                        updateMilestoneStatus(ms.id, e.target.value)
-                                      }
-                                      className="px-1.5 py-0.5 text-[10px] font-mono rounded border border-hairline bg-surface text-ink shrink-0"
-                                    >
-                                      {MILESTONE_STATUSES.map((st) => (
-                                        <option key={st} value={st}>
-                                          {st.replaceAll("_", " ")}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
+                                  <Compass className="w-3 h-3" />
+                                  Find on Archeon
+                                </button>
+                              )}
+                            </div>
                           </div>
 
-                          {/* Column 3: What Is Needed for Them to Complete Their Work (5 cols) */}
-                          <div className="lg:col-span-5 p-3.5 rounded-lg bg-surface border border-hairline space-y-2.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted font-semibold">
-                                Needed to Complete Their Work
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => startEditConsultant(item)}
-                                className="text-[11px] font-medium text-ink-muted hover:text-pine"
-                              >
-                                + Blocker note
-                              </button>
-                            </div>
-
-                            {item.neededInputsNote && (
-                              <div className="p-2.5 rounded-md bg-brass-soft/80 border border-[#e4d3b3] text-xs text-ink">
-                                <span className="font-semibold text-brass">Action needed: </span>
-                                {item.neededInputsNote}
-                              </div>
-                            )}
-
-                            {/* Suggested Files Readiness & 1-Click Share/Upload */}
-                            <div className="space-y-1.5">
-                              <p className="text-[11px] font-medium text-ink-secondary">
-                                Required Files ({item.sharedFileCount}/{item.fileChecklist.length} shared):
-                              </p>
-                              <div className="flex flex-wrap gap-1.5">
-                                {item.fileChecklist.map((fc) => {
-                                  if (fc.state === "SHARED") {
-                                    return (
-                                      <span
-                                        key={fc.meta.type}
-                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-pine-soft/80 text-pine border border-[#c3dad2]"
-                                      >
-                                        <CheckCircle2 className="w-3 h-3" />
-                                        {fc.meta.shortLabel}
-                                      </span>
-                                    );
-                                  }
-                                  if (fc.state === "RESTRICTED" && fc.docId) {
-                                    return (
-                                      <button
-                                        key={fc.meta.type}
-                                        type="button"
-                                        disabled={busyId === fc.docId}
-                                        onClick={() =>
-                                          quickShareFileForConsultant(fc.docId!, item.category)
-                                        }
-                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-brass-soft text-brass border border-[#e4d3b3] hover:bg-[#efe3cd]"
-                                      >
-                                        <Lock className="w-3 h-3" />
-                                        {fc.meta.shortLabel}
-                                        <span className="underline font-semibold ml-0.5">
-                                          Share
-                                        </span>
-                                      </button>
-                                    );
-                                  }
+                          {/* Two Equal Columns: PROJECT OWNER vs SERVICE PROVIDER Deliverables & File Uploads */}
+                          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                            {/* LEFT SECTION: PROJECT OWNER DELIVERABLES & FILES TO UPLOAD */}
+                            <div className="p-4 rounded-lg bg-surface border border-hairline space-y-3">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-pine font-semibold">
+                                  Project Owner Deliverables (To Reach Next Milestone)
+                                </span>
+                                {(() => {
+                                  const files = item.nextMilestonePlan.ownerRequiredFiles;
+                                  const shared = files.filter((f) => f.state === "SHARED").length;
                                   return (
-                                    <button
-                                      key={fc.meta.type}
-                                      type="button"
-                                      onClick={() =>
-                                        onOpenDataRoom?.({
-                                          category: item.category,
-                                          docType: fc.meta.type,
-                                          editDocId:
-                                            fc.state === "REQUESTED" ? fc.docId : undefined,
-                                        })
-                                      }
-                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-canvas text-ink-secondary border border-dashed border-border-strong hover:border-pine hover:text-pine"
-                                    >
-                                      <Upload className="w-3 h-3 text-brass" />
-                                      {fc.meta.shortLabel}
-                                      <span className="text-[10px] font-semibold text-pine">
-                                        {fc.state === "REQUESTED" ? "Provide" : "+ Upload"}
-                                      </span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            </div>
-
-                            {/* Upstream Consultant Dependencies */}
-                            {item.upstreamChecks.length > 0 && (
-                              <div className="pt-1.5 border-t border-hairline/70 space-y-1">
-                                <p className="text-[11px] font-medium text-ink-secondary">
-                                  Depends on Other Consultants:
-                                </p>
-                                <div className="flex flex-wrap gap-1.5">
-                                  {item.upstreamChecks.map((up) => (
                                     <span
-                                      key={up.category}
-                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium ${
-                                        up.ready
+                                      className={`text-[10px] font-mono px-2 py-0.5 rounded font-semibold ${
+                                        shared === files.length
                                           ? "bg-pine-soft text-pine"
-                                          : "bg-subtle text-ink-secondary"
+                                          : "bg-brass-soft text-brass"
                                       }`}
                                     >
-                                      {up.ready ? (
-                                        <CheckCircle2 className="w-2.5 h-2.5" />
-                                      ) : (
-                                        <ArrowRight className="w-2.5 h-2.5 text-brass" />
-                                      )}
-                                      {up.label}: {up.statusLabel}
+                                      {shared}/{files.length} files ready
                                     </span>
+                                  );
+                                })()}
+                              </div>
+
+                              {/* Owner Action Items */}
+                              <ul className="space-y-1.5">
+                                {item.nextMilestonePlan.ownerActionItems.map((act) => (
+                                  <li
+                                    key={act.label}
+                                    className="text-xs text-ink-secondary flex items-start gap-1.5 leading-snug"
+                                  >
+                                    <CheckCircle2
+                                      className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                                        act.done ? "text-pine" : "text-brass"
+                                      }`}
+                                    />
+                                    <span className={act.done ? "text-ink" : "text-ink font-medium"}>
+                                      {act.label}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+
+                              {item.neededInputsNote && (
+                                <div className="p-2.5 rounded-md bg-brass-soft/80 border border-[#e4d3b3] text-xs text-ink">
+                                  <span className="font-semibold text-brass">Owner blocker: </span>
+                                  {item.neededInputsNote}
+                                </div>
+                              )}
+
+                              {/* Section 1: Project Owner Files to Upload / Share */}
+                              <div className="pt-2 border-t border-hairline/70 space-y-1.5">
+                                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted font-semibold">
+                                  Project Owner Files to Upload
+                                </p>
+                                {item.nextMilestonePlan.ownerRequiredFiles.length === 0 ? (
+                                  <p className="text-xs text-pine">
+                                    No additional owner file uploads required for this milestone.
+                                  </p>
+                                ) : (
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {item.nextMilestonePlan.ownerRequiredFiles.map((fc) => {
+                                      if (fc.state === "SHARED") {
+                                        return (
+                                          <span
+                                            key={fc.meta.type}
+                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium bg-pine-soft/80 text-pine border border-[#c3dad2]"
+                                          >
+                                            <CheckCircle2 className="w-3 h-3" />
+                                            {fc.meta.shortLabel}
+                                          </span>
+                                        );
+                                      }
+                                      if (fc.state === "RESTRICTED" && fc.docId) {
+                                        return (
+                                          <button
+                                            key={fc.meta.type}
+                                            type="button"
+                                            disabled={busyId === fc.docId}
+                                            onClick={() =>
+                                              quickShareFileForConsultant(fc.docId!, item.category)
+                                            }
+                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium bg-brass-soft text-brass border border-[#e4d3b3] hover:bg-[#efe3cd]"
+                                          >
+                                            <Lock className="w-3 h-3" />
+                                            {fc.meta.shortLabel}
+                                            <span className="underline font-semibold ml-0.5">
+                                              Share
+                                            </span>
+                                          </button>
+                                        );
+                                      }
+                                      return (
+                                        <button
+                                          key={fc.meta.type}
+                                          type="button"
+                                          onClick={() =>
+                                            onOpenDataRoom?.({
+                                              category: item.category,
+                                              docType: fc.meta.type,
+                                              editDocId:
+                                                fc.state === "REQUESTED" ? fc.docId : undefined,
+                                            })
+                                          }
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium bg-canvas text-ink-secondary border border-dashed border-border-strong hover:border-pine hover:text-pine"
+                                        >
+                                          <Upload className="w-3 h-3 text-brass" />
+                                          {fc.meta.shortLabel}
+                                          <span className="text-[10px] font-semibold text-pine">
+                                            {fc.state === "REQUESTED" ? "Provide" : "+ Upload"}
+                                          </span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* RIGHT SECTION: SERVICE PROVIDER DELIVERABLES & FILES TO UPLOAD */}
+                            <div className="p-4 rounded-lg bg-surface border border-hairline space-y-3">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-brass font-semibold">
+                                  Service Provider Deliverables ({item.roleLabel})
+                                </span>
+                                {item.downstreamRoles.length > 0 && (
+                                  <span className="text-[10px] text-ink-muted truncate">
+                                    Routes →{" "}
+                                    {item.downstreamRoles
+                                      .slice(0, 2)
+                                      .map((dr) => SERVICE_CATEGORIES[dr]?.shortLabel ?? dr)
+                                      .join(", ")}
+                                  </span>
+                                )}
+                              </div>
+
+                              {/* Provider Milestone Deliverables */}
+                              <ul className="space-y-1.5">
+                                {item.nextMilestonePlan.providerDeliverables.map((deliv) => (
+                                  <li
+                                    key={deliv.label}
+                                    className="text-xs text-ink-secondary flex items-start gap-1.5 leading-snug"
+                                  >
+                                    <CheckCircle2
+                                      className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                                        deliv.done ? "text-pine" : "text-ink-muted/60"
+                                      }`}
+                                    />
+                                    <span className={deliv.done ? "line-through text-ink-muted" : "text-ink"}>
+                                      {deliv.label}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+
+                              {/* Section 2: Service Provider Files to Upload */}
+                              <div className="pt-2 border-t border-hairline/70 space-y-1.5">
+                                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted font-semibold">
+                                  Service Provider Files to Upload
+                                </p>
+                                {item.nextMilestonePlan.providerRequiredFiles.length === 0 ? (
+                                  <p className="text-xs text-ink-muted">
+                                    Uploaded by {item.firmName || item.roleLabel} via the Provider Portal upon completion.
+                                  </p>
+                                ) : (
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {item.nextMilestonePlan.providerRequiredFiles.map((pf) => (
+                                      <span
+                                        key={pf.docType}
+                                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium border ${
+                                          pf.uploaded
+                                            ? "bg-pine-soft/80 text-pine border-[#c3dad2]"
+                                            : "bg-canvas text-ink-secondary border-hairline"
+                                        }`}
+                                      >
+                                        {pf.uploaded ? (
+                                          <CheckCircle2 className="w-3 h-3 text-pine" />
+                                        ) : (
+                                          <ArrowRight className="w-3 h-3 text-brass" />
+                                        )}
+                                        <span>{pf.shortLabel}</span>
+                                        <span className="text-[10px] text-ink-muted">
+                                          ({pf.producerLabel}:{" "}
+                                          {pf.uploaded ? "Uploaded" : "Pending"})
+                                        </span>
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Linked Project Milestones & Open Peer Requests */}
+                              {item.linkedMilestones.length > 0 && (
+                                <div className="pt-2 border-t border-hairline/70 space-y-1.5">
+                                  <p className="text-[10px] font-mono uppercase text-ink-muted">
+                                    Tracked Milestones
+                                  </p>
+                                  {item.linkedMilestones.map((ms) => (
+                                    <div
+                                      key={ms.id}
+                                      className="flex items-center justify-between gap-2 text-xs p-2 rounded bg-canvas border border-hairline"
+                                    >
+                                      <span
+                                        className={`truncate ${
+                                          ms.status === "COMPLETED"
+                                            ? "line-through text-ink-muted"
+                                            : "text-ink font-medium"
+                                        }`}
+                                      >
+                                        {ms.title}
+                                      </span>
+                                      <select
+                                        aria-label={`Status for ${ms.title}`}
+                                        disabled={busyId === ms.id}
+                                        value={ms.status}
+                                        onChange={(e) =>
+                                          updateMilestoneStatus(ms.id, e.target.value)
+                                        }
+                                        className="px-1.5 py-0.5 text-[10px] font-mono rounded border border-hairline bg-surface text-ink shrink-0"
+                                      >
+                                        {MILESTONE_STATUSES.map((st) => (
+                                          <option key={st} value={st}>
+                                            {st.replaceAll("_", " ")}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </div>
                                   ))}
                                 </div>
-                              </div>
-                            )}
+                              )}
 
-                            {/* Open Inter-Party Requests */}
-                            {item.openPeerRequests.length > 0 && (
-                              <div className="pt-1.5 border-t border-hairline/70 space-y-1">
-                                <p className="text-[11px] font-medium text-brass flex items-center gap-1">
-                                  <Share2 className="w-3 h-3" />
-                                  Open Requests ({item.openPeerRequests.length}):
-                                </p>
-                                {item.openPeerRequests.slice(0, 2).map((pr) => (
-                                  <p
-                                    key={pr.id}
-                                    className="text-[11px] text-ink-secondary truncate"
-                                  >
-                                    • {pr.subject} ({pr.fromName} → {pr.toName})
+                              {item.openPeerRequests.length > 0 && (
+                                <div className="pt-1.5 border-t border-hairline/70 space-y-1">
+                                  <p className="text-[11px] font-medium text-brass flex items-center gap-1">
+                                    <Share2 className="w-3 h-3" />
+                                    Open Inter-Party Requests ({item.openPeerRequests.length}):
                                   </p>
-                                ))}
-                              </div>
-                            )}
+                                  {item.openPeerRequests.slice(0, 2).map((pr) => (
+                                    <p
+                                      key={pr.id}
+                                      className="text-[11px] text-ink-secondary truncate"
+                                    >
+                                      • {pr.subject} ({pr.fromName} → {pr.toName})
+                                    </p>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
                           </div>
                         </div>
                       )}

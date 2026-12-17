@@ -132,6 +132,20 @@ interface ProviderOpportunity {
   matchTier: string;
   matchReasons: string[];
   matchCaveats: string[];
+  nextMilestoneSummary?: {
+    milestoneTitle: string;
+    milestoneDueDate: string | null;
+    stepLabel: string;
+    ownerFiles: { docType: string; shortLabel: string; ready: boolean }[];
+    ownerDeliverables: { label: string; ready: boolean }[];
+    providerDeliverables: string[];
+    providerFiles: {
+      docType: string;
+      shortLabel: string;
+      producerLabel: string;
+      uploaded: boolean;
+    }[];
+  } | null;
 }
 
 interface ProviderBidWithProject extends SerializedBid {
@@ -1152,6 +1166,123 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
                         </span>
                       ))}
                     </div>
+
+                    {/* Band 4: Two-Sided Deliverables & Upload Split to Reach Next Milestone */}
+                    {opp.nextMilestoneSummary && (
+                      <div className="rounded-lg border border-hairline bg-canvas/70 overflow-hidden">
+                        <div className="px-3.5 py-2 bg-pine-soft/45 border-b border-hairline flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-pine text-white font-semibold">
+                              Next Milestone · {opp.nextMilestoneSummary.stepLabel}
+                            </span>
+                            <span className="font-semibold text-ink">
+                              {opp.nextMilestoneSummary.milestoneTitle}
+                            </span>
+                          </div>
+                          {opp.nextMilestoneSummary.milestoneDueDate && (
+                            <span className="text-[11px] font-mono text-ink-muted">
+                              Target: {formatDate(opp.nextMilestoneSummary.milestoneDueDate)}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-hairline text-xs">
+                          {/* Left: Project Owner Deliverables & Files to Upload */}
+                          <div className="p-3.5 space-y-2">
+                            <p className="text-[10px] font-mono uppercase tracking-wider font-semibold text-brass">
+                              Project Owner Deliverables &amp; Uploads
+                            </p>
+                            {opp.nextMilestoneSummary.ownerDeliverables.length > 0 && (
+                              <ul className="space-y-1">
+                                {opp.nextMilestoneSummary.ownerDeliverables.slice(0, 2).map((od) => (
+                                  <li
+                                    key={od.label}
+                                    className="flex items-start gap-1.5 text-ink-secondary leading-snug"
+                                  >
+                                    <CheckCircle2
+                                      className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                                        od.ready ? "text-pine" : "text-brass"
+                                      }`}
+                                    />
+                                    <span>{od.label}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                            {opp.nextMilestoneSummary.ownerFiles.length > 0 && (
+                              <div className="pt-1.5 border-t border-hairline/70 space-y-1">
+                                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                                  Project Owner Files to Upload
+                                </p>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {opp.nextMilestoneSummary.ownerFiles.map((of) => (
+                                    <span
+                                      key={of.docType}
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] border ${
+                                        of.ready
+                                          ? "bg-pine-soft/50 text-pine border-[#c3dad2]"
+                                          : "bg-surface text-brass border-[#e4d3b3]"
+                                      }`}
+                                    >
+                                      {of.ready ? (
+                                        <Check className="w-3 h-3 shrink-0" />
+                                      ) : (
+                                        <Upload className="w-3 h-3 shrink-0" />
+                                      )}
+                                      {of.shortLabel}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Right: Service Provider Deliverables & Files to Upload */}
+                          <div className="p-3.5 space-y-2">
+                            <p className="text-[10px] font-mono uppercase tracking-wider font-semibold text-pine">
+                              Your Deliverables &amp; Uploads (Service Provider)
+                            </p>
+                            <ul className="space-y-1">
+                              {opp.nextMilestoneSummary.providerDeliverables.slice(0, 3).map((pd) => (
+                                <li
+                                  key={pd}
+                                  className="flex items-start gap-1.5 text-ink-secondary leading-snug"
+                                >
+                                  <FileText className="w-3.5 h-3.5 text-pine shrink-0 mt-0.5" />
+                                  <span>{pd}</span>
+                                </li>
+                              ))}
+                            </ul>
+                            {opp.nextMilestoneSummary.providerFiles.length > 0 && (
+                              <div className="pt-1.5 border-t border-hairline/70 space-y-1">
+                                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                                  Service Provider Files to Upload
+                                </p>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {opp.nextMilestoneSummary.providerFiles.map((pf) => (
+                                    <span
+                                      key={pf.docType}
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] border ${
+                                        pf.uploaded
+                                          ? "bg-pine-soft/50 text-pine border-[#c3dad2]"
+                                          : "bg-surface text-ink-secondary border-hairline"
+                                      }`}
+                                    >
+                                      {pf.uploaded ? (
+                                        <Check className="w-3 h-3 shrink-0" />
+                                      ) : (
+                                        <Upload className="w-3 h-3 shrink-0 text-pine" />
+                                      )}
+                                      {pf.shortLabel} ({pf.producerLabel})
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Discipline-Filtered Relevant Information Package from Project Owner */}

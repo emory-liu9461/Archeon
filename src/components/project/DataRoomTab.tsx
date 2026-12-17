@@ -33,7 +33,9 @@ import {
 import {
   DOCUMENT_TYPE_CATALOG,
   DOCUMENT_TYPE_MAP,
+  SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES,
   getProviderFileChecklist,
+  isServiceProviderUploadDoc,
   type DocumentType,
 } from "@/lib/information-exchange";
 import {
@@ -804,101 +806,173 @@ export function DataRoomTab({
           </div>
         )}
 
-        {/* Specific Provider Role Mode: Actionable Suggested Files Checklist */}
-        {disciplineView !== "ALL" && selectedChecklist.length > 0 && (
-          <div className="space-y-2.5 pt-2 border-t border-hairline">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="text-ink-secondary">
-                Recommended deal documents for{" "}
-                <strong className="text-ink">
-                  {SERVICE_CATEGORIES[disciplineView as ServiceCategory]?.shortLabel}
-                </strong>{" "}
-                ({selectedChecklist.filter((i) => i.state === "SHARED").length} of{" "}
-                {selectedChecklist.length} shared)
-              </span>
-              <button
-                type="button"
-                onClick={() => setDisciplineView("ALL")}
-                className="text-[11px] font-medium text-ink-muted hover:text-ink underline"
+        {/* Specific Provider Role Mode: Two-Section Suggested Files Checklist */}
+        {disciplineView !== "ALL" && selectedChecklist.length > 0 && (() => {
+          const roleCat = disciplineView as ServiceCategory;
+          const ownerItems = selectedChecklist.filter(
+            (i) => !isServiceProviderUploadDoc(i.meta.type)
+          );
+          const providerItems = selectedChecklist.filter((i) =>
+            isServiceProviderUploadDoc(i.meta.type)
+          );
+          const ownerSharedCount = ownerItems.filter((i) => i.state === "SHARED").length;
+          const providerSharedCount = providerItems.filter(
+            (i) => i.state === "SHARED"
+          ).length;
+
+          const renderChecklistCard = (
+            item: (typeof selectedChecklist)[number],
+            isProviderFile: boolean
+          ) => {
+            const producerCat = isProviderFile
+              ? SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES[item.meta.type]
+              : undefined;
+            const producerLabel = producerCat
+              ? SERVICE_CATEGORIES[producerCat]?.shortLabel ?? producerCat
+              : null;
+
+            return (
+              <div
+                key={item.meta.type}
+                className={`p-3 rounded-lg border flex items-start justify-between gap-3 ${
+                  item.state === "SHARED"
+                    ? "bg-pine-soft/45 border-[#c3dad2]"
+                    : "bg-canvas border-hairline"
+                }`}
               >
-                Show all files
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-              {selectedChecklist.map((item) => {
-                const roleCat = disciplineView as ServiceCategory;
-                return (
-                  <div
-                    key={item.meta.type}
-                    className={`p-3 rounded-lg border flex items-start justify-between gap-3 ${
-                      item.state === "SHARED"
-                        ? "bg-pine-soft/45 border-[#c3dad2]"
-                        : "bg-canvas border-hairline"
-                    }`}
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex items-center gap-1.5">
-                        {item.state === "SHARED" ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-pine shrink-0" />
-                        ) : item.state === "RESTRICTED" ? (
-                          <Lock className="w-3.5 h-3.5 text-brass shrink-0" />
-                        ) : (
-                          <Upload className="w-3.5 h-3.5 text-brass shrink-0" />
-                        )}
-                        <p className="text-xs font-semibold text-ink truncate">
-                          {item.meta.shortLabel}
-                        </p>
-                      </div>
-                      <p className="text-[11px] text-ink-muted leading-snug line-clamp-2">
-                        {item.state === "SHARED" ? item.reasonHint : item.meta.description}
-                      </p>
-                    </div>
-
-                    <div className="shrink-0">
-                      {item.state === "SHARED" ? (
-                        <span className="inline-flex items-center px-2 py-1 rounded text-[10px] font-semibold bg-pine text-white">
-                          Shared
-                        </span>
-                      ) : item.state === "RESTRICTED" && item.docId ? (
-                        <button
-                          type="button"
-                          disabled={busyId === item.docId}
-                          onClick={() => quickShareDocWithRole(item.docId!, roleCat)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-brass-soft text-brass border border-[#e4d3b3] hover:bg-[#efe3cd]"
-                        >
-                          <Share2 className="w-3 h-3" />
-                          Share
-                        </button>
-                      ) : item.state === "REQUESTED" && item.docId ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const existing = docs.find((d) => d.id === item.docId);
-                            if (existing) startEditing(existing);
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-surface text-pine border border-pine hover:bg-pine-soft"
-                        >
-                          <Edit3 className="w-3 h-3" />
-                          Provide
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => openPrefilledAddForm(item.meta.type, roleCat)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-pine text-white hover:bg-pine-hover"
-                        >
-                          <Plus className="w-3 h-3" />
-                          Upload
-                        </button>
-                      )}
-                    </div>
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {item.state === "SHARED" ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-pine shrink-0" />
+                    ) : item.state === "RESTRICTED" ? (
+                      <Lock className="w-3.5 h-3.5 text-brass shrink-0" />
+                    ) : (
+                      <Upload className="w-3.5 h-3.5 text-brass shrink-0" />
+                    )}
+                    <p className="text-xs font-semibold text-ink truncate">
+                      {item.meta.shortLabel}
+                    </p>
+                    {producerLabel && (
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-subtle text-ink-secondary shrink-0">
+                        {producerLabel}
+                      </span>
+                    )}
                   </div>
-                );
-              })}
+                  <p className="text-[11px] text-ink-muted leading-snug line-clamp-2">
+                    {item.state === "SHARED" ? item.reasonHint : item.meta.description}
+                  </p>
+                </div>
+
+                <div className="shrink-0">
+                  {item.state === "SHARED" ? (
+                    <span className="inline-flex items-center px-2 py-1 rounded text-[10px] font-semibold bg-pine text-white">
+                      {isProviderFile ? "Uploaded" : "Shared"}
+                    </span>
+                  ) : item.state === "RESTRICTED" && item.docId ? (
+                    <button
+                      type="button"
+                      disabled={busyId === item.docId}
+                      onClick={() => quickShareDocWithRole(item.docId!, roleCat)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-brass-soft text-brass border border-[#e4d3b3] hover:bg-[#efe3cd]"
+                    >
+                      <Share2 className="w-3 h-3" />
+                      Share
+                    </button>
+                  ) : item.state === "REQUESTED" && item.docId ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const existing = docs.find((d) => d.id === item.docId);
+                        if (existing) startEditing(existing);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-surface text-pine border border-pine hover:bg-pine-soft"
+                    >
+                      <Edit3 className="w-3 h-3" />
+                      Provide
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => openPrefilledAddForm(item.meta.type, roleCat)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold ${
+                        isProviderFile
+                          ? "bg-surface text-ink border border-hairline hover:border-pine hover:text-pine"
+                          : "bg-pine text-white hover:bg-pine-hover"
+                      }`}
+                    >
+                      <Plus className="w-3 h-3" />
+                      Upload
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          };
+
+          return (
+            <div className="space-y-4 pt-2 border-t border-hairline">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-ink-secondary">
+                  Required files for{" "}
+                  <strong className="text-ink">
+                    {SERVICE_CATEGORIES[roleCat]?.shortLabel}
+                  </strong>{" "}
+                  — separated by who uploads them
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setDisciplineView("ALL")}
+                  className="text-[11px] font-medium text-ink-muted hover:text-ink underline"
+                >
+                  Show all files
+                </button>
+              </div>
+
+              {/* Section 1: Project Owner Files to Upload */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-mono uppercase tracking-wider font-semibold text-brass">
+                    1. Project Owner Files to Upload
+                  </p>
+                  <span className="text-[11px] font-mono text-ink-muted">
+                    {ownerSharedCount}/{ownerItems.length} shared
+                  </span>
+                </div>
+                {ownerItems.length === 0 ? (
+                  <p className="text-xs text-ink-muted italic">
+                    No owner-uploaded files required for this role.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {ownerItems.map((item) => renderChecklistCard(item, false))}
+                  </div>
+                )}
+              </div>
+
+              {/* Section 2: Service Provider Files to Upload */}
+              <div className="space-y-2 pt-2 border-t border-hairline/70">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-mono uppercase tracking-wider font-semibold text-pine">
+                    2. Service Provider Files to Upload
+                  </p>
+                  <span className="text-[11px] font-mono text-ink-muted">
+                    {providerSharedCount}/{providerItems.length} uploaded
+                  </span>
+                </div>
+                {providerItems.length === 0 ? (
+                  <p className="text-xs text-ink-muted italic">
+                    This role does not wait on third-party consultant report uploads; its own
+                    deliverables appear here once posted.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {providerItems.map((item) => renderChecklistCard(item, true))}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </section>
 
       {/* Reusable Financing Sponsors & Guarantors Panel */}
@@ -1150,14 +1224,22 @@ export function DataRoomTab({
         </section>
       )}
 
-      {/* Documents List with Granular Viewing & Sharing Permissions */}
-      <div className="space-y-3">
+      {/* Documents List Grouped by Project Owner vs Service Provider */}
+      <div className="space-y-6">
         {filteredDocs.length === 0 ? (
           <div className="arch-card rounded-xl p-8 text-center text-sm text-ink-secondary">
             No files visible to this discipline under current Owner file permissions.
           </div>
-        ) : (
-          filteredDocs.map((doc) => {
+        ) : (() => {
+          const isProviderDoc = (doc: SerializedProjectDocument) =>
+            doc.uploadedByRole === "SERVICE_PROVIDER" ||
+            Boolean(doc.sourceCategory) ||
+            isServiceProviderUploadDoc(doc.docType);
+
+          const ownerDocs = filteredDocs.filter((d) => !isProviderDoc(d));
+          const providerDocs = filteredDocs.filter((d) => isProviderDoc(d));
+
+          const renderDocumentCard = (doc: SerializedProjectDocument) => {
             const cats = parseJsonArray(doc.relevantCategories);
             const autoCats = parseJsonArray(doc.autoRoutedTo);
             const isEditing = editingId === doc.id;
@@ -1384,8 +1466,60 @@ export function DataRoomTab({
                 </div>
               </article>
             );
-          })
-        )}
+          };
+
+          return (
+            <>
+              {/* Section 1: Project Owner Uploads */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-hairline">
+                  <div>
+                    <p className="text-[11px] font-mono uppercase tracking-wider font-semibold text-brass">
+                      1. Project Owner Files
+                    </p>
+                    <p className="text-xs text-ink-muted">
+                      Owner &amp; property manager financials, corporate docs, leases, budgets, and site records
+                    </p>
+                  </div>
+                  <span className="text-xs font-mono text-ink-secondary px-2 py-0.5 rounded bg-subtle">
+                    {ownerDocs.length} {ownerDocs.length === 1 ? "file" : "files"}
+                  </span>
+                </div>
+                {ownerDocs.length === 0 ? (
+                  <div className="arch-card rounded-xl p-5 text-xs text-ink-muted">
+                    No Project Owner files in this view yet.
+                  </div>
+                ) : (
+                  ownerDocs.map(renderDocumentCard)
+                )}
+              </div>
+
+              {/* Section 2: Service Provider Uploads & Deliverables */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-hairline">
+                  <div>
+                    <p className="text-[11px] font-mono uppercase tracking-wider font-semibold text-pine">
+                      2. Service Provider Files &amp; Deliverables
+                    </p>
+                    <p className="text-xs text-ink-muted">
+                      Specialist reports uploaded by consultants (appraisals, environmental, QS costing, zoning notes)
+                    </p>
+                  </div>
+                  <span className="text-xs font-mono text-ink-secondary px-2 py-0.5 rounded bg-subtle">
+                    {providerDocs.length} {providerDocs.length === 1 ? "file" : "files"}
+                  </span>
+                </div>
+                {providerDocs.length === 0 ? (
+                  <div className="arch-card rounded-xl p-5 text-xs text-ink-muted">
+                    No Service Provider reports uploaded in this view yet.
+                  </div>
+                ) : (
+                  providerDocs.map(renderDocumentCard)
+                )}
+              </div>
+            </>
+          );
+        })()}
       </div>
     </div>
   );

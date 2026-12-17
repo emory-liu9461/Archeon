@@ -404,12 +404,22 @@ export interface SuggestedDocChecklistItem {
   reasonHint: string;
 }
 
-const SPECIALIST_OUTPUT_DOC_TYPES: Partial<Record<DocumentType, ServiceCategory>> = {
+export const SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES: Partial<
+  Record<DocumentType, ServiceCategory>
+> = {
   ZONING_APPROVAL_NOTES: "PLANNER",
   QS_COSTING_REPORT: "COST_CONSULTANT",
   ENVIRONMENTAL_REPORT: "ENVIRONMENTAL",
   APPRAISAL_REPORT: "APPRAISER",
 };
+
+export function isServiceProviderUploadDoc(docType: string): boolean {
+  return Boolean(
+    SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES[docType as DocumentType]
+  );
+}
+
+const SPECIALIST_OUTPUT_DOC_TYPES = SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES;
 
 const DEVELOPMENT_ONLY_DOC_TYPES = new Set<DocumentType>([
   "CONSTRUCTION_BUDGET",

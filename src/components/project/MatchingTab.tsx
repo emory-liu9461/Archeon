@@ -27,7 +27,9 @@ import {
   type ServiceCategory,
 } from "@/lib/constants";
 import {
+  SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES,
   getProviderFileChecklist,
+  isServiceProviderUploadDoc,
   type DocumentType,
 } from "@/lib/information-exchange";
 import { CategoryTag, StatusBadge } from "@/components/ui";
@@ -392,95 +394,151 @@ export function MatchingTab({
                 </span>
               </div>
 
-              {/* Suggested Files to Share with this Service Provider Role */}
-              {selectedCategory && fileChecklist.length > 0 && (
-                <div className="p-3.5 rounded-lg bg-canvas border border-hairline space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <FolderLock className="w-3.5 h-3.5 text-pine shrink-0" />
-                      <span className="text-xs font-semibold text-ink">
-                        Suggested Files to Share with {selectedRoleLabel}
-                      </span>
-                      <span
-                        className={`font-mono text-[11px] px-2 py-0.5 rounded font-medium ${
-                          sharedChecklistCount === fileChecklist.length
-                            ? "bg-pine-soft text-pine"
-                            : "bg-brass-soft text-brass"
-                        }`}
-                      >
-                        {sharedChecklistCount}/{fileChecklist.length} shared
-                      </span>
+              {/* Suggested Files to Share with this Service Provider Role (Split: Owner vs Service Provider Uploads) */}
+              {selectedCategory && fileChecklist.length > 0 && (() => {
+                const ownerItems = fileChecklist.filter(
+                  (i) => !isServiceProviderUploadDoc(i.meta.type)
+                );
+                const providerItems = fileChecklist.filter((i) =>
+                  isServiceProviderUploadDoc(i.meta.type)
+                );
+                const ownerSharedCount = ownerItems.filter((i) => i.state === "SHARED").length;
+
+                return (
+                  <div className="p-3.5 rounded-lg bg-canvas border border-hairline space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <FolderLock className="w-3.5 h-3.5 text-pine shrink-0" />
+                        <span className="text-xs font-semibold text-ink">
+                          Files to Upload &amp; Share for {selectedRoleLabel}
+                        </span>
+                        <span
+                          className={`font-mono text-[11px] px-2 py-0.5 rounded font-medium ${
+                            ownerSharedCount === ownerItems.length
+                              ? "bg-pine-soft text-pine"
+                              : "bg-brass-soft text-brass"
+                          }`}
+                        >
+                          {ownerSharedCount}/{ownerItems.length} owner files ready
+                        </span>
+                      </div>
+                      {onOpenDataRoom && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenDataRoom({ category: selectedCategory })}
+                          className="text-[11px] font-medium text-pine hover:underline"
+                        >
+                          Manage in Vault →
+                        </button>
+                      )}
                     </div>
-                    {onOpenDataRoom && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenDataRoom({ category: selectedCategory })}
-                        className="text-[11px] font-medium text-pine hover:underline"
-                      >
-                        Manage in Vault →
-                      </button>
+
+                    {/* Section 1: Project Owner Files to Upload */}
+                    <div className="space-y-1.5">
+                      <p className="text-[10px] font-mono uppercase tracking-wider text-pine font-semibold">
+                        1. Project Owner Files to Upload ({ownerSharedCount}/{ownerItems.length})
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {ownerItems.map((item) => {
+                          if (item.state === "SHARED") {
+                            return (
+                              <span
+                                key={item.meta.type}
+                                title={item.reasonHint}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-pine-soft/80 text-pine border border-[#c3dad2]"
+                              >
+                                <CheckCircle2 className="w-3 h-3 shrink-0" />
+                                <span>{item.meta.shortLabel}</span>
+                              </span>
+                            );
+                          }
+
+                          if (item.state === "RESTRICTED" && item.docId) {
+                            return (
+                              <button
+                                key={item.meta.type}
+                                type="button"
+                                disabled={sharingDocId === item.docId}
+                                onClick={() => quickShareWithRole(item.docId!, selectedCategory)}
+                                title={`${item.reasonHint} — click to share with ${selectedRoleLabel}`}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-brass-soft text-brass border border-[#e4d3b3] hover:bg-[#efe3cd] transition-colors"
+                              >
+                                <Lock className="w-3 h-3 shrink-0" />
+                                <span>{item.meta.shortLabel}</span>
+                                <span className="underline font-semibold">
+                                  {sharingDocId === item.docId ? "Sharing..." : "Share"}
+                                </span>
+                              </button>
+                            );
+                          }
+
+                          return (
+                            <button
+                              key={item.meta.type}
+                              type="button"
+                              onClick={() =>
+                                onOpenDataRoom?.({
+                                  category: selectedCategory,
+                                  docType: item.meta.type,
+                                  editDocId: item.state === "REQUESTED" ? item.docId : undefined,
+                                })
+                              }
+                              title={`${item.meta.description} (${item.reasonHint})`}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-surface text-ink-secondary border border-dashed border-border-strong hover:border-pine hover:text-pine transition-colors"
+                            >
+                              <Upload className="w-3 h-3 shrink-0 text-brass" />
+                              <span>{item.meta.shortLabel}</span>
+                              <span className="text-[10px] font-semibold text-pine">
+                                {item.state === "REQUESTED" ? "Provide" : "+ Upload"}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Section 2: Service Provider Files to Upload */}
+                    {providerItems.length > 0 && (
+                      <div className="pt-2 border-t border-hairline/70 space-y-1.5">
+                        <p className="text-[10px] font-mono uppercase tracking-wider text-brass font-semibold">
+                          2. Service Provider Files to Upload (Auto-Routed to {selectedRoleLabel})
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {providerItems.map((item) => {
+                            const producerCat =
+                              SERVICE_PROVIDER_DELIVERABLE_DOC_TYPES[item.meta.type];
+                            const producerLabel = producerCat
+                              ? SERVICE_CATEGORIES[producerCat]?.shortLabel ?? producerCat
+                              : "Provider";
+                            const uploaded = item.state === "SHARED";
+                            return (
+                              <span
+                                key={item.meta.type}
+                                title={item.meta.description}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border ${
+                                  uploaded
+                                    ? "bg-pine-soft/80 text-pine border-[#c3dad2]"
+                                    : "bg-surface text-ink-secondary border-hairline"
+                                }`}
+                              >
+                                {uploaded ? (
+                                  <CheckCircle2 className="w-3 h-3 shrink-0 text-pine" />
+                                ) : (
+                                  <Clock className="w-3 h-3 shrink-0 text-brass" />
+                                )}
+                                <span>{item.meta.shortLabel}</span>
+                                <span className="text-[10px] text-ink-muted">
+                                  ({producerLabel}: {uploaded ? "Uploaded" : "Pending"})
+                                </span>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
                     )}
                   </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {fileChecklist.map((item) => {
-                      if (item.state === "SHARED") {
-                        return (
-                          <span
-                            key={item.meta.type}
-                            title={item.reasonHint}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-pine-soft/80 text-pine border border-[#c3dad2]"
-                          >
-                            <CheckCircle2 className="w-3 h-3 shrink-0" />
-                            <span>{item.meta.shortLabel}</span>
-                          </span>
-                        );
-                      }
-
-                      if (item.state === "RESTRICTED" && item.docId) {
-                        return (
-                          <button
-                            key={item.meta.type}
-                            type="button"
-                            disabled={sharingDocId === item.docId}
-                            onClick={() => quickShareWithRole(item.docId!, selectedCategory)}
-                            title={`${item.reasonHint} — click to share with ${selectedRoleLabel}`}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-brass-soft text-brass border border-[#e4d3b3] hover:bg-[#efe3cd] transition-colors"
-                          >
-                            <Lock className="w-3 h-3 shrink-0" />
-                            <span>{item.meta.shortLabel}</span>
-                            <span className="underline font-semibold">
-                              {sharingDocId === item.docId ? "Sharing..." : "Share"}
-                            </span>
-                          </button>
-                        );
-                      }
-
-                      return (
-                        <button
-                          key={item.meta.type}
-                          type="button"
-                          onClick={() =>
-                            onOpenDataRoom?.({
-                              category: selectedCategory,
-                              docType: item.meta.type,
-                              editDocId: item.state === "REQUESTED" ? item.docId : undefined,
-                            })
-                          }
-                          title={`${item.meta.description} (${item.reasonHint})`}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-surface text-ink-secondary border border-dashed border-border-strong hover:border-pine hover:text-pine transition-colors"
-                        >
-                          <Upload className="w-3 h-3 shrink-0 text-brass" />
-                          <span>{item.meta.shortLabel}</span>
-                          <span className="text-[10px] font-semibold text-pine">
-                            {item.state === "REQUESTED" ? "Provide" : "+ Upload"}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Optional RFP custom note */}
               {selectedReq.status !== "AWARDED" && (

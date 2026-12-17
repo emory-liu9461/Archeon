@@ -353,8 +353,9 @@ export function ConsultantsHubClient({
           </div>
         ) : (
           filtered.map(({ projectId, projectName, projectCity, projectRegion, projectStatus, item }) => {
-            const missingCount =
-              item.missingOrPendingFiles.length + item.restrictedFiles.length;
+            const plan = item.nextMilestonePlan;
+            const ownerMissingFiles = plan.ownerRequiredFiles.filter((f) => f.state !== "SHARED");
+            const ownerSharedCount = plan.ownerRequiredFiles.filter((f) => f.state === "SHARED").length;
 
             return (
               <article
@@ -393,9 +394,9 @@ export function ConsultantsHubClient({
                           · {item.feeSummary}
                         </span>
                       )}
-                      {item.dueDate && (
+                      {plan.milestoneDueDate && (
                         <span className="text-xs text-ink-muted inline-flex items-center gap-1">
-                          · <Calendar className="w-3 h-3" /> Due {formatDate(item.dueDate)}
+                          · <Calendar className="w-3 h-3" /> Due {formatDate(plan.milestoneDueDate)}
                         </span>
                       )}
                     </div>
@@ -447,49 +448,26 @@ export function ConsultantsHubClient({
                   </div>
                 </div>
 
-                {/* 3-Column Strip: Where Needed | Deliverables | What's Needed to Complete */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t border-hairline text-xs">
-                  <div className="p-3 rounded-lg bg-canvas border border-hairline space-y-1.5">
-                    <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted font-semibold">
-                      Where Needed
-                    </p>
-                    <p className="text-ink leading-snug">{item.whenNeeded}</p>
-                    {item.downstreamRoles.length > 0 && (
-                      <p className="text-[11px] text-pine">
-                        Feeds:{" "}
-                        {item.downstreamRoles
-                          .map((r) => SERVICE_CATEGORIES[r as ServiceCategory]?.shortLabel ?? r)
-                          .join(", ")}
-                      </p>
-                    )}
+                {/* Next Milestone Banner */}
+                <div className="px-3.5 py-2.5 rounded-lg bg-pine-soft/40 border border-[#c3dad2] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-pine text-white font-semibold shrink-0">
+                      Next Milestone · Step {plan.stepNumber}/{plan.totalSteps}
+                    </span>
+                    <span className="font-semibold text-ink">{plan.milestoneTitle}</span>
                   </div>
+                  <span className="text-[11px] text-ink-secondary">
+                    Needed: {item.whenNeeded}
+                  </span>
+                </div>
 
-                  <div className="p-3 rounded-lg bg-canvas border border-hairline space-y-1.5">
-                    <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted font-semibold flex items-center justify-between">
-                      <span>Deliverables</span>
-                      {item.linkedMilestones.length > 0 && (
-                        <span className="text-pine">
-                          {item.completedMilestones}/{item.linkedMilestones.length} milestones
-                        </span>
-                      )}
-                    </p>
-                    <ul className="space-y-1">
-                      {item.deliverables.slice(0, 3).map((d) => (
-                        <li
-                          key={d}
-                          className="text-ink-secondary flex items-start gap-1.5 leading-snug"
-                        >
-                          <ClipboardCheck className="w-3 h-3 text-pine shrink-0 mt-0.5" />
-                          <span>{d}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="p-3 rounded-lg bg-canvas border border-hairline space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted font-semibold">
-                        Needed to Complete Work
+                {/* Two-Sided Deliverables & Upload Sections: Project Owner vs Service Provider */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                  {/* Left: Project Owner Deliverables & Files to Upload */}
+                  <div className="p-3.5 rounded-lg bg-canvas border border-hairline space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[10px] font-mono uppercase tracking-wider text-brass font-semibold">
+                        Project Owner Deliverables &amp; Uploads
                       </p>
                       <Link
                         href={`/projects/${projectId}?tab=dataroom`}
@@ -499,33 +477,64 @@ export function ConsultantsHubClient({
                       </Link>
                     </div>
 
+                    <ul className="space-y-1">
+                      {plan.ownerActionItems.slice(0, 2).map((act) => (
+                        <li
+                          key={act.label}
+                          className={`flex items-start gap-1.5 leading-snug ${
+                            act.done ? "text-ink-muted line-through" : "text-ink"
+                          }`}
+                        >
+                          {act.done ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-pine shrink-0 mt-0.5" />
+                          ) : (
+                            <AlertCircle className="w-3.5 h-3.5 text-brass shrink-0 mt-0.5" />
+                          )}
+                          <span>{act.label}</span>
+                        </li>
+                      ))}
+                    </ul>
+
                     {item.neededInputsNote && (
                       <p className="text-[11px] text-brass font-medium leading-snug">
                         • {item.neededInputsNote}
                       </p>
                     )}
 
-                    <div className="flex items-center gap-1.5 text-[11px]">
-                      {missingCount > 0 ? (
-                        <span className="inline-flex items-center gap-1 text-brass font-medium">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                          Missing {missingCount} file{missingCount === 1 ? "" : "s"}:{" "}
-                          {[...item.missingOrPendingFiles, ...item.restrictedFiles]
-                            .slice(0, 3)
-                            .map((f) => f.meta.shortLabel)
-                            .join(", ")}
-                          {missingCount > 3 ? ` +${missingCount - 3} more` : ""}
+                    <div className="pt-2 border-t border-hairline/70 space-y-1">
+                      <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                        <span>Project Owner Files to Upload</span>
+                        <span
+                          className={
+                            ownerMissingFiles.length === 0 ? "text-pine font-semibold" : "text-brass font-semibold"
+                          }
+                        >
+                          {ownerSharedCount}/{plan.ownerRequiredFiles.length} shared
                         </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-pine font-medium">
-                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                          All {item.fileChecklist.length} suggested files shared
-                        </span>
-                      )}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {plan.ownerRequiredFiles.map((f) => (
+                          <span
+                            key={f.meta.type}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] border ${
+                              f.state === "SHARED"
+                                ? "bg-pine-soft/50 text-pine border-[#c3dad2]"
+                                : "bg-surface text-brass border-[#e4d3b3]"
+                            }`}
+                          >
+                            {f.state === "SHARED" ? (
+                              <CheckCircle2 className="w-3 h-3 shrink-0" />
+                            ) : (
+                              <AlertCircle className="w-3 h-3 shrink-0" />
+                            )}
+                            {f.meta.shortLabel}
+                          </span>
+                        ))}
+                      </div>
                     </div>
 
-                    {item.assignmentSource === "UNASSIGNED" ||
-                    item.assignmentSource === "SOURCING" ? (
+                    {(item.assignmentSource === "UNASSIGNED" ||
+                      item.assignmentSource === "SOURCING") && (
                       <Link
                         href={`/projects/${projectId}?tab=matching`}
                         className="inline-flex items-center gap-1 text-[11px] font-semibold text-pine hover:underline pt-0.5"
@@ -533,12 +542,78 @@ export function ConsultantsHubClient({
                         <UserCheck className="w-3 h-3" />
                         Engage / Invite consultant →
                       </Link>
-                    ) : item.openPeerRequests.length > 0 ? (
-                      <p className="text-[11px] text-ink-secondary truncate">
-                        <FolderLock className="w-3 h-3 inline mr-1 text-brass" />
-                        Open request: {item.openPeerRequests[0].subject}
+                    )}
+                  </div>
+
+                  {/* Right: Service Provider Deliverables & Files to Upload */}
+                  <div className="p-3.5 rounded-lg bg-canvas border border-hairline space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[10px] font-mono uppercase tracking-wider text-pine font-semibold">
+                        Service Provider Deliverables &amp; Uploads ({item.roleLabel})
                       </p>
-                    ) : null}
+                      {item.linkedMilestones.length > 0 && (
+                        <span className="text-[11px] font-mono text-pine">
+                          {item.completedMilestones}/{item.linkedMilestones.length} milestones
+                        </span>
+                      )}
+                    </div>
+
+                    <ul className="space-y-1">
+                      {plan.providerDeliverables.slice(0, 3).map((d) => (
+                        <li
+                          key={d.label}
+                          className={`flex items-start gap-1.5 leading-snug ${
+                            d.done ? "text-ink-muted line-through" : "text-ink-secondary"
+                          }`}
+                        >
+                          <ClipboardCheck className="w-3.5 h-3.5 text-pine shrink-0 mt-0.5" />
+                          <span>{d.label}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    {plan.providerRequiredFiles.length > 0 && (
+                      <div className="pt-2 border-t border-hairline/70 space-y-1">
+                        <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                          Service Provider Files to Upload
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {plan.providerRequiredFiles.map((pf) => (
+                            <span
+                              key={pf.docType}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] border ${
+                                pf.uploaded
+                                  ? "bg-pine-soft/50 text-pine border-[#c3dad2]"
+                                  : "bg-surface text-ink-secondary border-hairline"
+                              }`}
+                            >
+                              {pf.uploaded ? (
+                                <CheckCircle2 className="w-3 h-3 shrink-0" />
+                              ) : (
+                                <FolderLock className="w-3 h-3 shrink-0 text-ink-muted" />
+                              )}
+                              {pf.shortLabel} ({pf.producerLabel})
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {item.openPeerRequests.length > 0 && (
+                      <p className="text-[11px] text-ink-secondary truncate pt-1 border-t border-hairline/70">
+                        <FolderLock className="w-3 h-3 inline mr-1 text-brass" />
+                        Open inter-party request: {item.openPeerRequests[0].subject}
+                      </p>
+                    )}
+
+                    {item.downstreamRoles.length > 0 && (
+                      <p className="text-[11px] text-pine">
+                        Feeds:{" "}
+                        {item.downstreamRoles
+                          .map((r) => SERVICE_CATEGORIES[r as ServiceCategory]?.shortLabel ?? r)
+                          .join(", ")}
+                      </p>
+                    )}
                   </div>
                 </div>
               </article>

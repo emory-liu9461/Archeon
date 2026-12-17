@@ -91,6 +91,7 @@ export default async function ConsultantsPage() {
         },
         project: {
           dealType: project.dealType,
+          status: project.status,
           defaultFileAccess: project.defaultFileAccess,
           requirements: serializedReqs,
           documents: serializedDocs,

@@ -6,6 +6,7 @@ import { scoreProviderForRequirement } from "@/lib/matching";
 import { SERVICE_CATEGORIES, parseJsonArray, type ServiceCategory } from "@/lib/constants";
 import { canProviderViewDocument } from "@/lib/interparty-routing";
 import { redactProjectForViewer, type ViewerAccessTier } from "@/lib/project-privacy";
+import { buildProviderNextMilestoneSummary } from "@/lib/consultant-playbook";
 
 const updateProviderSchema = z.object({
   tagline: z.string().min(5).optional(),
@@ -73,6 +74,9 @@ export async function GET(
           include: {
             documents: {
               orderBy: [{ status: "desc" }, { createdAt: "desc" }],
+            },
+            milestones: {
+              orderBy: { dueDate: "asc" },
             },
             interPartyRequests: {
               orderBy: { createdAt: "desc" },
@@ -236,6 +240,33 @@ export async function GET(
           return Boolean(sentByMe || sentToMe);
         });
 
+        // Compute two-sided Next Milestone deliverables & uploads for this provider's role
+        const catPhase = SERVICE_CATEGORIES[reqItem.category as ServiceCategory]?.phase;
+        const linkedNextMs =
+          reqItem.project.milestones.find(
+            (m) =>
+              m.status !== "COMPLETED" &&
+              (m.requirementId === reqItem.id || (catPhase && m.phase === catPhase))
+          ) ??
+          reqItem.project.milestones.find((m) => m.status !== "COMPLETED") ??
+          null;
+
+        const nextMilestoneSummary = buildProviderNextMilestoneSummary({
+          category: reqItem.category as ServiceCategory,
+          dealType: reqItem.project.dealType,
+          projectStatus: reqItem.project.status,
+          isEngaged,
+          documents: canSeeDocs ? relevantDocuments : [],
+          defaultFileAccess: reqItem.project.defaultFileAccess,
+          nextMilestone: linkedNextMs
+            ? {
+                title: linkedNextMs.title,
+                dueDate: linkedNextMs.dueDate.toISOString(),
+                status: linkedNextMs.status,
+              }
+            : null,
+        });
+
         return {
           requirement: {
             id: reqItem.id,
@@ -304,6 +335,7 @@ export async function GET(
           matchTier: match.tier,
           matchReasons: match.reasons,
           matchCaveats: match.caveats,
+          nextMilestoneSummary,
         };
       })
       .filter((item): item is NonNullable<typeof item> => item !== null)
