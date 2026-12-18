@@ -1675,6 +1675,7 @@ export function ProjectStatisticsTab({ project, onRefresh }: ProjectStatisticsTa
             </button>
           </div>
         ) : (
+          <>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-0 lg:divide-x divide-hairline">
             {/* Income */}
             <div className="lg:pr-5">
@@ -1816,23 +1817,84 @@ export function ProjectStatisticsTab({ project, onRefresh }: ProjectStatisticsTa
               </table>
             </div>
           </div>
+
+          {/* NOI reconciliation: EGI less OpEx, inside the statement */}
+          <table className="w-full text-xs border-t-2 border-ink/80">
+            <thead>
+              <tr className="text-[10px] font-mono uppercase text-ink-muted">
+                <th className="text-left pt-3 pb-1.5 font-medium">Net Operating Income</th>
+                <th className="text-right pt-3 pb-1.5 font-medium">Annual (CAD)</th>
+                <th className="text-right pt-3 pb-1.5 font-medium w-28">
+                  {viewUnits && viewUnits > 0 ? "Per Unit" : "Per SF"}
+                </th>
+                <th className="text-right pt-3 pb-1.5 font-medium w-20">% EGI</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-hairline">
+              <tr>
+                <td className="py-2 text-ink">Effective Gross Income (EGI)</td>
+                <td className="py-2 text-right font-mono text-ink">
+                  {formatCurrency(stats.effectiveGrossIncome, "CAD", false)}
+                </td>
+                <td className="py-2 text-right font-mono text-ink-secondary">
+                  {stats.effectiveGrossIncome ? perBasis(stats.effectiveGrossIncome) : "—"}
+                </td>
+                <td className="py-2 text-right font-mono text-ink-muted">
+                  {stats.effectiveGrossIncome ? "100%" : "—"}
+                </td>
+              </tr>
+              <tr className="text-ink-secondary">
+                <td className="py-2">Less: Total Operating Expenses</td>
+                <td className="py-2 text-right font-mono text-[#a63a2b]">
+                  {stats.projectedOperatingExpenses
+                    ? `-${formatCurrency(stats.projectedOperatingExpenses, "CAD", false)}`
+                    : "—"}
+                </td>
+                <td className="py-2 text-right font-mono">
+                  {stats.projectedOperatingExpenses
+                    ? `-${perBasis(stats.projectedOperatingExpenses)}`
+                    : "—"}
+                </td>
+                <td className="py-2 text-right font-mono text-ink-muted">
+                  {stats.expenseRatioPct !== null ? `${stats.expenseRatioPct.toFixed(1)}%` : "—"}
+                </td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr className="border-t-2 border-double border-pine bg-pine-soft/70">
+                <td className="py-3 pl-3">
+                  <span className="block text-sm font-bold text-pine">
+                    {isDev ? "Projected Stabilized NOI" : "Net Operating Income (NOI)"}
+                  </span>
+                  <span className="block text-[10px] font-mono text-ink-secondary mt-0.5">
+                    {[
+                      stats.yieldOnCostPct ? `${stats.yieldOnCostPct.toFixed(2)}% Yield on Cost` : null,
+                      stats.dscr ? `${stats.dscr.toFixed(2)}x DSCR` : null,
+                      stats.debtYieldPct ? `${stats.debtYieldPct.toFixed(1)}% Debt Yield` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </td>
+                <td className="py-3 text-right font-mono text-base font-bold text-pine tabular-nums">
+                  {stats.projectedNoi ? formatCurrency(stats.projectedNoi, "CAD", false) : "—"}
+                </td>
+                <td className="py-3 text-right font-mono font-semibold text-pine">
+                  {stats.projectedNoi ? perBasis(stats.projectedNoi) : "—"}
+                </td>
+                <td className="py-3 pr-3 text-right font-mono font-semibold text-pine">
+                  {stats.projectedNoi && stats.effectiveGrossIncome
+                    ? pct(stats.projectedNoi, stats.effectiveGrossIncome)
+                    : "—"}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+          </>
         )}
 
-        {/* NOI + valuation strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
-          <div className="p-2.5 rounded-lg bg-pine-soft/60 border border-[#c3dad2]">
-            <span className="text-[10px] font-mono uppercase text-pine block">
-              {isDev ? "Projected Stabilized NOI" : "Net Operating Income"}
-            </span>
-            <span className="font-mono font-bold text-pine text-sm">
-              {stats.projectedNoi ? formatCurrency(stats.projectedNoi, "CAD", false) : "—"}
-            </span>
-            {stats.yieldOnCostPct && (
-              <span className="block text-[10px] font-mono text-ink-secondary">
-                {stats.yieldOnCostPct.toFixed(2)}% Yield on Cost
-              </span>
-            )}
-          </div>
+        {/* Valuation strip */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
           <div className="p-2.5 rounded-lg bg-canvas border border-hairline">
             <span className="text-[10px] font-mono uppercase text-ink-muted block">
               {isDev ? "Current NOI" : "In-Place NOI"}
