@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -362,175 +362,154 @@ export function ProjectWorkspaceClient({
         </div>
       </section>
 
-      {/* Workspace Navigation Tabs */}
-      <div
-        role="tablist"
-        aria-label="Property Workspace Views"
-        className="flex flex-wrap items-center gap-2 border-b border-hairline pb-3"
-      >
-        <button
-          id="tab-stats"
-          role="tab"
-          aria-selected={activeTab === "stats"}
-          type="button"
-          onClick={() => setActiveTab("stats")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
-            activeTab === "stats"
-              ? "bg-pine text-white shadow-xs"
-              : "bg-surface text-ink-secondary border border-hairline hover:text-ink"
-          }`}
-        >
-          <BarChart3 className="w-4 h-4" />
-          <span>Project Statistics</span>
-          <span
-            className={`font-mono text-xs px-1.5 py-0.5 rounded ${
-              activeTab === "stats"
-                ? "bg-white/20 text-white"
-                : stats.isProjectedStack
-                  ? "bg-brass-soft text-brass"
-                  : "bg-pine-soft text-pine"
-            }`}
-          >
-            {stats.isProjectedStack ? "Projected" : "Closed"}
-          </span>
-        </button>
+      {/* Workspace Navigation — split down the middle:
+          left = Project Management, right = Service Provider Marketplace */}
+      {(() => {
+        type TabDef = {
+          id: WorkspaceTab;
+          label: string;
+          icon: typeof BarChart3;
+          badge: string;
+          tone: "pine" | "brass" | "neutral";
+        };
+        const managementTabs: TabDef[] = [
+          {
+            id: "stats",
+            label: "Project Statistics",
+            icon: BarChart3,
+            badge: stats.isProjectedStack ? "Projected" : "Closed",
+            tone: stats.isProjectedStack ? "brass" : "pine",
+          },
+          {
+            id: "dataroom",
+            label: "Data Room & Vault",
+            icon: FolderLock,
+            badge: `${totalDataRoomFiles} files`,
+            tone: "pine",
+          },
+          {
+            id: "interparty",
+            label: "Inter-Party & Privacy",
+            icon: Network,
+            badge:
+              project.partyVisibilityMode === "CONNECTED"
+                ? "Connected"
+                : project.partyVisibilityMode === "PM_MEDIATED"
+                  ? "PM-Mediated"
+                  : "Blind",
+            tone: project.partyVisibilityMode === "CONNECTED" ? "pine" : "brass",
+          },
+        ];
+        const marketplaceTabs: TabDef[] = [
+          {
+            id: "matching",
+            label: "Service Matching",
+            icon: Compass,
+            badge: String(project.requirements.length),
+            tone: "neutral",
+          },
+          {
+            id: "bids",
+            label: "Bids",
+            icon: Scale,
+            badge: String(totalBids),
+            tone: totalBids > 0 ? "brass" : "neutral",
+          },
+          {
+            id: "closing",
+            label: "Consultants & Progress",
+            icon: Users,
+            badge: `${awardedCount}/${project.requirements.length} · ${completedMilestones}/${project.milestones.length}`,
+            tone: "pine",
+          },
+        ];
 
-        <button
-          id="tab-dataroom"
-          role="tab"
-          aria-selected={activeTab === "dataroom"}
-          type="button"
-          onClick={() => setActiveTab("dataroom")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
-            activeTab === "dataroom"
-              ? "bg-pine text-white shadow-xs"
-              : "bg-surface text-ink-secondary border border-hairline hover:text-ink"
-          }`}
-        >
-          <FolderLock className="w-4 h-4" />
-          <span>Data Room &amp; Vault</span>
-          <span
-            className={`font-mono text-xs px-1.5 py-0.5 rounded ${
-              activeTab === "dataroom" ? "bg-white/20 text-white" : "bg-pine-soft text-pine"
-            }`}
-          >
-            {totalDataRoomFiles} files
-          </span>
-        </button>
+        const renderTab = (t: TabDef) => {
+          const active = activeTab === t.id;
+          const Icon = t.icon;
+          const badgeClass = active
+            ? "bg-white/20 text-white"
+            : t.tone === "pine"
+              ? "bg-pine-soft text-pine"
+              : t.tone === "brass"
+                ? "bg-brass-soft text-brass"
+                : "bg-subtle text-ink-secondary";
+          return (
+            <button
+              key={t.id}
+              id={`tab-${t.id}`}
+              role="tab"
+              aria-selected={active}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={`w-full min-w-0 h-full flex flex-col items-start justify-between gap-1.5 px-3 py-2.5 rounded-lg text-left text-sm font-medium transition-colors ${
+                active
+                  ? "bg-pine text-white shadow-xs"
+                  : "bg-surface text-ink-secondary border border-hairline hover:text-ink hover:border-pine/40"
+              }`}
+            >
+              <span className="flex items-center gap-2 min-w-0 w-full">
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="truncate">{t.label}</span>
+              </span>
+              <span className={`font-mono text-[11px] px-1.5 py-0.5 rounded ${badgeClass}`}>
+                {t.badge}
+              </span>
+            </button>
+          );
+        };
 
-        <button
-          id="tab-interparty"
-          role="tab"
-          aria-selected={activeTab === "interparty"}
-          type="button"
-          onClick={() => setActiveTab("interparty")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
-            activeTab === "interparty"
-              ? "bg-pine text-white shadow-xs"
-              : "bg-surface text-ink-secondary border border-hairline hover:text-ink"
-          }`}
-        >
-          <Network className="w-4 h-4" />
-          <span>Inter-Party & Privacy</span>
-          <span
-            className={`font-mono text-xs px-1.5 py-0.5 rounded ${
-              activeTab === "interparty"
-                ? "bg-white/20 text-white"
-                : project.partyVisibilityMode === "CONNECTED"
-                  ? "bg-pine-soft text-pine"
-                  : "bg-brass-soft text-brass"
-            }`}
-          >
-            {project.partyVisibilityMode === "CONNECTED"
-              ? "Connected"
-              : project.partyVisibilityMode === "PM_MEDIATED"
-                ? "PM-Mediated"
-                : "Blind"}
-          </span>
-        </button>
+        const renderSection = (
+          title: string,
+          subtitle: string,
+          tabs: TabDef[],
+          aside?: ReactNode
+        ) => (
+          <div className="flex flex-col gap-2.5 min-w-0">
+            <div className="flex items-end justify-between gap-2 min-h-[2.25rem]">
+              <div className="min-w-0">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-pine font-semibold">
+                  {title}
+                </p>
+                <p className="text-[11px] text-ink-muted truncate">{subtitle}</p>
+              </div>
+              {aside}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 auto-rows-fr">
+              {tabs.map(renderTab)}
+            </div>
+          </div>
+        );
 
-        <button
-          id="tab-matching"
-          role="tab"
-          aria-selected={activeTab === "matching"}
-          type="button"
-          onClick={() => setActiveTab("matching")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
-            activeTab === "matching"
-              ? "bg-pine text-white shadow-xs"
-              : "bg-surface text-ink-secondary border border-hairline hover:text-ink"
-          }`}
-        >
-          <Compass className="w-4 h-4" />
-          <span>Service Matching</span>
-          <span
-            className={`font-mono text-xs px-1.5 py-0.5 rounded ${
-              activeTab === "matching" ? "bg-white/20 text-white" : "bg-subtle text-ink-secondary"
-            }`}
+        return (
+          <div
+            role="tablist"
+            aria-label="Property Workspace Views"
+            className="grid grid-cols-1 lg:grid-cols-2 border-b border-hairline pb-3 gap-y-4"
           >
-            {project.requirements.length}
-          </span>
-        </button>
-
-        <button
-          id="tab-bids"
-          role="tab"
-          aria-selected={activeTab === "bids"}
-          type="button"
-          onClick={() => setActiveTab("bids")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
-            activeTab === "bids"
-              ? "bg-pine text-white shadow-xs"
-              : "bg-surface text-ink-secondary border border-hairline hover:text-ink"
-          }`}
-        >
-          <Scale className="w-4 h-4" />
-          <span>Bids</span>
-          <span
-            className={`font-mono text-xs px-1.5 py-0.5 rounded ${
-              activeTab === "bids"
-                ? "bg-white/20 text-white"
-                : totalBids > 0
-                  ? "bg-brass-soft text-brass"
-                  : "bg-subtle text-ink-secondary"
-            }`}
-          >
-            {totalBids}
-          </span>
-        </button>
-
-        <button
-          id="tab-closing"
-          role="tab"
-          aria-selected={activeTab === "closing"}
-          type="button"
-          onClick={() => setActiveTab("closing")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
-            activeTab === "closing"
-              ? "bg-pine text-white shadow-xs"
-              : "bg-surface text-ink-secondary border border-hairline hover:text-ink"
-          }`}
-        >
-          <Users className="w-4 h-4" />
-          <span>Consultants & Progress</span>
-          <span
-            className={`font-mono text-xs px-1.5 py-0.5 rounded ${
-              activeTab === "closing" ? "bg-white/20 text-white" : "bg-pine-soft text-pine"
-            }`}
-          >
-            {awardedCount}/{project.requirements.length} · {completedMilestones}/{project.milestones.length}
-          </span>
-        </button>
-
-        <div className="ml-auto hidden xl:flex items-center gap-2 text-xs text-ink-muted">
-          <Shield className="w-3.5 h-3.5 text-pine" />
-          <span>
-            {project.propertyManagerName
-              ? `PM: ${project.propertyManagerContact || project.propertyManagerName}`
-              : `Owner: ${project.sponsorName}`}
-          </span>
-        </div>
-      </div>
+            <div className="lg:pr-5">
+              {renderSection(
+                "Project Management",
+                "Statistics, files and party access for this property",
+                managementTabs,
+                <span className="hidden xl:inline-flex items-center gap-1.5 text-[11px] text-ink-muted shrink-0">
+                  <Shield className="w-3.5 h-3.5 text-pine" />
+                  {project.propertyManagerName
+                    ? `PM: ${project.propertyManagerContact || project.propertyManagerName}`
+                    : `Owner: ${project.sponsorName}`}
+                </span>
+              )}
+            </div>
+            <div className="lg:pl-5 lg:border-l lg:border-hairline">
+              {renderSection(
+                "Service Provider Marketplace",
+                "Match, compare bids and manage engaged consultants",
+                marketplaceTabs
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Active Tab Content */}
       <div>
