@@ -17,6 +17,7 @@ import {
   EyeOff,
   FileText,
   FolderOpen,
+  HardHat,
   Lock,
   Mail,
   MapPin,
@@ -55,6 +56,10 @@ import {
   PropertyManagerOperationsSection,
   type ManagedPropertyItem,
 } from "./PropertyManagerOperationsSection";
+import {
+  DevelopmentManagerWorkflowSection,
+  type DevelopmentProjectItem,
+} from "./DevelopmentManagerWorkflowSection";
 import type { PrivacyViewMetadata } from "@/lib/project-privacy";
 import type {
   SerializedBid,
@@ -252,9 +257,11 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
   const [networkBanner, setNetworkBanner] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"managed" | "rfps" | "bids" | "profile">("rfps");
+  const [activeTab, setActiveTab] = useState<"managed" | "development" | "rfps" | "bids" | "profile">("rfps");
   const [isAuthorizedPmSession, setIsAuthorizedPmSession] = useState(false);
   const [managedProperties, setManagedProperties] = useState<ManagedPropertyItem[]>([]);
+  const [isAuthorizedDmSession, setIsAuthorizedDmSession] = useState(false);
+  const [developmentProjects, setDevelopmentProjects] = useState<DevelopmentProjectItem[]>([]);
 
   // Active bid composer state
   const [biddingOpp, setBiddingOpp] = useState<ProviderOpportunity | null>(null);
@@ -331,13 +338,19 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
         setMatchingProjectTypes(data.matchingProjectTypes ?? []);
         setIsAuthorizedPmSession(Boolean(data.isAuthorizedPmSession));
         setManagedProperties(data.managedProperties ?? []);
+        setIsAuthorizedDmSession(Boolean(data.isAuthorizedDmSession));
+        setDevelopmentProjects(data.developmentProjects ?? []);
         setProjectTypeFilter("ALL");
         setExpandedDocsReqId(data.opportunities?.[0]?.requirement?.id ?? null);
 
         if (data.provider?.category === "PROPERTY_MANAGER") {
           setActiveTab("managed");
+        } else if (data.provider?.category === "PROJECT_MANAGER") {
+          setActiveTab("development");
         } else {
-          setActiveTab((prev) => (prev === "managed" ? "rfps" : prev));
+          setActiveTab((prev) =>
+            prev === "managed" || prev === "development" ? "rfps" : prev
+          );
         }
 
         // Sync profile editor
@@ -983,6 +996,33 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
           </button>
         )}
 
+        {provider?.category === "PROJECT_MANAGER" && (
+          <button
+            id="provider-tab-development"
+            type="button"
+            onClick={() => setActiveTab("development")}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+              activeTab === "development"
+                ? "bg-pine text-white shadow-xs"
+                : "bg-surface text-ink-secondary border border-hairline hover:text-ink"
+            }`}
+          >
+            <HardHat className="w-4 h-4" />
+            Development Phase Workflow
+            {isAuthorizedDmSession && (
+              <span
+                className={`font-mono text-xs px-1.5 py-0.5 rounded ${
+                  activeTab === "development"
+                    ? "bg-white/20 text-white"
+                    : "bg-brass-soft text-brass"
+                }`}
+              >
+                {developmentProjects.length}
+              </span>
+            )}
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => setActiveTab("rfps")}
@@ -1064,6 +1104,14 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
           pmFirmName={provider.name}
           pmContactName={provider.contactName}
           managedProperties={managedProperties}
+          onRefresh={() => loadProvider(provider.id)}
+        />
+      ) : activeTab === "development" && provider?.category === "PROJECT_MANAGER" ? (
+        <DevelopmentManagerWorkflowSection
+          isAuthorizedDmSession={isAuthorizedDmSession}
+          dmFirmName={provider.name}
+          dmContactName={provider.contactName}
+          developmentProjects={developmentProjects}
           onRefresh={() => loadProvider(provider.id)}
         />
       ) : activeTab === "rfps" ? (

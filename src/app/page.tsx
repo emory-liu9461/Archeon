@@ -6,6 +6,7 @@ import {
   CheckSquare,
   EyeOff,
   FileText,
+  HardHat,
   KeyRound,
   ListChecks,
   MapPin,
@@ -382,6 +383,12 @@ export default async function HomePage() {
                       <span className="px-2 py-0.5 rounded bg-surface text-ink-secondary border border-hairline">
                         {dealTypeMap[project.dealType] ?? project.dealType}
                       </span>
+                      {project.developmentManagerName && (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-brass font-medium">
+                          <HardHat className="w-3 h-3" />
+                          DM: {project.developmentManagerContact || project.developmentManagerName}
+                        </span>
+                      )}
                       {project.propertyManagerName && (
                         <span className="inline-flex items-center gap-1 text-[11px] text-pine font-medium">
                           <KeyRound className="w-3 h-3" />
@@ -441,6 +448,17 @@ export default async function HomePage() {
                   {/* Quick jump footer */}
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-hairline">
                     <div className="flex flex-wrap items-center gap-1.5">
+                      {(project.dealType === "GROUND_UP_DEVELOPMENT" ||
+                        project.dealType === "VALUE_ADD_REHAB" ||
+                        project.developmentManagerName) && (
+                        <Link
+                          href={`/projects/${project.id}?tab=development`}
+                          className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-md bg-brass-soft text-brass border border-[#e4d3b3] hover:opacity-90 transition-opacity"
+                        >
+                          <HardHat className="w-3.5 h-3.5" />
+                          Dev Workflow
+                        </Link>
+                      )}
                       <Link
                         href={`/projects/${project.id}?tab=interparty`}
                         className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-md bg-subtle text-ink hover:bg-muted transition-colors"
@@ -491,12 +509,12 @@ export default async function HomePage() {
         </p>
       </section>
 
-      {/* Three-Role Architecture Strip: Owner Portfolio + Property Manager + Connected Specialists */}
-      <section aria-label="Platform roles" className="grid grid-cols-1 md:grid-cols-3 gap-4 -mt-4">
+      {/* Four-Role Architecture Strip: Owner + Development Manager + Property Manager + Specialists */}
+      <section aria-label="Platform roles" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 -mt-4">
         <div className="arch-card rounded-xl p-5 flex flex-col justify-between gap-4">
           <div className="space-y-1.5">
             <span className="font-mono text-[11px] uppercase tracking-wider text-pine font-medium">
-              01 · Property Owners (Primary)
+              01 · Property Owners
             </span>
             <h2 className="text-base font-semibold text-ink">
               Portfolio vault, privacy controls & deal governance
@@ -516,29 +534,50 @@ export default async function HomePage() {
 
         <div className="arch-card rounded-xl p-5 flex flex-col justify-between gap-4">
           <div className="space-y-1.5">
-            <span className="font-mono text-[11px] uppercase tracking-wider text-[#28594b] font-medium">
-              02 · Property Managers
+            <span className="font-mono text-[11px] uppercase tracking-wider text-brass font-medium">
+              02 · Development Managers
             </span>
             <h2 className="text-base font-semibold text-ink">
-              See all related parties & upload leases and bills
+              Building development phases, permits &amp; PQS draws
             </h2>
             <p className="text-xs text-ink-secondary leading-relaxed">
-              Operate on behalf of the owner across managed assets: view every lender, lawyer, appraiser, planner, and engineer, and upload executed leases and operating bills directly to the vault.
+              Separate from Property Management: coordinate land feasibility, OPA/ZBA rezoning, Site Plan &amp; Building Permits, GC tenders, monthly lender draws, and occupancy handover.
             </p>
           </div>
           <Link
-            href="/signup?role=provider&category=PROPERTY_MANAGER"
+            href="/development-manager"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-pine hover:text-pine-hover"
           >
-            Sign up as Property Manager (Service Provider)
+            Open Development Manager Workflow
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
 
         <div className="arch-card rounded-xl p-5 flex flex-col justify-between gap-4">
           <div className="space-y-1.5">
-            <span className="font-mono text-[11px] uppercase tracking-wider text-brass font-medium">
-              03 · Connected Service Providers
+            <span className="font-mono text-[11px] uppercase tracking-wider text-[#28594b] font-medium">
+              03 · Property Managers
+            </span>
+            <h2 className="text-base font-semibold text-ink">
+              Stabilized asset operations, leases &amp; bills
+            </h2>
+            <p className="text-xs text-ink-secondary leading-relaxed">
+              Operate stabilized buildings on behalf of the owner: view related parties and upload executed leases, rent rolls, property tax, and operating bills directly to the vault.
+            </p>
+          </div>
+          <Link
+            href="/signup?role=provider&category=PROPERTY_MANAGER"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-pine hover:text-pine-hover"
+          >
+            Sign up as Property Manager
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        <div className="arch-card rounded-xl p-5 flex flex-col justify-between gap-4">
+          <div className="space-y-1.5">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-pine font-medium">
+              04 · Connected Specialists
             </span>
             <h2 className="text-base font-semibold text-ink">
               Auto-routed reports & cross-provider requests

@@ -103,6 +103,12 @@ export function isPropertyManagerProvider(user: SafeUser | null | undefined): bo
   );
 }
 
+export function isDevelopmentManagerProvider(user: SafeUser | null | undefined): boolean {
+  return Boolean(
+    user && user.role === "SERVICE_PROVIDER" && user.providerCategory === "PROJECT_MANAGER"
+  );
+}
+
 export async function getCurrentUser(): Promise<SafeUser | null> {
   try {
     const cookieStore = await cookies();

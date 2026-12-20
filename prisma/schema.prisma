@@ -21,8 +21,9 @@ model User {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  projects         Project[] @relation("ProjectOwner")
-  managedProjects  Project[] @relation("ProjectPropertyManager")
+  projects            Project[] @relation("ProjectOwner")
+  managedProjects     Project[] @relation("ProjectPropertyManager")
+  developmentProjects Project[] @relation("ProjectDevelopmentManager")
 }
 
 model Project {
@@ -38,6 +39,15 @@ model Project {
   propertyManagerEmail       String?
   propertyManagerUserId      String?
   propertyManagerUser        User?                @relation("ProjectPropertyManager", fields: [propertyManagerUserId], references: [id], onDelete: SetNull)
+
+  // Development Manager Coordination (separate from Property Management operations)
+  developmentManagerName     String?
+  developmentManagerContact  String?
+  developmentManagerEmail    String?
+  developmentManagerUserId   String?
+  developmentManagerUser     User?                @relation("ProjectDevelopmentManager", fields: [developmentManagerUserId], references: [id], onDelete: SetNull)
+  allowDmUploads             Boolean              @default(true)
+  developmentPhase           String               @default("PRE_DEVELOPMENT") // PRE_DEVELOPMENT | ENTITLEMENTS_REZONING | SITE_PLAN_PERMITS | FINANCING_TENDERING | CONSTRUCTION_DRAWS | OCCUPANCY_HANDOVER
 
   // Owner Privacy, Visibility & File Sharing Governance
   partyVisibilityMode        String               @default("CONNECTED") // CONNECTED | PM_MEDIATED | BLIND
@@ -117,6 +127,7 @@ model Project {
   projectGuarantors          ProjectGuarantor[]
   externalSharePackages      ExternalSharePackage[]
   statisticsProposals        StatisticsUpdateProposal[]
+  developmentWorkItems       DevelopmentWorkItem[]
 }
 
 model ServiceRequirement {
@@ -469,4 +480,31 @@ model StatisticsUpdateProposal {
   updatedAt        DateTime  @updatedAt
 
   @@index([projectId, status])
+}
+
+/// Development-phase work item coordinated by a Development Manager
+/// (outside of stabilized Property Management lease/bill operations).
+model DevelopmentWorkItem {
+  id                String    @id @default(cuid())
+  projectId         String
+  project           Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  phase             String    // PRE_DEVELOPMENT | ENTITLEMENTS_REZONING | SITE_PLAN_PERMITS | FINANCING_TENDERING | CONSTRUCTION_DRAWS | OCCUPANCY_HANDOVER
+  itemType          String    // PERMIT_APPROVAL | DESIGN_SUBMISSION | CONSULTANT_DELIVERABLE | TENDER_BID | CONSTRUCTION_DRAW | SITE_INSPECTION | RFI_CHANGE_ORDER | HANDOVER_ITEM
+  title             String
+  assignedCategory  String?   // ServiceCategory code (ARCHITECT, PLANNER, COST_CONSULTANT, GENERAL_CONTRACTOR, etc.)
+  assignedPartyName String?   // Consultant firm, GC, lender, or municipal authority
+  status            String    @default("NOT_STARTED") // NOT_STARTED | IN_PROGRESS | SUBMITTED | APPROVED | BLOCKED
+  dueDate           DateTime?
+  completedAt       DateTime?
+  budgetAmount      Float?    // Planned fee, municipal charge, tender value, or draw amount (CAD)
+  actualAmount      Float?    // Actual / certified amount (CAD)
+  fileName          String?
+  fileUrl           String?
+  uploadedBy        String
+  uploadedByRole    String    @default("DEVELOPMENT_MANAGER") // PROJECT_OWNER | DEVELOPMENT_MANAGER | SERVICE_PROVIDER
+  notes             String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([projectId, phase])
 }

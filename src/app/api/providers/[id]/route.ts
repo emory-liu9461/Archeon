@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser, isPropertyManagerProvider } from "@/lib/auth";
+import { getCurrentUser, isDevelopmentManagerProvider, isPropertyManagerProvider } from "@/lib/auth";
 import { scoreProviderForRequirement } from "@/lib/matching";
 import { SERVICE_CATEGORIES, parseJsonArray, type ServiceCategory } from "@/lib/constants";
 import { canProviderViewDocument } from "@/lib/interparty-routing";
@@ -444,12 +444,112 @@ export async function GET(
       });
     }
 
+    // If this provider is a Development Manager (PROJECT_MANAGER) AND the signed-in user is registered
+    // under PROJECT_MANAGER, load the Development Manager workflow across development/rehab projects.
+    const isAuthorizedDmSession =
+      provider.category === "PROJECT_MANAGER" && isDevelopmentManagerProvider(currentUser);
+
+    let developmentProjects: unknown[] = [];
+    if (isAuthorizedDmSession) {
+      const devProjects = await prisma.project.findMany({
+        where: {
+          OR: [
+            { dealType: { in: ["GROUND_UP_DEVELOPMENT", "VALUE_ADD_REHAB"] } },
+            { propertyCategory: { in: ["LAND_FOR_DEVELOPMENT", "VALUE_ADD_CONVERSION"] } },
+            { developmentManagerName: { not: null } },
+          ],
+        },
+        orderBy: { createdAt: "desc" },
+        include: {
+          requirements: {
+            orderBy: { createdAt: "asc" },
+            include: {
+              invitations: { include: { provider: true }, orderBy: { createdAt: "desc" } },
+              bids: { include: { provider: true }, orderBy: { createdAt: "desc" } },
+            },
+          },
+          documents: {
+            where: { accessScope: { not: "OWNER_ONLY" } },
+            orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+          },
+          developmentWorkItems: {
+            orderBy: [{ dueDate: "asc" }, { createdAt: "desc" }],
+          },
+          interPartyRequests: { orderBy: { createdAt: "desc" } },
+          milestones: { orderBy: { dueDate: "asc" } },
+        },
+      });
+
+      developmentProjects = devProjects.map((proj) => {
+        const pMap = new Map<
+          string,
+          {
+            providerId: string;
+            firmName: string;
+            category: string;
+            categoryLabel: string;
+            contactName: string;
+            contactTitle: string;
+            contactEmail: string;
+            relationshipStatus: string;
+          }
+        >();
+
+        for (const req of proj.requirements) {
+          const catLabel =
+            SERVICE_CATEGORIES[req.category as ServiceCategory]?.shortLabel ?? req.category;
+          for (const bid of req.bids) {
+            const st =
+              bid.status === "AWARDED"
+                ? "AWARDED"
+                : bid.status === "SHORTLISTED"
+                  ? "SHORTLISTED"
+                  : "BID_SUBMITTED";
+            const ex = pMap.get(bid.providerId);
+            if (!ex || st === "AWARDED") {
+              pMap.set(bid.providerId, {
+                providerId: bid.provider.id,
+                firmName: bid.provider.name,
+                category: req.category,
+                categoryLabel: catLabel,
+                contactName: bid.provider.contactName,
+                contactTitle: bid.provider.contactTitle,
+                contactEmail: bid.provider.contactEmail,
+                relationshipStatus: st,
+              });
+            }
+          }
+          for (const inv of req.invitations) {
+            if (!pMap.has(inv.providerId)) {
+              pMap.set(inv.providerId, {
+                providerId: inv.provider.id,
+                firmName: inv.provider.name,
+                category: req.category,
+                categoryLabel: catLabel,
+                contactName: inv.provider.contactName,
+                contactTitle: inv.provider.contactTitle,
+                contactEmail: inv.provider.contactEmail,
+                relationshipStatus: "INVITED",
+              });
+            }
+          }
+        }
+
+        return {
+          ...proj,
+          relatedParties: Array.from(pMap.values()),
+        };
+      });
+    }
+
     return NextResponse.json({
       provider,
       opportunities,
       matchingProjectTypes,
       isAuthorizedPmSession,
       managedProperties,
+      isAuthorizedDmSession,
+      developmentProjects,
     });
   } catch (error) {
     console.error("GET /api/providers/[id] error:", error);

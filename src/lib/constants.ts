@@ -324,11 +324,11 @@ export const SERVICE_CATEGORIES: Record<
     description: "Pre-construction pricing, CCDC 2 / CCDC 5B construction management, ground-up execution, and turnkey tenant improvements.",
   },
   PROJECT_MANAGER: {
-    label: "Project Manager",
-    shortLabel: "Project Manager",
-    detailLabel: "Owner's Representative & Development Manager (PMP)",
-    phase: "CLOSING",
-    description: "End-to-end owner representation, consultant coordination, municipal permit tracking, construction schedule & budget oversight.",
+    label: "Development Manager",
+    shortLabel: "Development Manager",
+    detailLabel: "Development Manager & Owner's Representative (PMP)",
+    phase: "ENTITLEMENTS_PLANNING",
+    description: "End-to-end building development coordination from pre-development and rezoning through permits, GC tendering, construction draws, and occupancy handover.",
   },
   ACOUSTIC_CONSULTANT: {
     label: "Acoustic Consultant",

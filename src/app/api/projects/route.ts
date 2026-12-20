@@ -77,6 +77,19 @@ const createProjectSchema = z.object({
   description: z.string().min(10),
   specialFlags: z.array(z.string()).default([]),
   imageUrl: z.string().optional(),
+  developmentManagerName: z.string().nullable().optional(),
+  developmentManagerContact: z.string().nullable().optional(),
+  developmentManagerEmail: z.string().nullable().optional(),
+  developmentPhase: z
+    .enum([
+      "PRE_DEVELOPMENT",
+      "ENTITLEMENTS_REZONING",
+      "SITE_PLAN_PERMITS",
+      "FINANCING_TENDERING",
+      "CONSTRUCTION_DRAWS",
+      "OCCUPANCY_HANDOVER",
+    ])
+    .optional(),
   guarantorIds: z.array(z.string()).optional(),
   connectionsByCategory: z.record(z.string(), z.array(z.string())).optional(),
   requirements: z
@@ -244,6 +257,10 @@ export async function POST(req: Request) {
         sponsorName: data.sponsorName,
         sponsorContact: data.sponsorContact,
         ownerUserId: currentUser?.id ?? null,
+        developmentManagerName: data.developmentManagerName?.trim() || null,
+        developmentManagerContact: data.developmentManagerContact?.trim() || null,
+        developmentManagerEmail: data.developmentManagerEmail?.trim() || null,
+        developmentPhase: data.developmentPhase ?? "PRE_DEVELOPMENT",
         marketDisclosureLevel,
         showOwnerNameToMarket,
         showProjectNameToMarket,

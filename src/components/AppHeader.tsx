@@ -131,7 +131,9 @@ export function AppHeader() {
                     {user.role === "SERVICE_PROVIDER"
                       ? user.providerCategory === "PROPERTY_MANAGER"
                         ? "Property Manager"
-                        : "Provider"
+                        : user.providerCategory === "PROJECT_MANAGER"
+                          ? "Development Manager"
+                          : "Provider"
                       : "Owner"}{" "}
                     · {user.organizationName}
                   </p>

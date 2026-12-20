@@ -262,6 +262,11 @@ export interface SerializedProject {
   propertyManagerName: string | null;
   propertyManagerContact: string | null;
   propertyManagerEmail: string | null;
+  developmentManagerName?: string | null;
+  developmentManagerContact?: string | null;
+  developmentManagerEmail?: string | null;
+  allowDmUploads?: boolean;
+  developmentPhase?: string;
   partyVisibilityMode: string;
   allowInterPartyContact: boolean;
   allowCrossProviderRequests: boolean;
@@ -325,6 +330,29 @@ export interface SerializedProject {
   accessRequests?: SerializedAccessRequest[];
   projectGuarantors?: SerializedProjectGuarantor[];
   externalSharePackages?: SerializedExternalSharePackage[];
+  developmentWorkItems?: SerializedDevelopmentWorkItem[];
+}
+
+export interface SerializedDevelopmentWorkItem {
+  id: string;
+  projectId: string;
+  phase: string;
+  itemType: string;
+  title: string;
+  assignedCategory: string | null;
+  assignedPartyName: string | null;
+  status: string;
+  dueDate: string | null;
+  completedAt: string | null;
+  budgetAmount: number | null;
+  actualAmount: number | null;
+  fileName: string | null;
+  fileUrl: string | null;
+  uploadedBy: string;
+  uploadedByRole: string;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface ExternalPackageRequestedItem {

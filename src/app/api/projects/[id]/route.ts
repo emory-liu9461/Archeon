@@ -60,6 +60,9 @@ export async function GET(
         externalSharePackages: {
           orderBy: { createdAt: "desc" },
         },
+        developmentWorkItems: {
+          orderBy: [{ dueDate: "asc" }, { createdAt: "desc" }],
+        },
       },
     });
 
@@ -179,6 +182,28 @@ export async function PATCH(
     }
     if (typeof body.propertyManagerEmail === "string") {
       updateData.propertyManagerEmail = body.propertyManagerEmail.trim() || null;
+    }
+    if (typeof body.developmentManagerName === "string") {
+      updateData.developmentManagerName = body.developmentManagerName.trim() || null;
+    }
+    if (typeof body.developmentManagerContact === "string") {
+      updateData.developmentManagerContact = body.developmentManagerContact.trim() || null;
+    }
+    if (typeof body.developmentManagerEmail === "string") {
+      updateData.developmentManagerEmail = body.developmentManagerEmail.trim() || null;
+    }
+    if (typeof body.allowDmUploads === "boolean") {
+      updateData.allowDmUploads = body.allowDmUploads;
+    }
+    if (
+      body.developmentPhase === "PRE_DEVELOPMENT" ||
+      body.developmentPhase === "ENTITLEMENTS_REZONING" ||
+      body.developmentPhase === "SITE_PLAN_PERMITS" ||
+      body.developmentPhase === "FINANCING_TENDERING" ||
+      body.developmentPhase === "CONSTRUCTION_DRAWS" ||
+      body.developmentPhase === "OCCUPANCY_HANDOVER"
+    ) {
+      updateData.developmentPhase = body.developmentPhase;
     }
 
     // General Project Statistics: Capital Stack, Projected Income/OpEx & Construction Budget

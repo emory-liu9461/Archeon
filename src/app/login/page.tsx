@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Briefcase, Building2, KeyRound, Lock } from "lucide-react";
+import { ArrowRight, Briefcase, Building2, HardHat, KeyRound, Lock } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 
 const DEMO_ACCOUNTS = [
@@ -13,6 +13,13 @@ const DEMO_ACCOUNTS = [
     email: "elena@northbridge.ca",
     role: "PROJECT_OWNER",
     icon: Building2,
+  },
+  {
+    label: "Service Provider · Development Manager",
+    name: "Claire Desjardins, PMP, P.Eng. — Keystone Development Mgmt",
+    email: "dm@keystonepm.ca",
+    role: "SERVICE_PROVIDER",
+    icon: HardHat,
   },
   {
     label: "Service Provider · Property Manager",

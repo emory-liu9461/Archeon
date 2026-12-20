@@ -1,0 +1,934 @@
+"use client";
+
+import { useState } from "react";
+import {
+  AlertCircle,
+  ArrowRight,
+  Building2,
+  Calendar,
+  CheckCircle2,
+  ClipboardList,
+  Download,
+  FileText,
+  HardHat,
+  Layers,
+  Pencil,
+  Plus,
+  Sparkles,
+  Trash2,
+  Upload,
+  UserCheck,
+} from "lucide-react";
+import {
+  SERVICE_CATEGORIES,
+  SERVICE_CATEGORY_LIST,
+  formatCurrency,
+  formatDate,
+  type ServiceCategory,
+} from "@/lib/constants";
+import {
+  DEVELOPMENT_ITEM_STATUSES,
+  DEVELOPMENT_ITEM_STATUS_MAP,
+  DEVELOPMENT_ITEM_TYPES,
+  DEVELOPMENT_ITEM_TYPE_MAP,
+  DEVELOPMENT_PHASES,
+  DEVELOPMENT_PHASE_MAP,
+  getDevelopmentPhaseIndex,
+  type DevelopmentItemStatus,
+  type DevelopmentItemType,
+  type DevelopmentPhaseKey,
+} from "@/lib/development-workflow";
+import type { SerializedDevelopmentWorkItem, SerializedProject } from "./types";
+
+interface DevelopmentWorkflowTabProps {
+  project: SerializedProject;
+  onRefresh: () => Promise<void>;
+  onOpenMatching?: () => void;
+  actorRole?: "PROJECT_OWNER" | "DEVELOPMENT_MANAGER";
+  actorName?: string;
+}
+
+export function DevelopmentWorkflowTab({
+  project,
+  onRefresh,
+  onOpenMatching,
+  actorRole = "PROJECT_OWNER",
+  actorName,
+}: DevelopmentWorkflowTabProps) {
+  const currentPhase = (project.developmentPhase || "PRE_DEVELOPMENT") as DevelopmentPhaseKey;
+  const currentPhaseIdx = getDevelopmentPhaseIndex(currentPhase);
+
+  const [selectedPhase, setSelectedPhase] = useState<DevelopmentPhaseKey>(currentPhase);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [editingDm, setEditingDm] = useState(false);
+
+  // DM assignment form
+  const [dmName, setDmName] = useState(project.developmentManagerName ?? "");
+  const [dmContact, setDmContact] = useState(project.developmentManagerContact ?? "");
+  const [dmEmail, setDmEmail] = useState(project.developmentManagerEmail ?? "");
+  const [allowDmUploads, setAllowDmUploads] = useState(project.allowDmUploads ?? true);
+  const [savingDm, setSavingDm] = useState(false);
+
+  // Work item creation form
+  const [itemTitle, setItemTitle] = useState("");
+  const [itemType, setItemType] = useState<DevelopmentItemType>("PERMIT_APPROVAL");
+  const [assignedCategory, setAssignedCategory] = useState<string>("ARCHITECT");
+  const [assignedPartyName, setAssignedPartyName] = useState("");
+  const [itemStatus, setItemStatus] = useState<DevelopmentItemStatus>("IN_PROGRESS");
+  const [dueDate, setDueDate] = useState("");
+  const [budgetAmount, setBudgetAmount] = useState("");
+  const [actualAmount, setActualAmount] = useState("");
+  const [notes, setNotes] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [savingItem, setSavingItem] = useState(false);
+  const [seedingPhase, setSeedingPhase] = useState(false);
+  const [updatingPhase, setUpdatingPhase] = useState(false);
+  const [busyItemId, setBusyItemId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const allItems: SerializedDevelopmentWorkItem[] = project.developmentWorkItems ?? [];
+  const selectedPhaseMeta = DEVELOPMENT_PHASE_MAP[selectedPhase] ?? DEVELOPMENT_PHASES[0];
+  const phaseItems = allItems.filter((i) => i.phase === selectedPhase);
+
+  const totalApproved = allItems.filter((i) => i.status === "APPROVED").length;
+  const totalBlocked = allItems.filter((i) => i.status === "BLOCKED").length;
+  const totalBudgeted = allItems.reduce((s, i) => s + (i.budgetAmount ?? 0), 0);
+  const totalActual = allItems.reduce((s, i) => s + (i.actualAmount ?? 0), 0);
+
+  const resolvedActorName =
+    actorName ||
+    (actorRole === "DEVELOPMENT_MANAGER"
+      ? project.developmentManagerContact || project.developmentManagerName || "Development Manager"
+      : project.sponsorContact || project.sponsorName);
+
+  async function handleSaveDm(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingDm(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/projects/${project.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          developmentManagerName: dmName,
+          developmentManagerContact: dmContact,
+          developmentManagerEmail: dmEmail,
+          allowDmUploads,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to update Development Manager");
+      setEditingDm(false);
+      setFeedback("Development Manager assignment updated.");
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save Development Manager");
+    } finally {
+      setSavingDm(false);
+    }
+  }
+
+  async function handleSetActivePhase(phaseKey: DevelopmentPhaseKey) {
+    setUpdatingPhase(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/projects/${project.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ developmentPhase: phaseKey }),
+      });
+      if (!res.ok) throw new Error("Failed to update active development phase");
+      setSelectedPhase(phaseKey);
+      setFeedback(`Active development phase set to ${DEVELOPMENT_PHASE_MAP[phaseKey].label}.`);
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update phase");
+    } finally {
+      setUpdatingPhase(false);
+    }
+  }
+
+  async function handleSeedPhase() {
+    setSeedingPhase(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/projects/${project.id}/development-items`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "seed_phase",
+          phase: selectedPhase,
+          uploadedBy: resolvedActorName,
+          uploadedByRole: actorRole,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to load checklist");
+      setFeedback(
+        data.addedCount > 0
+          ? `Added ${data.addedCount} standard Canadian deliverables for ${selectedPhaseMeta.label}.`
+          : `All starter deliverables for ${selectedPhaseMeta.label} are already in place.`
+      );
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load starter checklist");
+    } finally {
+      setSeedingPhase(false);
+    }
+  }
+
+  async function handleCreateItem(e: React.FormEvent) {
+    e.preventDefault();
+    if (!itemTitle.trim()) return;
+    setSavingItem(true);
+    setError(null);
+    try {
+      const fd = new FormData();
+      fd.append("phase", selectedPhase);
+      fd.append("itemType", itemType);
+      fd.append("title", itemTitle.trim());
+      if (assignedCategory) fd.append("assignedCategory", assignedCategory);
+      if (assignedPartyName.trim()) fd.append("assignedPartyName", assignedPartyName.trim());
+      fd.append("status", itemStatus);
+      if (dueDate) fd.append("dueDate", dueDate);
+      if (budgetAmount) fd.append("budgetAmount", budgetAmount);
+      if (actualAmount) fd.append("actualAmount", actualAmount);
+      if (notes.trim()) fd.append("notes", notes.trim());
+      fd.append("uploadedBy", resolvedActorName);
+      fd.append("uploadedByRole", actorRole);
+      fd.append("syncToVault", "true");
+      if (file) fd.append("file", file);
+
+      const res = await fetch(`/api/projects/${project.id}/development-items`, {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to add development item");
+
+      setItemTitle("");
+      setAssignedPartyName("");
+      setDueDate("");
+      setBudgetAmount("");
+      setActualAmount("");
+      setNotes("");
+      setFile(null);
+      setShowAddForm(false);
+      setFeedback(
+        file
+          ? "Work item added and attached document synced to the Data Room Vault."
+          : "Development work item added."
+      );
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to add item");
+    } finally {
+      setSavingItem(false);
+    }
+  }
+
+  async function handleStatusChange(itemId: string, nextStatus: DevelopmentItemStatus) {
+    setBusyItemId(itemId);
+    setError(null);
+    try {
+      const res = await fetch(`/api/projects/${project.id}/development-items`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ itemId, status: nextStatus }),
+      });
+      if (!res.ok) throw new Error("Failed to update status");
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update status");
+    } finally {
+      setBusyItemId(null);
+    }
+  }
+
+  async function handleDeleteItem(itemId: string) {
+    setBusyItemId(itemId);
+    setError(null);
+    try {
+      const res = await fetch(
+        `/api/projects/${project.id}/development-items?itemId=${encodeURIComponent(itemId)}`,
+        { method: "DELETE" }
+      );
+      if (!res.ok) throw new Error("Failed to remove item");
+      setFeedback("Work item removed.");
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete item");
+    } finally {
+      setBusyItemId(null);
+    }
+  }
+
+  const nextPhaseMeta =
+    currentPhaseIdx < DEVELOPMENT_PHASES.length - 1
+      ? DEVELOPMENT_PHASES[currentPhaseIdx + 1]
+      : null;
+
+  return (
+    <div className="space-y-6">
+      {/* Top Banner: Development Manager Coordination (separate from Property Management) */}
+      <section className="arch-card rounded-xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+          <div className="space-y-1.5 max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <HardHat className="w-4 h-4 text-brass" />
+              <span className="font-mono text-[11px] uppercase tracking-wider text-brass font-semibold">
+                Development Phase Workflow · Coordinated by Development Manager
+              </span>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-subtle text-ink-secondary border border-hairline">
+                Separate from Property Management
+              </span>
+            </div>
+            <h2 className="text-lg font-semibold text-ink">
+              Building Development Lifecycle — Pre-Development to Occupancy Handover
+            </h2>
+            <p className="text-xs text-ink-secondary leading-relaxed">
+              Track rezoning, site plan approvals, building permits, GC tendering, monthly PQS
+              construction draws, and occupancy commissioning outside of stabilized lease &amp;
+              operating bill workflows. Once complete, hand the stabilized asset over to Property
+              Management.
+            </p>
+          </div>
+
+          {/* Assigned Development Manager Box */}
+          <div className="rounded-lg bg-canvas border border-hairline p-3.5 min-w-[270px] space-y-2 shrink-0">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-pine font-semibold">
+                <UserCheck className="w-3.5 h-3.5" />
+                Development Manager
+              </span>
+              {actorRole === "PROJECT_OWNER" && (
+                <button
+                  type="button"
+                  onClick={() => setEditingDm((v) => !v)}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-pine hover:underline"
+                >
+                  <Pencil className="w-3 h-3" />
+                  {editingDm ? "Cancel" : project.developmentManagerName ? "Edit" : "Assign"}
+                </button>
+              )}
+            </div>
+
+            {project.developmentManagerName ? (
+              <div className="text-xs space-y-0.5">
+                <p className="font-semibold text-ink">{project.developmentManagerName}</p>
+                {project.developmentManagerContact && (
+                  <p className="text-ink-secondary">{project.developmentManagerContact}</p>
+                )}
+                {project.developmentManagerEmail && (
+                  <p className="text-[11px] font-mono text-ink-muted">
+                    {project.developmentManagerEmail}
+                  </p>
+                )}
+                <p className="text-[11px] text-pine pt-1">
+                  {project.allowDmUploads !== false
+                    ? "Authorized to upload permits, drawings & draw certs"
+                    : "Uploads restricted to Owner only"}
+                </p>
+              </div>
+            ) : (
+              <p className="text-xs text-ink-muted">
+                No Development Manager assigned yet. Assign a DM firm or match one in the
+                marketplace.
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Inline DM Assignment Form */}
+        {editingDm && (
+          <form
+            onSubmit={handleSaveDm}
+            className="rounded-lg bg-canvas border border-hairline p-4 grid grid-cols-1 sm:grid-cols-3 gap-3"
+          >
+            <div>
+              <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                Development Management Firm
+              </label>
+              <input
+                type="text"
+                value={dmName}
+                onChange={(e) => setDmName(e.target.value)}
+                placeholder="e.g. Keystone Owner's Rep & Development Management"
+                className="w-full px-3 py-1.5 rounded-md bg-surface border border-hairline text-xs text-ink"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                Lead Development Manager
+              </label>
+              <input
+                type="text"
+                value={dmContact}
+                onChange={(e) => setDmContact(e.target.value)}
+                placeholder="e.g. Claire Desjardins, PMP, P.Eng."
+                className="w-full px-3 py-1.5 rounded-md bg-surface border border-hairline text-xs text-ink"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                DM Contact Email
+              </label>
+              <input
+                type="email"
+                value={dmEmail}
+                onChange={(e) => setDmEmail(e.target.value)}
+                placeholder="cdesjardins@keystonepm.ca"
+                className="w-full px-3 py-1.5 rounded-md bg-surface border border-hairline text-xs text-ink"
+              />
+            </div>
+            <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-3 pt-1">
+              <label className="inline-flex items-center gap-2 text-xs text-ink-secondary cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allowDmUploads}
+                  onChange={(e) => setAllowDmUploads(e.target.checked)}
+                  className="rounded border-hairline"
+                />
+                Allow Development Manager to upload drawings, permits &amp; draw packages directly
+                to the Vault
+              </label>
+              <button
+                type="submit"
+                disabled={savingDm}
+                className="px-4 py-1.5 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover disabled:opacity-50"
+              >
+                {savingDm ? "Saving..." : "Save Development Manager"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* KPI Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+          <div className="rounded-lg bg-canvas border border-hairline p-3">
+            <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+              Active Phase
+            </p>
+            <p className="mt-1 text-sm font-semibold text-ink">
+              Phase {currentPhaseIdx + 1}/6 · {DEVELOPMENT_PHASE_MAP[currentPhase]?.shortLabel.replace(/^\d+\.\s*/, "")}
+            </p>
+          </div>
+          <div className="rounded-lg bg-canvas border border-hairline p-3">
+            <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+              Deliverables Approved
+            </p>
+            <p className="mt-1 text-sm font-mono font-semibold text-pine">
+              {totalApproved} / {allItems.length}
+            </p>
+          </div>
+          <div className="rounded-lg bg-canvas border border-hairline p-3">
+            <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+              Tracked Budget / Draws
+            </p>
+            <p className="mt-1 text-sm font-mono font-semibold text-ink">
+              {totalBudgeted > 0 ? formatCurrency(totalBudgeted, "CAD", true) : "—"}
+              {totalActual > 0 && (
+                <span className="text-[11px] text-pine font-normal ml-1.5">
+                  ({formatCurrency(totalActual, "CAD", true)} actual)
+                </span>
+              )}
+            </p>
+          </div>
+          <div className="rounded-lg bg-canvas border border-hairline p-3">
+            <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+              Blocked Items
+            </p>
+            <p
+              className={`mt-1 text-sm font-mono font-semibold ${
+                totalBlocked > 0 ? "text-[#a63026]" : "text-ink"
+              }`}
+            >
+              {totalBlocked}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Feedback / Error */}
+      {feedback && (
+        <div className="rounded-lg bg-pine-soft border border-pine/20 px-4 py-2.5 text-xs text-pine flex items-center justify-between">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            {feedback}
+          </span>
+          <button type="button" onClick={() => setFeedback(null)} className="text-[11px] underline">
+            Dismiss
+          </button>
+        </div>
+      )}
+      {error && (
+        <div className="rounded-lg bg-[#fdecea] border border-[#a63026]/20 px-4 py-2.5 text-xs text-[#a63026] flex items-center justify-between">
+          <span className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            {error}
+          </span>
+          <button type="button" onClick={() => setError(null)} className="text-[11px] underline">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* 6-Phase Development Pipeline Stepper */}
+      <section className="arch-card rounded-xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Layers className="w-4 h-4 text-pine" />
+            <h3 className="text-sm font-semibold text-ink">6-Phase Building Development Pipeline</h3>
+          </div>
+          {nextPhaseMeta && (
+            <button
+              type="button"
+              disabled={updatingPhase}
+              onClick={() => handleSetActivePhase(nextPhaseMeta.key)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover disabled:opacity-50"
+            >
+              Advance Active Phase to {nextPhaseMeta.shortLabel}
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          {DEVELOPMENT_PHASES.map((phase, idx) => {
+            const itemsInPhase = allItems.filter((i) => i.phase === phase.key);
+            const approvedInPhase = itemsInPhase.filter((i) => i.status === "APPROVED").length;
+            const isSelected = selectedPhase === phase.key;
+            const isActive = currentPhase === phase.key;
+            const isCompleted = idx < currentPhaseIdx;
+
+            return (
+              <button
+                key={phase.key}
+                type="button"
+                onClick={() => setSelectedPhase(phase.key)}
+                className={`p-3 rounded-lg border text-left transition-all flex flex-col justify-between gap-2 ${
+                  isSelected
+                    ? "bg-pine text-white border-pine shadow-xs"
+                    : isActive
+                      ? "bg-brass-soft/50 border-brass text-ink"
+                      : isCompleted
+                        ? "bg-pine-soft/40 border-pine/25 text-ink hover:border-pine"
+                        : "bg-canvas border-hairline text-ink-secondary hover:border-border-strong hover:text-ink"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span
+                    className={`font-mono text-[10px] uppercase tracking-wider font-semibold ${
+                      isSelected ? "text-white/80" : isActive ? "text-brass" : "text-ink-muted"
+                    }`}
+                  >
+                    Phase {phase.order}
+                  </span>
+                  {isActive && (
+                    <span
+                      className={`text-[9px] font-mono uppercase px-1.5 py-0.5 rounded ${
+                        isSelected ? "bg-white/20 text-white" : "bg-brass text-white"
+                      }`}
+                    >
+                      Active
+                    </span>
+                  )}
+                  {isCompleted && !isActive && (
+                    <CheckCircle2
+                      className={`w-3.5 h-3.5 ${isSelected ? "text-white" : "text-pine"}`}
+                    />
+                  )}
+                </div>
+                <p className="text-xs font-semibold leading-snug">
+                  {phase.shortLabel.replace(/^\d+\.\s*/, "")}
+                </p>
+                <p
+                  className={`font-mono text-[11px] ${
+                    isSelected ? "text-white/85" : "text-ink-muted"
+                  }`}
+                >
+                  {approvedInPhase}/{itemsInPhase.length} done
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Selected Phase Workspace */}
+      <section className="arch-card rounded-xl p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 pb-4 border-b border-hairline">
+          <div className="space-y-1.5 max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] uppercase tracking-wider px-2 py-0.5 rounded bg-pine-soft text-pine font-semibold">
+                Phase {selectedPhaseMeta.order} of 6
+              </span>
+              {selectedPhase === currentPhase ? (
+                <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-brass-soft text-brass font-semibold">
+                  Current Active Phase
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={updatingPhase}
+                  onClick={() => handleSetActivePhase(selectedPhase)}
+                  className="text-[11px] font-semibold text-pine hover:underline"
+                >
+                  Set as Active Phase
+                </button>
+              )}
+            </div>
+            <h3 className="text-base font-semibold text-ink">{selectedPhaseMeta.label}</h3>
+            <p className="text-xs text-ink-secondary leading-relaxed">
+              {selectedPhaseMeta.summary}
+            </p>
+            <p className="text-xs text-ink">
+              <span className="font-semibold text-pine">Phase Gate:</span>{" "}
+              {selectedPhaseMeta.gateDeliverable}
+            </p>
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <span className="text-[11px] text-ink-muted mr-1">Key disciplines:</span>
+              {selectedPhaseMeta.keyDisciplines.map((cat) => (
+                <span
+                  key={cat}
+                  className="text-[10px] font-mono px-2 py-0.5 rounded bg-subtle text-ink-secondary border border-hairline"
+                >
+                  {SERVICE_CATEGORIES[cat]?.shortLabel ?? cat}
+                </span>
+              ))}
+              {onOpenMatching && (
+                <button
+                  type="button"
+                  onClick={onOpenMatching}
+                  className="text-[11px] font-semibold text-pine hover:underline ml-1"
+                >
+                  Match Consultants →
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={seedingPhase}
+              onClick={handleSeedPhase}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-medium bg-surface border border-hairline text-ink hover:border-pine hover:text-pine disabled:opacity-50"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-brass" />
+              {seedingPhase ? "Loading..." : "Load Standard Checklist"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAddForm((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              {showAddForm ? "Close Form" : "Add Work Item"}
+            </button>
+          </div>
+        </div>
+
+        {/* Add Work Item Form */}
+        {showAddForm && (
+          <form
+            onSubmit={handleCreateItem}
+            className="rounded-lg bg-canvas border border-hairline p-4 space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-ink">
+                New Work Item in {selectedPhaseMeta.label}
+              </p>
+              <span className="text-[11px] text-ink-muted">
+                Attached files automatically sync to Data Room &amp; Vault
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                  Deliverable / Permit / Draw Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={itemTitle}
+                  onChange={(e) => setItemTitle(e.target.value)}
+                  placeholder="e.g. Site Plan Approval (SPA) 2nd Submission / Draw #3 PQS Certification"
+                  className="w-full px-3 py-2 rounded-md bg-surface border border-hairline text-xs text-ink"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                  Item Type
+                </label>
+                <select
+                  value={itemType}
+                  onChange={(e) => setItemType(e.target.value as DevelopmentItemType)}
+                  className="w-full px-3 py-2 rounded-md bg-surface border border-hairline text-xs text-ink"
+                >
+                  {DEVELOPMENT_ITEM_TYPES.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                  Lead Discipline
+                </label>
+                <select
+                  value={assignedCategory}
+                  onChange={(e) => setAssignedCategory(e.target.value)}
+                  className="w-full px-3 py-2 rounded-md bg-surface border border-hairline text-xs text-ink"
+                >
+                  <option value="">General / Municipal</option>
+                  {SERVICE_CATEGORY_LIST.map((cat) => (
+                    <option key={cat.value} value={cat.value}>
+                      {cat.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                  Assigned Firm / Authority
+                </label>
+                <input
+                  type="text"
+                  value={assignedPartyName}
+                  onChange={(e) => setAssignedPartyName(e.target.value)}
+                  placeholder="e.g. City of Vancouver / EllisDon / B+H Architects"
+                  className="w-full px-3 py-2 rounded-md bg-surface border border-hairline text-xs text-ink"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                  Status
+                </label>
+                <select
+                  value={itemStatus}
+                  onChange={(e) => setItemStatus(e.target.value as DevelopmentItemStatus)}
+                  className="w-full px-3 py-2 rounded-md bg-surface border border-hairline text-xs text-ink"
+                >
+                  {DEVELOPMENT_ITEM_STATUSES.map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                  Target Due Date
+                </label>
+                <input
+                  type="date"
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-md bg-surface border border-hairline text-xs text-ink"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                  Budget / Draw Amount (CAD)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={budgetAmount}
+                  onChange={(e) => setBudgetAmount(e.target.value)}
+                  placeholder="e.g. 250000"
+                  className="w-full px-3 py-2 rounded-md bg-surface border border-hairline text-xs text-ink"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                  Actual / Certified (CAD)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={actualAmount}
+                  onChange={(e) => setActualAmount(e.target.value)}
+                  placeholder="Optional"
+                  className="w-full px-3 py-2 rounded-md bg-surface border border-hairline text-xs text-ink"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                  Coordination Notes / Municipal Comments
+                </label>
+                <input
+                  type="text"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Conditions, reviewer comments, holdback notes, or dependencies..."
+                  className="w-full px-3 py-2 rounded-md bg-surface border border-hairline text-xs text-ink"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                  Attach Drawing / Permit / Cert (Optional)
+                </label>
+                <label className="flex items-center gap-2 px-3 py-2 rounded-md bg-surface border border-dashed border-hairline text-xs text-ink-secondary cursor-pointer hover:border-pine">
+                  <Upload className="w-3.5 h-3.5 text-pine shrink-0" />
+                  <span className="truncate">{file ? file.name : "Choose file..."}</span>
+                  <input
+                    type="file"
+                    className="hidden"
+                    onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowAddForm(false)}
+                className="px-3 py-1.5 rounded-md text-xs font-medium bg-surface border border-hairline text-ink-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingItem}
+                className="px-4 py-1.5 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover disabled:opacity-50"
+              >
+                {savingItem ? "Saving..." : "Save Work Item"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Phase Work Items List */}
+        {phaseItems.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-hairline bg-canvas p-8 text-center space-y-3">
+            <ClipboardList className="w-8 h-8 text-ink-muted mx-auto" />
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-ink">
+                No work items logged in {selectedPhaseMeta.label} yet
+              </p>
+              <p className="text-xs text-ink-secondary max-w-md mx-auto">
+                Click &ldquo;Load Standard Checklist&rdquo; to seed Canadian CRE deliverables for
+                this phase, or add custom permits, drawings, tenders, and construction draws.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="divide-y divide-hairline border border-hairline rounded-lg overflow-hidden bg-surface">
+            {phaseItems.map((item) => {
+              const typeMeta =
+                DEVELOPMENT_ITEM_TYPE_MAP[item.itemType as DevelopmentItemType] ?? {
+                  shortLabel: item.itemType,
+                  label: item.itemType,
+                };
+              const statusMeta =
+                DEVELOPMENT_ITEM_STATUS_MAP[item.status as DevelopmentItemStatus] ??
+                DEVELOPMENT_ITEM_STATUS_MAP.NOT_STARTED;
+              const catLabel = item.assignedCategory
+                ? SERVICE_CATEGORIES[item.assignedCategory as ServiceCategory]?.shortLabel ??
+                  item.assignedCategory
+                : null;
+
+              return (
+                <div
+                  key={item.id}
+                  className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-canvas/60 transition-colors"
+                >
+                  <div className="space-y-1.5 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-subtle text-ink-secondary border border-hairline">
+                        {typeMeta.shortLabel}
+                      </span>
+                      {catLabel && (
+                        <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-pine-soft text-pine">
+                          {catLabel}
+                        </span>
+                      )}
+                      {item.assignedPartyName && (
+                        <span className="text-[11px] text-ink-secondary inline-flex items-center gap-1">
+                          <Building2 className="w-3 h-3 text-ink-muted" />
+                          {item.assignedPartyName}
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="text-sm font-semibold text-ink">{item.title}</p>
+
+                    {item.notes && (
+                      <p className="text-xs text-ink-secondary leading-relaxed">{item.notes}</p>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-muted">
+                      {item.dueDate && (
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="w-3 h-3" />
+                          Due {formatDate(item.dueDate)}
+                        </span>
+                      )}
+                      {item.budgetAmount != null && (
+                        <span className="font-mono text-ink-secondary">
+                          Budget: {formatCurrency(item.budgetAmount, "CAD", true)}
+                          {item.actualAmount != null &&
+                            ` · Actual: ${formatCurrency(item.actualAmount, "CAD", true)}`}
+                        </span>
+                      )}
+                      <span>
+                        Logged by {item.uploadedBy} (
+                        {item.uploadedByRole === "DEVELOPMENT_MANAGER" ? "DM" : "Owner"})
+                      </span>
+                      {item.fileUrl && item.fileName && (
+                        <a
+                          href={item.fileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-pine font-medium hover:underline"
+                        >
+                          <FileText className="w-3 h-3" />
+                          {item.fileName}
+                          <Download className="w-3 h-3" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <select
+                      aria-label={`Status for ${item.title}`}
+                      value={item.status}
+                      disabled={busyItemId === item.id}
+                      onChange={(e) =>
+                        handleStatusChange(item.id, e.target.value as DevelopmentItemStatus)
+                      }
+                      className={`text-xs font-medium px-2.5 py-1.5 rounded-md border border-hairline cursor-pointer ${statusMeta.badgeClass}`}
+                    >
+                      {DEVELOPMENT_ITEM_STATUSES.map((s) => (
+                        <option key={s.value} value={s.value} className="bg-surface text-ink">
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={busyItemId === item.id}
+                      onClick={() => handleDeleteItem(item.id)}
+                      title="Delete work item"
+                      className="p-1.5 rounded-md text-ink-muted hover:text-[#a63026] hover:bg-[#fdecea] transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

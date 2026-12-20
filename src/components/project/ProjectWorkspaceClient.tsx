@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Compass,
   FolderLock,
+  HardHat,
   MapPin,
   Network,
   Scale,
@@ -29,12 +30,19 @@ import {
 import type { DocumentType } from "@/lib/information-exchange";
 import { buildDataRoomItems } from "@/lib/dataroom-folders";
 import { computeProjectStatistics } from "@/lib/project-statistics";
+import {
+  DEVELOPMENT_PHASE_MAP,
+  getDevelopmentPhaseIndex,
+  isDevelopmentProject,
+  type DevelopmentPhaseKey,
+} from "@/lib/development-workflow";
 import { StatusBadge } from "@/components/ui";
 import { MatchingTab } from "./MatchingTab";
 import { BidComparisonTab } from "./BidComparisonTab";
 import { ClosingTrackerTab } from "./ClosingTrackerTab";
 import { DataRoomTab } from "./DataRoomTab";
 import { DataRoomExplorerTab } from "./DataRoomExplorerTab";
+import { DevelopmentWorkflowTab } from "./DevelopmentWorkflowTab";
 import { InterPartyHubTab } from "./InterPartyHubTab";
 import { ProjectStatisticsTab } from "./ProjectStatisticsTab";
 import type { ExternalPackagePrefill } from "./ExternalSharePackagesPanel";
@@ -45,7 +53,14 @@ interface ProjectWorkspaceClientProps {
   initialMatches: Record<string, SerializedMatchResult[]>;
 }
 
-type WorkspaceTab = "stats" | "dataroom" | "interparty" | "matching" | "bids" | "closing";
+type WorkspaceTab =
+  | "stats"
+  | "dataroom"
+  | "development"
+  | "interparty"
+  | "matching"
+  | "bids"
+  | "closing";
 
 const PROJECT_STAGES = ["SOURCING", "DILIGENCE", "CLOSING", "CLOSED"] as const;
 
@@ -60,14 +75,16 @@ export function ProjectWorkspaceClient({
       ? "closing"
       : initialTabParam === "files" || initialTabParam === "explorer" || initialTabParam === "vault"
         ? "dataroom"
-        : initialTabParam === "stats" ||
-            initialTabParam === "bids" ||
-            initialTabParam === "closing" ||
-            initialTabParam === "matching" ||
-            initialTabParam === "dataroom" ||
-            initialTabParam === "interparty"
-          ? initialTabParam
-          : "stats";
+        : initialTabParam === "dev" || initialTabParam === "development"
+          ? "development"
+          : initialTabParam === "stats" ||
+              initialTabParam === "bids" ||
+              initialTabParam === "closing" ||
+              initialTabParam === "matching" ||
+              initialTabParam === "dataroom" ||
+              initialTabParam === "interparty"
+            ? initialTabParam
+            : "stats";
 
   const [project, setProject] = useState<SerializedProject>(initialProject);
   const [matchesByRequirement, setMatchesByRequirement] =
@@ -372,6 +389,12 @@ export function ProjectWorkspaceClient({
           badge: string;
           tone: "pine" | "brass" | "neutral";
         };
+        const isDev = isDevelopmentProject(project);
+        const devPhaseKey = (project.developmentPhase || "PRE_DEVELOPMENT") as DevelopmentPhaseKey;
+        const devPhaseIdx = getDevelopmentPhaseIndex(devPhaseKey);
+        const devPhaseShort =
+          DEVELOPMENT_PHASE_MAP[devPhaseKey]?.shortLabel.replace(/^\d+\.\s*/, "") ?? "Pre-Dev";
+
         const managementTabs: TabDef[] = [
           {
             id: "stats",
@@ -386,6 +409,13 @@ export function ProjectWorkspaceClient({
             icon: FolderLock,
             badge: `${totalDataRoomFiles} files`,
             tone: "pine",
+          },
+          {
+            id: "development",
+            label: "Development",
+            icon: HardHat,
+            badge: isDev ? `P${devPhaseIdx + 1}/6 · ${devPhaseShort}` : "Optional",
+            tone: isDev ? "brass" : "neutral",
           },
           {
             id: "interparty",
@@ -452,7 +482,7 @@ export function ProjectWorkspaceClient({
                 <Icon className="w-4 h-4 shrink-0" />
                 <span className="truncate">{t.label}</span>
               </span>
-              <span className={`font-mono text-[11px] px-1.5 py-0.5 rounded ${badgeClass}`}>
+              <span className={`font-mono text-[11px] px-1.5 py-0.5 rounded truncate max-w-full ${badgeClass}`}>
                 {t.badge}
               </span>
             </button>
@@ -463,6 +493,7 @@ export function ProjectWorkspaceClient({
           title: string,
           subtitle: string,
           tabs: TabDef[],
+          gridColsClass: string,
           aside?: ReactNode
         ) => (
           <div className="flex flex-col gap-2.5 min-w-0">
@@ -475,11 +506,17 @@ export function ProjectWorkspaceClient({
               </div>
               {aside}
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 auto-rows-fr">
+            <div className={`grid ${gridColsClass} gap-2 auto-rows-fr`}>
               {tabs.map(renderTab)}
             </div>
           </div>
         );
+
+        const managerBadgeLabel = project.developmentManagerName
+          ? `DM: ${project.developmentManagerContact || project.developmentManagerName}`
+          : project.propertyManagerName
+            ? `PM: ${project.propertyManagerContact || project.propertyManagerName}`
+            : `Owner: ${project.sponsorName}`;
 
         return (
           <div
@@ -490,13 +527,16 @@ export function ProjectWorkspaceClient({
             <div className="lg:pr-5">
               {renderSection(
                 "Project Management",
-                "Statistics, files and party access for this property",
+                "Statistics, files, development phases & party access",
                 managementTabs,
+                "grid-cols-2 xl:grid-cols-4",
                 <span className="hidden xl:inline-flex items-center gap-1.5 text-[11px] text-ink-muted shrink-0">
-                  <Shield className="w-3.5 h-3.5 text-pine" />
-                  {project.propertyManagerName
-                    ? `PM: ${project.propertyManagerContact || project.propertyManagerName}`
-                    : `Owner: ${project.sponsorName}`}
+                  {project.developmentManagerName ? (
+                    <HardHat className="w-3.5 h-3.5 text-brass" />
+                  ) : (
+                    <Shield className="w-3.5 h-3.5 text-pine" />
+                  )}
+                  <span className="max-w-[180px] truncate">{managerBadgeLabel}</span>
                 </span>
               )}
             </div>
@@ -504,7 +544,8 @@ export function ProjectWorkspaceClient({
               {renderSection(
                 "Service Provider Marketplace",
                 "Match, compare bids and manage engaged consultants",
-                marketplaceTabs
+                marketplaceTabs,
+                "grid-cols-1 sm:grid-cols-3"
               )}
             </div>
           </div>
@@ -515,6 +556,14 @@ export function ProjectWorkspaceClient({
       <div>
         {activeTab === "stats" && (
           <ProjectStatisticsTab project={project} onRefresh={refreshProject} />
+        )}
+
+        {activeTab === "development" && (
+          <DevelopmentWorkflowTab
+            project={project}
+            onRefresh={refreshProject}
+            onOpenMatching={() => setActiveTab("matching")}
+          />
         )}
 
         {activeTab === "dataroom" && (

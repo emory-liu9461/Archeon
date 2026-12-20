@@ -3539,7 +3539,20 @@ async function main() {
     },
   });
 
-  // Assign Property Manager & Owner Governance across portfolio assets
+  const dmUser = await prisma.user.create({
+    data: {
+      email: "dm@keystonepm.ca",
+      passwordHash: demoPw,
+      name: "Claire Desjardins, PMP, P.Eng.",
+      title: "Managing Principal — Development Management",
+      role: "SERVICE_PROVIDER",
+      organizationName: "Keystone Owner's Rep & Development Management",
+      province: "ON",
+      providerId: providers["vanguard-development-pm"].id,
+    },
+  });
+
+  // Assign Property Manager & Owner Governance across stabilized portfolio assets
   await prisma.project.update({
     where: { id: p1.id },
     data: {
@@ -3573,13 +3586,17 @@ async function main() {
     },
   });
 
+  // Ground-Up Development: coordinated by Development Manager (outside Property Management until Phase 6 handover)
   await prisma.project.update({
     where: { id: p3.id },
     data: {
-      propertyManagerUserId: pmUser.id,
-      propertyManagerName: "Harbourstone Property Management Inc.",
-      propertyManagerContact: "Claire Tremblay, CPM",
-      propertyManagerEmail: "pm@harbourstonepm.ca",
+      ownerUserId: ownerUser.id,
+      developmentManagerUserId: dmUser.id,
+      developmentManagerName: "Keystone Owner's Rep & Development Management",
+      developmentManagerContact: "Claire Desjardins, PMP, P.Eng.",
+      developmentManagerEmail: "dm@keystonepm.ca",
+      allowDmUploads: true,
+      developmentPhase: "ENTITLEMENTS_REZONING",
       partyVisibilityMode: "CONNECTED",
       allowInterPartyContact: true,
       allowCrossProviderRequests: true,
@@ -3589,13 +3606,21 @@ async function main() {
     },
   });
 
+  // Value-Add Conversion: Development Manager leads CapEx/Permits while PM oversees existing tenants
   await prisma.project.update({
     where: { id: p4.id },
     data: {
+      ownerUserId: ownerUser.id,
       propertyManagerUserId: pmUser.id,
       propertyManagerName: "Harbourstone Property Management Inc.",
       propertyManagerContact: "Claire Tremblay, CPM",
       propertyManagerEmail: "pm@harbourstonepm.ca",
+      developmentManagerUserId: dmUser.id,
+      developmentManagerName: "Keystone Owner's Rep & Development Management",
+      developmentManagerContact: "Claire Desjardins, PMP, P.Eng.",
+      developmentManagerEmail: "dm@keystonepm.ca",
+      allowDmUploads: true,
+      developmentPhase: "SITE_PLAN_PERMITS",
       partyVisibilityMode: "CONNECTED",
       allowInterPartyContact: true,
       allowCrossProviderRequests: true,
@@ -4303,8 +4328,118 @@ async function main() {
     },
   });
 
+  // 9. DEVELOPMENT MANAGER WORKFLOW ITEMS (separate from Property Management)
+  await prisma.developmentWorkItem.createMany({
+    data: [
+      {
+        projectId: p3.id,
+        phase: "PRE_DEVELOPMENT",
+        itemType: "CONSULTANT_DELIVERABLE",
+        title: "Topographic & Legal Boundary Survey (BCLS)",
+        assignedCategory: "SURVEYOR",
+        assignedPartyName: "Pacific Coast Land Surveys",
+        status: "APPROVED",
+        dueDate: daysFromNow(-45),
+        completedAt: daysFromNow(-48),
+        budgetAmount: 18_500,
+        actualAmount: 17_900,
+        uploadedBy: "Claire Desjardins, PMP, P.Eng.",
+        uploadedByRole: "DEVELOPMENT_MANAGER",
+        notes: "Lot area, easements, and right-of-way setbacks verified and distributed to Architect.",
+      },
+      {
+        projectId: p3.id,
+        phase: "PRE_DEVELOPMENT",
+        itemType: "CONSULTANT_DELIVERABLE",
+        title: "Geotechnical Borehole & Shoring Investigation",
+        assignedCategory: "GEOTECHNICAL",
+        assignedPartyName: "Cascade GeoEngineering Ltd.",
+        status: "APPROVED",
+        dueDate: daysFromNow(-30),
+        completedAt: daysFromNow(-32),
+        budgetAmount: 42_000,
+        actualAmount: 41_200,
+        uploadedBy: "Claire Desjardins, PMP, P.Eng.",
+        uploadedByRole: "DEVELOPMENT_MANAGER",
+        notes: "Confirmed bedrock depth for 2-level underground parkade shoring design.",
+      },
+      {
+        projectId: p3.id,
+        phase: "ENTITLEMENTS_REZONING",
+        itemType: "PERMIT_APPROVAL",
+        title: "Rezoning (CD-1) & Development Permit Pre-Application",
+        assignedCategory: "PLANNER",
+        assignedPartyName: "City of Vancouver Planning Dept",
+        status: "SUBMITTED",
+        dueDate: daysFromNow(14),
+        budgetAmount: 115_000,
+        actualAmount: 112_500,
+        uploadedBy: "Claire Desjardins, PMP, P.Eng.",
+        uploadedByRole: "DEVELOPMENT_MANAGER",
+        notes: "Urban Design Panel review scheduled; targeting FSR 5.0 mass-timber rental bonus.",
+      },
+      {
+        projectId: p3.id,
+        phase: "ENTITLEMENTS_REZONING",
+        itemType: "DESIGN_SUBMISSION",
+        title: "Rezoning Architectural Massing & Shadow Study (Rev 3)",
+        assignedCategory: "ARCHITECT",
+        assignedPartyName: "Harbourline Architects",
+        status: "IN_PROGRESS",
+        dueDate: daysFromNow(9),
+        budgetAmount: 185_000,
+        uploadedBy: "Claire Desjardins, PMP, P.Eng.",
+        uploadedByRole: "DEVELOPMENT_MANAGER",
+        notes: "Incorporating planning comments on upper-level setback and ground-floor retail frontage.",
+      },
+      {
+        projectId: p3.id,
+        phase: "FINANCING_TENDERING",
+        itemType: "CONSULTANT_DELIVERABLE",
+        title: "CIQS Class B Quantity Surveyor Cost Budget (CMHC MLI Select)",
+        assignedCategory: "COST_CONSULTANT",
+        assignedPartyName: "Altus / Meridian PQS Advisory",
+        status: "NOT_STARTED",
+        dueDate: daysFromNow(35),
+        budgetAmount: 38_000,
+        uploadedBy: "Claire Desjardins, PMP, P.Eng.",
+        uploadedByRole: "DEVELOPMENT_MANAGER",
+        notes: "Required prior to construction loan commitment and GC CCDC 5B pre-construction award.",
+      },
+      {
+        projectId: p4.id,
+        phase: "SITE_PLAN_PERMITS",
+        itemType: "PERMIT_APPROVAL",
+        title: "Heritage Facade Conservation & Building Permit Submission",
+        assignedCategory: "HERITAGE_CONSULTANT",
+        assignedPartyName: "City of Toronto Heritage Preservation",
+        status: "SUBMITTED",
+        dueDate: daysFromNow(18),
+        budgetAmount: 65_000,
+        actualAmount: 62_000,
+        uploadedBy: "Claire Desjardins, PMP, P.Eng.",
+        uploadedByRole: "DEVELOPMENT_MANAGER",
+        notes: "Heritage Impact Assessment filed alongside 100% Issued-for-Permit MEP/Structural drawings.",
+      },
+      {
+        projectId: p4.id,
+        phase: "CONSTRUCTION_DRAWS",
+        itemType: "CONSTRUCTION_DRAW",
+        title: "Draw #1 — Interior Selective Demolition & Structural Prep",
+        assignedCategory: "COST_CONSULTANT",
+        assignedPartyName: "PQS Draw Monitor",
+        status: "NOT_STARTED",
+        dueDate: daysFromNow(45),
+        budgetAmount: 850_000,
+        uploadedBy: "Claire Desjardins, PMP, P.Eng.",
+        uploadedByRole: "DEVELOPMENT_MANAGER",
+        notes: "Contingent on full building permit issuance and 10% Construction Act holdback certification.",
+      },
+    ],
+  });
+
   console.log(
-    "Seeded 66 Canadian CRE providers across 26 disciplines, 4 portfolio assets, 4 reusable guarantor profiles, 28 Information Exchange docs, 8 leases/bills, 9 inter-party workflows, 2 info access requests, and 4 demo accounts."
+    "Seeded 66 Canadian CRE providers across 26 disciplines, 4 portfolio assets, 4 reusable guarantor profiles, 28 Information Exchange docs, 8 leases/bills, 7 development workflow items, 9 inter-party workflows, 2 info access requests, and 5 demo accounts."
   );
 }
 

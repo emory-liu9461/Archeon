@@ -27,7 +27,9 @@ function SignupFormContent() {
   const roleParam = searchParams.get("role");
   const categoryParam = searchParams.get("category");
   const initialRole: SignupRole =
-    roleParam === "provider" || categoryParam === "PROPERTY_MANAGER"
+    roleParam === "provider" ||
+    categoryParam === "PROPERTY_MANAGER" ||
+    categoryParam === "PROJECT_MANAGER"
       ? "SERVICE_PROVIDER"
       : "PROJECT_OWNER";
 
@@ -370,6 +372,11 @@ function SignupFormContent() {
                 {category === "PROPERTY_MANAGER" && (
                   <p className="mt-1.5 text-[11px] text-pine bg-pine-soft px-2.5 py-1.5 rounded">
                     Unlocks the Property Manager workflow inside the Provider Portal (view all related parties &amp; upload leases/bills on behalf of owners).
+                  </p>
+                )}
+                {category === "PROJECT_MANAGER" && (
+                  <p className="mt-1.5 text-[11px] text-brass bg-brass-soft px-2.5 py-1.5 rounded">
+                    Unlocks the Development Manager workflow inside the Provider Portal (coordinate 6 building development phases, permits, GC tenders &amp; PQS draws outside of Property Management).
                   </p>
                 )}
               </div>

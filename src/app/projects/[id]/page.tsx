@@ -60,6 +60,9 @@ export default async function ProjectDetailPage({
       externalSharePackages: {
         orderBy: { createdAt: "desc" },
       },
+      developmentWorkItems: {
+        orderBy: [{ dueDate: "asc" }, { createdAt: "desc" }],
+      },
     },
   });
 
