@@ -41,6 +41,7 @@ model Project {
   propertyManagerUser        User?                @relation("ProjectPropertyManager", fields: [propertyManagerUserId], references: [id], onDelete: SetNull)
 
   // Development Manager Coordination (separate from Property Management operations)
+  developmentManagementMode  String               @default("EXTERNAL_DM") // OWNER_LED | CO_DEVELOPMENT | EXTERNAL_DM
   developmentManagerName     String?
   developmentManagerContact  String?
   developmentManagerEmail    String?

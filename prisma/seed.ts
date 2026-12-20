@@ -3591,6 +3591,7 @@ async function main() {
     where: { id: p3.id },
     data: {
       ownerUserId: ownerUser.id,
+      developmentManagementMode: "EXTERNAL_DM",
       developmentManagerUserId: dmUser.id,
       developmentManagerName: "Keystone Owner's Rep & Development Management",
       developmentManagerContact: "Claire Desjardins, PMP, P.Eng.",
@@ -3606,7 +3607,7 @@ async function main() {
     },
   });
 
-  // Value-Add Conversion: Development Manager leads CapEx/Permits while PM oversees existing tenants
+  // Value-Add Conversion: Co-Development Management (Owner + external DM lead CapEx/Permits jointly)
   await prisma.project.update({
     where: { id: p4.id },
     data: {
@@ -3615,6 +3616,7 @@ async function main() {
       propertyManagerName: "Harbourstone Property Management Inc.",
       propertyManagerContact: "Claire Tremblay, CPM",
       propertyManagerEmail: "pm@harbourstonepm.ca",
+      developmentManagementMode: "CO_DEVELOPMENT",
       developmentManagerUserId: dmUser.id,
       developmentManagerName: "Keystone Owner's Rep & Development Management",
       developmentManagerContact: "Claire Desjardins, PMP, P.Eng.",

@@ -183,6 +183,13 @@ export async function PATCH(
     if (typeof body.propertyManagerEmail === "string") {
       updateData.propertyManagerEmail = body.propertyManagerEmail.trim() || null;
     }
+    if (
+      body.developmentManagementMode === "OWNER_LED" ||
+      body.developmentManagementMode === "CO_DEVELOPMENT" ||
+      body.developmentManagementMode === "EXTERNAL_DM"
+    ) {
+      updateData.developmentManagementMode = body.developmentManagementMode;
+    }
     if (typeof body.developmentManagerName === "string") {
       updateData.developmentManagerName = body.developmentManagerName.trim() || null;
     }

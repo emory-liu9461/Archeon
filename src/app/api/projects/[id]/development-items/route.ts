@@ -233,6 +233,15 @@ export async function POST(
               ? "ZONING_APPROVAL"
               : "CUSTOM_DOCUMENT";
 
+      const roleDisplay =
+        uploadedByRole === "DEVELOPMENT_MANAGER"
+          ? "Development Manager"
+          : uploadedByRole === "OWNER_DM"
+            ? "Owner · Development Manager"
+            : uploadedByRole === "CO_DM"
+              ? "Owner · Co-Development Manager"
+              : "Owner";
+
       await prisma.projectDocument.create({
         data: {
           projectId: project.id,
@@ -250,7 +259,7 @@ export async function POST(
           relevantCategories: JSON.stringify(relevant),
           shareWithInvited: true,
           accessScope: "DISCIPLINE_SCOPED",
-          uploadedBy: `${uploadedBy} (${uploadedByRole === "DEVELOPMENT_MANAGER" ? "Development Manager" : "Owner"})`,
+          uploadedBy: `${uploadedBy} (${roleDisplay})`,
           uploadedByRole,
           sourceCategory: uploadedByRole === "DEVELOPMENT_MANAGER" ? "PROJECT_MANAGER" : null,
         },

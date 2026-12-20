@@ -31,11 +31,13 @@ import {
   DEVELOPMENT_ITEM_STATUS_MAP,
   DEVELOPMENT_ITEM_TYPES,
   DEVELOPMENT_ITEM_TYPE_MAP,
+  DEVELOPMENT_MANAGEMENT_MODES,
   DEVELOPMENT_PHASES,
   DEVELOPMENT_PHASE_MAP,
   getDevelopmentPhaseIndex,
   type DevelopmentItemStatus,
   type DevelopmentItemType,
+  type DevelopmentManagementMode,
   type DevelopmentPhaseKey,
 } from "@/lib/development-workflow";
 import type { SerializedDevelopmentWorkItem, SerializedProject } from "./types";
@@ -57,12 +59,14 @@ export function DevelopmentWorkflowTab({
 }: DevelopmentWorkflowTabProps) {
   const currentPhase = (project.developmentPhase || "PRE_DEVELOPMENT") as DevelopmentPhaseKey;
   const currentPhaseIdx = getDevelopmentPhaseIndex(currentPhase);
+  const currentMode = (project.developmentManagementMode || "EXTERNAL_DM") as DevelopmentManagementMode;
 
   const [selectedPhase, setSelectedPhase] = useState<DevelopmentPhaseKey>(currentPhase);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingDm, setEditingDm] = useState(false);
 
   // DM assignment form
+  const [dmMode, setDmMode] = useState<DevelopmentManagementMode>(currentMode);
   const [dmName, setDmName] = useState(project.developmentManagerName ?? "");
   const [dmContact, setDmContact] = useState(project.developmentManagerContact ?? "");
   const [dmEmail, setDmEmail] = useState(project.developmentManagerEmail ?? "");
@@ -102,6 +106,40 @@ export function DevelopmentWorkflowTab({
       ? project.developmentManagerContact || project.developmentManagerName || "Development Manager"
       : project.sponsorContact || project.sponsorName);
 
+  const resolvedUploadRole =
+    actorRole === "DEVELOPMENT_MANAGER"
+      ? "DEVELOPMENT_MANAGER"
+      : currentMode === "OWNER_LED"
+        ? "OWNER_DM"
+        : currentMode === "CO_DEVELOPMENT"
+          ? "CO_DM"
+          : "PROJECT_OWNER";
+
+  async function handleQuickModeSwitch(nextMode: DevelopmentManagementMode) {
+    setDmMode(nextMode);
+    setSavingDm(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/projects/${project.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ developmentManagementMode: nextMode }),
+      });
+      if (!res.ok) throw new Error("Failed to update development management mode");
+      const modeLabel =
+        DEVELOPMENT_MANAGEMENT_MODES.find((m) => m.value === nextMode)?.label ?? nextMode;
+      setFeedback(`Development leadership set to: ${modeLabel}.`);
+      if (nextMode !== "OWNER_LED" && !project.developmentManagerName) {
+        setEditingDm(true);
+      }
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update mode");
+    } finally {
+      setSavingDm(false);
+    }
+  }
+
   async function handleSaveDm(e: React.FormEvent) {
     e.preventDefault();
     setSavingDm(true);
@@ -111,6 +149,7 @@ export function DevelopmentWorkflowTab({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          developmentManagementMode: dmMode,
           developmentManagerName: dmName,
           developmentManagerContact: dmContact,
           developmentManagerEmail: dmEmail,
@@ -119,7 +158,7 @@ export function DevelopmentWorkflowTab({
       });
       if (!res.ok) throw new Error("Failed to update Development Manager");
       setEditingDm(false);
-      setFeedback("Development Manager assignment updated.");
+      setFeedback("Development management setup updated.");
       await onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save Development Manager");
@@ -159,7 +198,7 @@ export function DevelopmentWorkflowTab({
           action: "seed_phase",
           phase: selectedPhase,
           uploadedBy: resolvedActorName,
-          uploadedByRole: actorRole,
+          uploadedByRole: resolvedUploadRole,
         }),
       });
       const data = await res.json();
@@ -195,7 +234,7 @@ export function DevelopmentWorkflowTab({
       if (actualAmount) fd.append("actualAmount", actualAmount);
       if (notes.trim()) fd.append("notes", notes.trim());
       fd.append("uploadedBy", resolvedActorName);
-      fd.append("uploadedByRole", actorRole);
+      fd.append("uploadedByRole", resolvedUploadRole);
       fd.append("syncToVault", "true");
       if (file) fd.append("file", file);
 
@@ -294,26 +333,68 @@ export function DevelopmentWorkflowTab({
             </p>
           </div>
 
-          {/* Assigned Development Manager Box */}
-          <div className="rounded-lg bg-canvas border border-hairline p-3.5 min-w-[270px] space-y-2 shrink-0">
+          {/* Assigned Development Leadership Box */}
+          <div className="rounded-lg bg-canvas border border-hairline p-3.5 min-w-[290px] max-w-sm space-y-2.5 shrink-0">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-pine font-semibold">
                 <UserCheck className="w-3.5 h-3.5" />
-                Development Manager
+                {currentMode === "OWNER_LED"
+                  ? "Owner as Development Manager"
+                  : currentMode === "CO_DEVELOPMENT"
+                    ? "Co-Development Management"
+                    : "External Development Manager"}
               </span>
-              {actorRole === "PROJECT_OWNER" && (
+              {actorRole === "PROJECT_OWNER" && currentMode !== "OWNER_LED" && (
                 <button
                   type="button"
                   onClick={() => setEditingDm((v) => !v)}
                   className="inline-flex items-center gap-1 text-[11px] font-medium text-pine hover:underline"
                 >
                   <Pencil className="w-3 h-3" />
-                  {editingDm ? "Cancel" : project.developmentManagerName ? "Edit" : "Assign"}
+                  {editingDm ? "Cancel" : project.developmentManagerName ? "Edit DM" : "Assign DM"}
                 </button>
               )}
             </div>
 
-            {project.developmentManagerName ? (
+            {currentMode === "OWNER_LED" ? (
+              <div className="text-xs space-y-0.5">
+                <p className="font-semibold text-ink">{project.sponsorName}</p>
+                <p className="text-ink-secondary">{project.sponsorContact} (Project Owner)</p>
+                <p className="text-[11px] text-pine pt-1">
+                  Self-managed — Owner leads all 6 development phases directly.
+                </p>
+              </div>
+            ) : currentMode === "CO_DEVELOPMENT" ? (
+              <div className="text-xs space-y-2">
+                <div className="pb-1.5 border-b border-hairline">
+                  <p className="text-[10px] font-mono uppercase text-pine">Co-DM · Project Owner</p>
+                  <p className="font-semibold text-ink">{project.sponsorName}</p>
+                  <p className="text-ink-secondary">{project.sponsorContact}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-mono uppercase text-brass">
+                    Co-DM · External Development Manager
+                  </p>
+                  {project.developmentManagerName ? (
+                    <>
+                      <p className="font-semibold text-ink">{project.developmentManagerName}</p>
+                      {project.developmentManagerContact && (
+                        <p className="text-ink-secondary">{project.developmentManagerContact}</p>
+                      )}
+                      {project.developmentManagerEmail && (
+                        <p className="text-[11px] font-mono text-ink-muted">
+                          {project.developmentManagerEmail}
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-ink-muted">
+                      No external Co-DM assigned yet — click &ldquo;Assign DM&rdquo; to add one.
+                    </p>
+                  )}
+                </div>
+              </div>
+            ) : project.developmentManagerName ? (
               <div className="text-xs space-y-0.5">
                 <p className="font-semibold text-ink">{project.developmentManagerName}</p>
                 {project.developmentManagerContact && (
@@ -332,22 +413,65 @@ export function DevelopmentWorkflowTab({
               </div>
             ) : (
               <p className="text-xs text-ink-muted">
-                No Development Manager assigned yet. Assign a DM firm or match one in the
-                marketplace.
+                No external Development Manager assigned yet. Switch to Owner-Led DM below or
+                assign a DM firm.
               </p>
             )}
           </div>
         </div>
 
+        {/* 3-Way Development Leadership Mode Switcher (Owner control) */}
+        {actorRole === "PROJECT_OWNER" && (
+          <div className="rounded-lg bg-canvas border border-hairline p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted font-semibold">
+                Development Leadership Mode
+              </span>
+              <span className="text-[11px] text-ink-muted">
+                Owner can lead alone, co-manage with a DM, or delegate to an external DM
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {DEVELOPMENT_MANAGEMENT_MODES.map((m) => {
+                const active = currentMode === m.value;
+                return (
+                  <button
+                    key={m.value}
+                    type="button"
+                    disabled={savingDm}
+                    onClick={() => handleQuickModeSwitch(m.value)}
+                    className={`p-2.5 rounded-md border text-left transition-colors ${
+                      active
+                        ? "bg-pine text-white border-pine shadow-xs"
+                        : "bg-surface text-ink border-hairline hover:border-pine/50"
+                    }`}
+                  >
+                    <p className="text-xs font-semibold">{m.label}</p>
+                    <p
+                      className={`mt-0.5 text-[11px] leading-snug ${
+                        active ? "text-white/85" : "text-ink-secondary"
+                      }`}
+                    >
+                      {m.description}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Inline DM Assignment Form */}
-        {editingDm && (
+        {editingDm && currentMode !== "OWNER_LED" && (
           <form
             onSubmit={handleSaveDm}
             className="rounded-lg bg-canvas border border-hairline p-4 grid grid-cols-1 sm:grid-cols-3 gap-3"
           >
             <div>
               <label className="block text-[11px] font-medium text-ink-secondary mb-1">
-                Development Management Firm
+                {currentMode === "CO_DEVELOPMENT"
+                  ? "Co-Development Management Firm"
+                  : "Development Management Firm"}
               </label>
               <input
                 type="text"
@@ -359,7 +483,9 @@ export function DevelopmentWorkflowTab({
             </div>
             <div>
               <label className="block text-[11px] font-medium text-ink-secondary mb-1">
-                Lead Development Manager
+                {currentMode === "CO_DEVELOPMENT"
+                  ? "Lead Co-Development Manager"
+                  : "Lead Development Manager"}
               </label>
               <input
                 type="text"
@@ -389,7 +515,7 @@ export function DevelopmentWorkflowTab({
                   onChange={(e) => setAllowDmUploads(e.target.checked)}
                   className="rounded border-hairline"
                 />
-                Allow Development Manager to upload drawings, permits &amp; draw packages directly
+                Allow {currentMode === "CO_DEVELOPMENT" ? "Co-Development Manager" : "Development Manager"} to upload drawings, permits &amp; draw packages directly
                 to the Vault
               </label>
               <button
@@ -880,7 +1006,14 @@ export function DevelopmentWorkflowTab({
                       )}
                       <span>
                         Logged by {item.uploadedBy} (
-                        {item.uploadedByRole === "DEVELOPMENT_MANAGER" ? "DM" : "Owner"})
+                        {item.uploadedByRole === "DEVELOPMENT_MANAGER"
+                          ? "DM"
+                          : item.uploadedByRole === "OWNER_DM"
+                            ? "Owner · DM"
+                            : item.uploadedByRole === "CO_DM"
+                              ? "Owner · Co-DM"
+                              : "Owner"}
+                        )
                       </span>
                       {item.fileUrl && item.fileName && (
                         <a

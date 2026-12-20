@@ -77,6 +77,9 @@ const createProjectSchema = z.object({
   description: z.string().min(10),
   specialFlags: z.array(z.string()).default([]),
   imageUrl: z.string().optional(),
+  developmentManagementMode: z
+    .enum(["OWNER_LED", "CO_DEVELOPMENT", "EXTERNAL_DM"])
+    .optional(),
   developmentManagerName: z.string().nullable().optional(),
   developmentManagerContact: z.string().nullable().optional(),
   developmentManagerEmail: z.string().nullable().optional(),
@@ -257,6 +260,7 @@ export async function POST(req: Request) {
         sponsorName: data.sponsorName,
         sponsorContact: data.sponsorContact,
         ownerUserId: currentUser?.id ?? null,
+        developmentManagementMode: data.developmentManagementMode ?? "EXTERNAL_DM",
         developmentManagerName: data.developmentManagerName?.trim() || null,
         developmentManagerContact: data.developmentManagerContact?.trim() || null,
         developmentManagerEmail: data.developmentManagerEmail?.trim() || null,

@@ -31,6 +31,7 @@ export interface DevelopmentProjectItem {
   name: string;
   sponsorName: string;
   sponsorContact: string;
+  developmentManagementMode?: string;
   developmentManagerName: string | null;
   developmentManagerContact: string | null;
   developmentManagerEmail: string | null;
@@ -232,13 +233,24 @@ export function DevelopmentManagerWorkflowSection({
                   >
                     {proj.code}
                   </span>
-                  <span
-                    className={`font-mono text-[10px] px-1.5 py-0.5 rounded ${
-                      active ? "bg-white/20 text-white" : "bg-brass-soft text-brass"
-                    }`}
-                  >
-                    {phaseMeta?.shortLabel ?? "Pre-Dev"}
-                  </span>
+                  <div className="flex items-center gap-1">
+                    {proj.developmentManagementMode === "CO_DEVELOPMENT" && (
+                      <span
+                        className={`font-mono text-[9px] uppercase px-1.5 py-0.5 rounded ${
+                          active ? "bg-white/20 text-white" : "bg-pine-soft text-pine"
+                        }`}
+                      >
+                        Co-DM
+                      </span>
+                    )}
+                    <span
+                      className={`font-mono text-[10px] px-1.5 py-0.5 rounded ${
+                        active ? "bg-white/20 text-white" : "bg-brass-soft text-brass"
+                      }`}
+                    >
+                      {phaseMeta?.shortLabel ?? "Pre-Dev"}
+                    </span>
+                  </div>
                 </div>
                 <p className="text-sm font-semibold truncate">{proj.name}</p>
                 <p

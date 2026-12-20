@@ -512,11 +512,21 @@ export function ProjectWorkspaceClient({
           </div>
         );
 
-        const managerBadgeLabel = project.developmentManagerName
-          ? `DM: ${project.developmentManagerContact || project.developmentManagerName}`
-          : project.propertyManagerName
-            ? `PM: ${project.propertyManagerContact || project.propertyManagerName}`
-            : `Owner: ${project.sponsorName}`;
+        const managerBadgeLabel =
+          project.developmentManagementMode === "OWNER_LED"
+            ? `DM: Owner (${project.sponsorName})`
+            : project.developmentManagementMode === "CO_DEVELOPMENT"
+              ? `Co-DM: Owner + ${project.developmentManagerContact || project.developmentManagerName || "DM"}`
+              : project.developmentManagerName
+                ? `DM: ${project.developmentManagerContact || project.developmentManagerName}`
+                : project.propertyManagerName
+                  ? `PM: ${project.propertyManagerContact || project.propertyManagerName}`
+                  : `Owner: ${project.sponsorName}`;
+
+        const showDmIcon =
+          project.developmentManagementMode === "OWNER_LED" ||
+          project.developmentManagementMode === "CO_DEVELOPMENT" ||
+          Boolean(project.developmentManagerName);
 
         return (
           <div
@@ -531,12 +541,12 @@ export function ProjectWorkspaceClient({
                 managementTabs,
                 "grid-cols-2 xl:grid-cols-4",
                 <span className="hidden xl:inline-flex items-center gap-1.5 text-[11px] text-ink-muted shrink-0">
-                  {project.developmentManagerName ? (
+                  {showDmIcon ? (
                     <HardHat className="w-3.5 h-3.5 text-brass" />
                   ) : (
                     <Shield className="w-3.5 h-3.5 text-pine" />
                   )}
-                  <span className="max-w-[180px] truncate">{managerBadgeLabel}</span>
+                  <span className="max-w-[200px] truncate">{managerBadgeLabel}</span>
                 </span>
               )}
             </div>

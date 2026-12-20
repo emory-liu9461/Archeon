@@ -18,6 +18,40 @@ export type DevelopmentItemType =
   | "RFI_CHANGE_ORDER"
   | "HANDOVER_ITEM";
 
+export type DevelopmentManagementMode =
+  | "OWNER_LED"
+  | "CO_DEVELOPMENT"
+  | "EXTERNAL_DM";
+
+export const DEVELOPMENT_MANAGEMENT_MODES: {
+  value: DevelopmentManagementMode;
+  label: string;
+  shortLabel: string;
+  description: string;
+}[] = [
+  {
+    value: "OWNER_LED",
+    label: "Owner as Development Manager",
+    shortLabel: "Owner-Led DM",
+    description:
+      "The Project Owner directly leads all 6 development phases, permits, consultant coordination, and draws without an external DM.",
+  },
+  {
+    value: "CO_DEVELOPMENT",
+    label: "Co-Development Manager (Owner + DM)",
+    shortLabel: "Co-Development",
+    description:
+      "The Project Owner and an external Development Manager jointly coordinate phases, consultant deliverables, tenders, and draws.",
+  },
+  {
+    value: "EXTERNAL_DM",
+    label: "External Development Manager",
+    shortLabel: "External DM",
+    description:
+      "An external Development Manager firm coordinates day-to-day development phases on behalf of the Project Owner.",
+  },
+];
+
 export type DevelopmentItemStatus =
   | "NOT_STARTED"
   | "IN_PROGRESS"
@@ -327,6 +361,7 @@ export const PHASE_STARTER_TEMPLATES: Record<DevelopmentPhaseKey, StarterTemplat
 export function isDevelopmentProject(project: {
   dealType?: string | null;
   propertyCategory?: string | null;
+  developmentManagementMode?: string | null;
   developmentManagerName?: string | null;
 }): boolean {
   return (
@@ -334,6 +369,8 @@ export function isDevelopmentProject(project: {
     project.dealType === "VALUE_ADD_REHAB" ||
     project.propertyCategory === "LAND_FOR_DEVELOPMENT" ||
     project.propertyCategory === "VALUE_ADD_CONVERSION" ||
+    project.developmentManagementMode === "OWNER_LED" ||
+    project.developmentManagementMode === "CO_DEVELOPMENT" ||
     Boolean(project.developmentManagerName)
   );
 }

@@ -262,6 +262,7 @@ export interface SerializedProject {
   propertyManagerName: string | null;
   propertyManagerContact: string | null;
   propertyManagerEmail: string | null;
+  developmentManagementMode?: string;
   developmentManagerName?: string | null;
   developmentManagerContact?: string | null;
   developmentManagerEmail?: string | null;

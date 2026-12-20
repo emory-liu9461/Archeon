@@ -383,10 +383,16 @@ export default async function HomePage() {
                       <span className="px-2 py-0.5 rounded bg-surface text-ink-secondary border border-hairline">
                         {dealTypeMap[project.dealType] ?? project.dealType}
                       </span>
-                      {project.developmentManagerName && (
+                      {(project.developmentManagementMode === "OWNER_LED" ||
+                        project.developmentManagementMode === "CO_DEVELOPMENT" ||
+                        project.developmentManagerName) && (
                         <span className="inline-flex items-center gap-1 text-[11px] text-brass font-medium">
                           <HardHat className="w-3 h-3" />
-                          DM: {project.developmentManagerContact || project.developmentManagerName}
+                          {project.developmentManagementMode === "OWNER_LED"
+                            ? "DM: Owner-Led"
+                            : project.developmentManagementMode === "CO_DEVELOPMENT"
+                              ? `Co-DM: Owner + ${project.developmentManagerContact || project.developmentManagerName || "DM"}`
+                              : `DM: ${project.developmentManagerContact || project.developmentManagerName}`}
                         </span>
                       )}
                       {project.propertyManagerName && (
