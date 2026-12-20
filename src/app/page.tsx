@@ -145,22 +145,16 @@ export default async function HomePage() {
   const assetClassMap = Object.fromEntries(ASSET_CLASSES.map((a) => [a.value, a.label]));
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-10">
-      {/* Editorial Hero Header — Primary: Property Owner Portfolio Management Portal */}
-      <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-hairline">
-        <div className="max-w-2xl space-y-3">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+      {/* Compact Portfolio Header — stats & properties lead the page */}
+      <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
           <p className="text-xs font-mono uppercase tracking-[0.16em] text-pine font-medium">
-            Canadian CRE · Owner Portfolio Management & Connected Specialist Network
+            Owner Portfolio
           </p>
-          <h1 className="font-editorial text-4xl sm:text-5xl text-ink leading-[1.06]">
-            Manage your commercial portfolio — with every specialist connected.
+          <h1 className="text-2xl sm:text-3xl font-semibold text-ink tracking-tight">
+            Portfolio Overview
           </h1>
-          <p className="text-[15px] text-ink-secondary leading-relaxed">
-            Centralize properties, leases, operating bills, and file permissions in one owner portal.
-            Authorize your Property Manager to upload on your behalf, and let lenders, planners,
-            architects, appraisers, environmental engineers, and quantity surveyors exchange
-            deliverables automatically under your privacy rules.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -278,10 +272,7 @@ export default async function HomePage() {
       <section className="space-y-5">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <h2 className="text-lg font-semibold text-ink">Owner Portfolio & Active Properties</h2>
-            <p className="text-sm text-ink-secondary">
-              Open any property to manage leases & bills, control party privacy and file permissions, or coordinate your connected deal team.
-            </p>
+            <h2 className="text-lg font-semibold text-ink">Properties &amp; Projects ({projects.length})</h2>
           </div>
           <div className="hidden sm:flex items-center gap-4 shrink-0">
             <Link
@@ -487,8 +478,21 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {/* How Archeon Works — platform explanation (kept below the portfolio) */}
+      <section aria-label="How Archeon works" className="pt-8 border-t border-hairline space-y-1.5">
+        <p className="text-xs font-mono uppercase tracking-[0.16em] text-pine font-medium">
+          How Archeon Works · Canadian CRE Owner Portfolio &amp; Connected Specialist Network
+        </p>
+        <p className="text-sm text-ink-secondary leading-relaxed max-w-3xl">
+          Centralize properties, leases, operating bills, and file permissions in one owner portal.
+          Authorize your Property Manager to upload on your behalf, and let lenders, planners,
+          architects, appraisers, environmental engineers, and quantity surveyors exchange
+          deliverables automatically under your privacy rules.
+        </p>
+      </section>
+
       {/* Three-Role Architecture Strip: Owner Portfolio + Property Manager + Connected Specialists */}
-      <section aria-label="Platform roles" className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <section aria-label="Platform roles" className="grid grid-cols-1 md:grid-cols-3 gap-4 -mt-4">
         <div className="arch-card rounded-xl p-5 flex flex-col justify-between gap-4">
           <div className="space-y-1.5">
             <span className="font-mono text-[11px] uppercase tracking-wider text-pine font-medium">
