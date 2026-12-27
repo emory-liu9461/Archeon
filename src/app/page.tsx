@@ -452,36 +452,38 @@ export default async function HomePage() {
                   </div>
 
                   {/* Quick jump footer */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-hairline">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-hairline">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                       {(project.dealType === "GROUND_UP_DEVELOPMENT" ||
                         project.dealType === "VALUE_ADD_REHAB" ||
+                        project.developmentManagementMode === "OWNER_LED" ||
+                        project.developmentManagementMode === "CO_DEVELOPMENT" ||
                         project.developmentManagerName) && (
                         <Link
                           href={`/projects/${project.id}?tab=development`}
-                          className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-md bg-brass-soft text-brass border border-[#e4d3b3] hover:opacity-90 transition-opacity"
+                          className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-md bg-brass-soft text-brass border border-[#e4d3b3] hover:opacity-90 transition-opacity whitespace-nowrap"
                         >
-                          <HardHat className="w-3.5 h-3.5" />
+                          <HardHat className="w-3 h-3 shrink-0" />
                           Dev Workflow
                         </Link>
                       )}
                       <Link
                         href={`/projects/${project.id}?tab=interparty`}
-                        className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-md bg-subtle text-ink hover:bg-muted transition-colors"
+                        className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-md bg-subtle text-ink hover:bg-muted transition-colors whitespace-nowrap"
                       >
-                        <Shield className="w-3.5 h-3.5 text-pine" />
-                        Privacy & Routing
+                        <Shield className="w-3 h-3 text-pine shrink-0" />
+                        Privacy &amp; Routing
                       </Link>
                       <Link
                         href={`/projects/${project.id}?tab=matching`}
-                        className="text-xs font-medium px-2.5 py-1.5 rounded-md bg-canvas border border-hairline text-ink-secondary hover:text-ink transition-colors"
+                        className="text-[11px] font-medium px-2 py-1 rounded-md bg-canvas border border-hairline text-ink-secondary hover:text-ink transition-colors whitespace-nowrap"
                       >
                         Match Parties
                       </Link>
                       {openBidsCount > 0 && (
                         <Link
                           href={`/projects/${project.id}?tab=bids`}
-                          className="text-xs font-medium px-2.5 py-1.5 rounded-md bg-brass-soft text-brass border border-[#e4d3b3]"
+                          className="text-[11px] font-medium px-2 py-1 rounded-md bg-brass-soft text-brass border border-[#e4d3b3] whitespace-nowrap"
                         >
                           Bids ({openBidsCount})
                         </Link>
@@ -489,7 +491,7 @@ export default async function HomePage() {
                     </div>
                     <Link
                       href={`/projects/${project.id}`}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-pine hover:text-pine-hover"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-pine hover:text-pine-hover shrink-0 whitespace-nowrap"
                     >
                       Open Portfolio Vault
                       <ArrowRight className="w-3.5 h-3.5" />
