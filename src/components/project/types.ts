@@ -129,6 +129,10 @@ export interface SerializedProjectDocument {
   versionNumber?: number;
   latestChangeNote?: string | null;
   expiresAt?: string | null;
+  storageProvider?: string;
+  externalFileId?: string | null;
+  externalWebUrl?: string | null;
+  externalFolderPath?: string | null;
   versions?: SerializedDocumentVersion[];
   approvals?: SerializedDocumentApproval[];
   createdAt: string;
@@ -346,6 +350,24 @@ export interface SerializedProject {
   capexProjects?: SerializedCapexProject[];
   documentApprovals?: SerializedDocumentApproval[];
   lifecycleSteps?: SerializedProjectLifecycleStep[];
+  cloudConnections?: SerializedCloudStorageConnection[];
+}
+
+export interface SerializedCloudStorageConnection {
+  id: string;
+  projectId: string;
+  provider: string;
+  accountEmail: string;
+  folderId: string;
+  folderName: string;
+  folderPath: string;
+  storageMode: string;
+  status: string;
+  autoReadStats: boolean;
+  syncedFileCount: number;
+  lastSyncedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface SerializedProjectLifecycleStep {

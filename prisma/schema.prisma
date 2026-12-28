@@ -146,6 +146,7 @@ model Project {
   documentApprovals          DocumentApproval[]
   lifecycleSteps             ProjectLifecycleStep[]
   introductionFees           IntroductionFee[]
+  cloudConnections           CloudStorageConnection[]
 }
 
 model ServiceRequirement {
@@ -310,6 +311,10 @@ model ProjectDocument {
   versionNumber          Int                @default(1)
   latestChangeNote       String?
   expiresAt              DateTime?
+  storageProvider        String             @default("ARCHEON_VAULT") // ARCHEON_VAULT | GOOGLE_DRIVE | ONEDRIVE
+  externalFileId         String?
+  externalWebUrl         String?
+  externalFolderPath     String?
   createdAt              DateTime           @default(now())
   updatedAt              DateTime           @updatedAt
 
@@ -771,4 +776,27 @@ model ProviderFeeAgreement {
   signedAt                  DateTime @default(now())
 
   @@index([signedAt])
+}
+
+/// Zero-Copy external cloud drive folder connection (Google Drive / OneDrive / SharePoint)
+/// Files remain in the Owner's drive; Archeon stores only metadata pointers and extracted stats.
+model CloudStorageConnection {
+  id              String    @id @default(cuid())
+  projectId       String
+  project         Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  provider        String    // GOOGLE_DRIVE | ONEDRIVE
+  accountEmail    String
+  folderId        String
+  folderName      String
+  folderPath      String
+  storageMode     String    @default("ZERO_COPY") // ZERO_COPY
+  status          String    @default("CONNECTED") // CONNECTED | DISCONNECTED
+  autoReadStats   Boolean   @default(true)
+  syncedFileCount Int       @default(0)
+  lastSyncedAt    DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([projectId, provider])
+  @@index([projectId])
 }

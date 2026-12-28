@@ -90,6 +90,9 @@ export default async function ProjectDetailPage({
       lifecycleSteps: {
         orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }],
       },
+      cloudConnections: {
+        orderBy: { createdAt: "desc" },
+      },
     },
   });
 

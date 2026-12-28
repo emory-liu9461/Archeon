@@ -90,6 +90,9 @@ export async function GET(
         lifecycleSteps: {
           orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }],
         },
+        cloudConnections: {
+          orderBy: { createdAt: "desc" },
+        },
       },
     });
 

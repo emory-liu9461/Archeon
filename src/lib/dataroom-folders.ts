@@ -153,6 +153,9 @@ export interface DataRoomFileItem {
   uploadedBy: string;
   updatedAt: string;
   allowDownload: boolean;
+  storageProvider?: string;
+  externalWebUrl?: string | null;
+  externalFolderPath?: string | null;
   /** Prior versions for DOCUMENT items */
   versions: {
     id: string;
@@ -180,6 +183,9 @@ export interface DataRoomInputDoc {
   allowDownload: boolean;
   versionNumber?: number;
   latestChangeNote?: string | null;
+  storageProvider?: string;
+  externalWebUrl?: string | null;
+  externalFolderPath?: string | null;
   updatedAt: string | Date;
   versions?: {
     id: string;
@@ -299,6 +305,9 @@ export function buildDataRoomItems(input: {
       uploadedBy: doc.uploadedBy || sourceLabel,
       updatedAt: toIso(doc.updatedAt),
       allowDownload: doc.allowDownload !== false,
+      storageProvider: doc.storageProvider ?? "ARCHEON_VAULT",
+      externalWebUrl: doc.externalWebUrl ?? null,
+      externalFolderPath: doc.externalFolderPath ?? null,
       versions,
     });
   }

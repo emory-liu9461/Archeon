@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
+  Cloud,
   Copy,
   Download,
   ExternalLink,
@@ -34,6 +35,7 @@ import {
   type DataRoomFileItem,
   type DataRoomFolderId,
 } from "@/lib/dataroom-folders";
+import { CloudDriveConnectorBar } from "./CloudDriveConnectorBar";
 import type { SerializedProject } from "./types";
 
 interface DataRoomExplorerTabProps {
@@ -431,6 +433,9 @@ export function DataRoomExplorerTab({
           </label>
         </div>
       </section>
+
+      {/* Zero-Copy Google Drive & OneDrive / SharePoint Connector */}
+      <CloudDriveConnectorBar project={project} onRefresh={onRefresh} />
 
       {exportError && (
         <div className="p-3 rounded-lg bg-[#fbeae7] border border-[#e6b9b1] text-xs text-[#a63a2b] font-medium">
@@ -1072,6 +1077,18 @@ export function DataRoomExplorerTab({
                           <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-subtle text-ink-secondary">
                             {item.categoryLabel}
                           </span>
+                          {(item.storageProvider === "GOOGLE_DRIVE" ||
+                            item.storageProvider === "ONEDRIVE") && (
+                            <span
+                              title="Zero-Copy link: file stays in your cloud drive and is never downloaded to Archeon storage"
+                              className="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-pine-soft/70 border border-pine/20 text-pine font-medium"
+                            >
+                              <Cloud className="w-2.5 h-2.5" />
+                              {item.storageProvider === "GOOGLE_DRIVE"
+                                ? "Google Drive · Zero-Copy"
+                                : "OneDrive · Zero-Copy"}
+                            </span>
+                          )}
                         </div>
 
                         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-ink-muted">
@@ -1104,6 +1121,15 @@ export function DataRoomExplorerTab({
                                 {item.latestChangeNote}
                               </p>
                             )}
+                            {item.externalFolderPath && (
+                              <p className="text-[10px] font-mono text-pine">
+                                Hosted in{" "}
+                                {item.storageProvider === "GOOGLE_DRIVE"
+                                  ? "Google Drive"
+                                  : "OneDrive / SharePoint"}{" "}
+                                (Zero-Copy): {item.externalFolderPath}
+                              </p>
+                            )}
                             <p className="text-[10px] font-mono text-ink-muted">
                               Export path: {project.code}_DataRoom/{item.folderId}/
                               {item.exportFileName}
@@ -1123,6 +1149,23 @@ export function DataRoomExplorerTab({
                           >
                             <Download className="w-3 h-3" />
                             File
+                          </a>
+                        ) : item.externalWebUrl ? (
+                          <a
+                            href={item.externalWebUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            title={`Open original file in ${
+                              item.storageProvider === "GOOGLE_DRIVE"
+                                ? "Google Drive"
+                                : "OneDrive / SharePoint"
+                            } (Zero-Copy)`}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium bg-surface border border-pine/30 text-pine hover:border-pine"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            {item.storageProvider === "GOOGLE_DRIVE"
+                              ? "Drive"
+                              : "OneDrive"}
                           </a>
                         ) : (
                           <span
