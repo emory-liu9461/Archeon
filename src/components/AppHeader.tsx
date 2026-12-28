@@ -6,6 +6,7 @@ import {
   Building2,
   Briefcase,
   Compass,
+  CreditCard,
   LogIn,
   LogOut,
   Plus,
@@ -41,6 +42,12 @@ const NAV_ITEMS = [
     label: "Provider Portal",
     icon: Briefcase,
     match: (p: string) => p.startsWith("/provider"),
+  },
+  {
+    href: "/billing",
+    label: "Billing",
+    icon: CreditCard,
+    match: (p: string) => p.startsWith("/billing"),
   },
 ];
 

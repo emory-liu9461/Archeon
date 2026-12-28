@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { computeIntroductionFee, generateInvoiceNumber } from "@/lib/monetization";
 
 const rfpSchema = z.object({
   requirementId: z.string().min(1),
@@ -28,6 +29,7 @@ export async function POST(req: Request) {
     }
 
     const created = [];
+    const createdIntroFees = [];
     for (const providerId of providerIds) {
       const inv = await prisma.rfpInvitation.upsert({
         where: {
@@ -50,6 +52,38 @@ export async function POST(req: Request) {
         include: { provider: true },
       });
       created.push(inv);
+
+      // Record test-mode Platform Introduction Fee on Owner <-> Provider connection
+      const existingFee = await prisma.introductionFee.findFirst({
+        where: {
+          projectId: requirement.projectId,
+          providerId,
+          triggerType: "INVITATION_CONNECTION",
+        },
+      });
+      if (!existingFee) {
+        const computed = computeIntroductionFee({
+          serviceCategory: requirement.category,
+          triggerType: "INVITATION_CONNECTION",
+        });
+        const fee = await prisma.introductionFee.create({
+          data: {
+            projectId: requirement.projectId,
+            requirementId: requirement.id,
+            providerId,
+            ownerUserId: requirement.project.ownerUserId,
+            triggerType: "INVITATION_CONNECTION",
+            serviceCategory: requirement.category,
+            payerRole: computed.payerRole,
+            feeAmountCad: computed.feeAmountCad,
+            feeBasis: computed.feeBasis,
+            status: "INVOICED",
+            invoiceNumber: generateInvoiceNumber("INT"),
+            notes: `Auto-generated on RFP introduction for ${requirement.title}.`,
+          },
+        });
+        createdIntroFees.push(fee);
+      }
     }
 
     if (requirement.status === "OPEN") {
@@ -64,11 +98,14 @@ export async function POST(req: Request) {
         projectId: requirement.projectId,
         authorName: requirement.project.sponsorContact,
         authorRole: "SYSTEM",
-        content: `Dispatched RFP for ${requirement.title} to ${created.map((c) => c.provider.name).join(", ")}.`,
+        content: `Dispatched RFP for ${requirement.title} to ${created.map((c) => c.provider.name).join(", ")}${createdIntroFees.length > 0 ? ` (${createdIntroFees.length} test intro fee invoice${createdIntroFees.length === 1 ? "" : "s"} logged)` : ""}.`,
       },
     });
 
-    return NextResponse.json({ invitations: created }, { status: 201 });
+    return NextResponse.json(
+      { invitations: created, introductionFees: createdIntroFees },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("POST /api/rfps error:", error);
     return NextResponse.json({ error: "Failed to dispatch RFPs" }, { status: 500 });

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { extractStatsFromTermSheet } from "@/lib/stats-extraction";
 import { proposeStatisticsUpdate } from "@/lib/stats-proposals-server";
 import { getDefaultMilestonesForCategory } from "@/lib/service-blueprint";
+import { computeIntroductionFee, generateInvoiceNumber } from "@/lib/monetization";
 import type { ServiceCategory } from "@/lib/constants";
 
 const updateBidSchema = z.object({
@@ -98,6 +99,37 @@ export async function PATCH(
         awardedBidId: id,
       },
     });
+
+    // 2b. Record test-mode Engagement Success / Award Connection Fee
+    const existingAwardFee = await prisma.introductionFee.findFirst({
+      where: {
+        projectId: project.id,
+        providerId: bid.providerId,
+        triggerType: "BID_AWARD",
+      },
+    });
+    if (!existingAwardFee) {
+      const computed = computeIntroductionFee({
+        serviceCategory: requirement.category,
+        triggerType: "BID_AWARD",
+      });
+      await prisma.introductionFee.create({
+        data: {
+          projectId: project.id,
+          requirementId: requirement.id,
+          providerId: bid.providerId,
+          ownerUserId: project.ownerUserId,
+          triggerType: "BID_AWARD",
+          serviceCategory: requirement.category,
+          payerRole: computed.payerRole,
+          feeAmountCad: computed.feeAmountCad,
+          feeBasis: computed.feeBasis,
+          status: "INVOICED",
+          invoiceNumber: generateInvoiceNumber("INT"),
+          notes: `Auto-generated when ${bid.provider.name} was awarded ${requirement.title}.`,
+        },
+      });
+    }
 
     // 3. Seed default due diligence / closing milestones for this discipline if none exist yet
     const existingMilestones = await prisma.milestone.count({

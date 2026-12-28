@@ -16,14 +16,21 @@ model User {
   role             String    // PROJECT_OWNER | PROPERTY_MANAGER | SERVICE_PROVIDER
   organizationName String
   province         String    @default("ON")
-  providerId       String?   @unique
-  provider         Provider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  providerId           String?   @unique
+  provider             Provider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  subscriptionTier     String    @default("PRO") // STARTER | PRO | INSTITUTIONAL
+  subscriptionStatus   String    @default("ACTIVE") // ACTIVE | TRIALING | PAST_DUE | CANCELED
+  billingCycle         String    @default("MONTHLY") // MONTHLY | ANNUAL
+  subscriptionRenewsAt DateTime?
+  storageQuotaGb       Int       @default(50)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
-  projects            Project[] @relation("ProjectOwner")
-  managedProjects     Project[] @relation("ProjectPropertyManager")
-  developmentProjects Project[] @relation("ProjectDevelopmentManager")
+  projects             Project[]             @relation("ProjectOwner")
+  managedProjects      Project[]             @relation("ProjectPropertyManager")
+  developmentProjects  Project[]             @relation("ProjectDevelopmentManager")
+  subscriptionInvoices SubscriptionInvoice[]
+  introductionFees     IntroductionFee[]
 }
 
 model Project {
@@ -138,6 +145,7 @@ model Project {
   capexProjects              CapexProject[]
   documentApprovals          DocumentApproval[]
   lifecycleSteps             ProjectLifecycleStep[]
+  introductionFees           IntroductionFee[]
 }
 
 model ServiceRequirement {
@@ -201,6 +209,7 @@ model Provider {
   bids                  Bid[]
   user                  User?
   accessRequests        ProjectAccessRequest[]
+  introductionFees      IntroductionFee[]
 }
 
 model RfpInvitation {
@@ -696,4 +705,48 @@ model ProjectLifecycleStep {
   updatedAt   DateTime  @updatedAt
 
   @@index([projectId, stage])
+}
+
+/// Owner monthly/annual subscription invoice (Test Billing Mode)
+model SubscriptionInvoice {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoiceNumber String   @unique
+  planTier      String   // STARTER | PRO | INSTITUTIONAL
+  billingCycle  String   // MONTHLY | ANNUAL
+  amountCad     Float
+  taxCad        Float
+  totalCad      Float
+  status        String   @default("PAID") // PAID | OPEN | VOID
+  periodLabel   String
+  createdAt     DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/// Platform introduction / connection fee when an Owner connects with a Service Provider (Test Billing Mode)
+model IntroductionFee {
+  id              String    @id @default(cuid())
+  projectId       String
+  project         Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  requirementId   String?
+  providerId      String
+  provider        Provider  @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  ownerUserId     String?
+  ownerUser       User?     @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
+  triggerType     String    // INVITATION_CONNECTION | BID_AWARD | INFO_UNLOCK
+  serviceCategory String
+  payerRole       String    @default("SERVICE_PROVIDER") // SERVICE_PROVIDER | PROJECT_OWNER | SPLIT
+  feeAmountCad    Float
+  feeBasis        String
+  status          String    @default("INVOICED") // PENDING | INVOICED | PAID | WAIVED
+  invoiceNumber   String    @unique
+  paidAt          DateTime?
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([projectId, providerId])
+  @@index([status])
 }

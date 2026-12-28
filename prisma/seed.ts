@@ -4724,8 +4724,76 @@ async function main() {
     ],
   });
 
+  // 12. TEST MONETIZATION DATA (Owner Monthly Subscription Invoice + Service Provider Introduction Fees)
+  await prisma.subscriptionInvoice.create({
+    data: {
+      userId: ownerUser.id,
+      invoiceNumber: "ARC-SUB-2026-1001",
+      planTier: "PRO",
+      billingCycle: "MONTHLY",
+      amountCad: 149,
+      taxCad: 19.37,
+      totalCad: 168.37,
+      status: "PAID",
+      periodLabel: "Dec 2026 (Monthly · Test)",
+      createdAt: daysFromNow(-12),
+    },
+  });
+
+  const meridianLender = providers["meridian-commercial-debt"];
+  const vanguardLaw = providers["vanguard-real-estate-law"];
+  const keystoneDm = providers["vanguard-development-pm"];
+
+  const sampleIntroFees = [
+    meridianLender && {
+      projectId: p1.id,
+      providerId: meridianLender.id,
+      ownerUserId: ownerUser.id,
+      triggerType: "BID_AWARD",
+      serviceCategory: "LENDER",
+      payerRole: "SERVICE_PROVIDER",
+      feeAmountCad: 950,
+      feeBasis: "Capital / GC Award Connection Fee (Test)",
+      status: "PAID",
+      invoiceNumber: "ARC-INT-2026-2001",
+      paidAt: daysFromNow(-9),
+      notes: "Settled test connection fee on CMHC / Senior Debt award.",
+    },
+    vanguardLaw && {
+      projectId: p1.id,
+      providerId: vanguardLaw.id,
+      ownerUserId: ownerUser.id,
+      triggerType: "INVITATION_CONNECTION",
+      serviceCategory: "LEGAL_COUNSEL",
+      payerRole: "SERVICE_PROVIDER",
+      feeAmountCad: 145,
+      feeBasis: "Specialist Qualified Introduction Fee (Test)",
+      status: "PAID",
+      invoiceNumber: "ARC-INT-2026-2002",
+      paidAt: daysFromNow(-14),
+      notes: "Settled test introduction fee for Legal Counsel RFP connection.",
+    },
+    keystoneDm && {
+      projectId: p3.id,
+      providerId: keystoneDm.id,
+      ownerUserId: ownerUser.id,
+      triggerType: "INVITATION_CONNECTION",
+      serviceCategory: "PROJECT_MANAGER",
+      payerRole: "SERVICE_PROVIDER",
+      feeAmountCad: 145,
+      feeBasis: "Specialist Qualified Introduction Fee (Test)",
+      status: "INVOICED",
+      invoiceNumber: "ARC-INT-2026-2003",
+      notes: "Open test introduction invoice for Development Manager connection.",
+    },
+  ].filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+  if (sampleIntroFees.length > 0) {
+    await prisma.introductionFee.createMany({ data: sampleIntroFees });
+  }
+
   console.log(
-    "Seeded 66 Canadian CRE providers across 26 disciplines, 4 portfolio assets, 4 reusable guarantor profiles, 28 Information Exchange docs, 8 leases/bills, 7 development workflow items, 8 Pre-Close/Post-Close lifecycle steps, full workflow suite, and 5 demo accounts."
+    "Seeded 66 Canadian CRE providers across 26 disciplines, 4 portfolio assets, 4 reusable guarantor profiles, 28 Information Exchange docs, 8 leases/bills, 7 development workflow items, 8 Pre-Close/Post-Close lifecycle steps, full workflow suite, test billing & intro fees, and 5 demo accounts."
   );
 }
 
