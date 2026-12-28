@@ -3,16 +3,30 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Briefcase, Building2, HardHat, KeyRound, Lock } from "lucide-react";
+import { ArrowRight, Briefcase, Building2, HardHat, KeyRound, Lock, Users } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 
 const DEMO_ACCOUNTS = [
   {
-    label: "Property Owner",
+    label: "Company Admin · Property Owner",
     name: "Elena Vance — Northbridge Capital Partners",
     email: "elena@northbridge.ca",
     role: "PROJECT_OWNER",
     icon: Building2,
+  },
+  {
+    label: "Company Employee · Development Coordinator",
+    name: "David Chen — Northbridge Capital Partners",
+    email: "david.chen@northbridge.ca",
+    role: "PROJECT_OWNER",
+    icon: Users,
+  },
+  {
+    label: "Company Employee · Acquisitions Analyst",
+    name: "Sophie Martin, CFA — Northbridge Capital Partners",
+    email: "sophie.martin@northbridge.ca",
+    role: "PROJECT_OWNER",
+    icon: Users,
   },
   {
     label: "Service Provider · Development Manager",

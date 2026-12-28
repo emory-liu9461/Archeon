@@ -232,6 +232,14 @@ export default async function HomePage() {
             Add Property / Project
           </Link>
           <Link
+            href="/company"
+            id="hero-owner-company-btn"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium bg-surface text-ink border border-hairline hover:border-pine hover:text-pine transition-colors"
+          >
+            <Users className="w-4 h-4 text-pine" />
+            Company &amp; Team
+          </Link>
+          <Link
             href="/billing"
             id="hero-owner-billing-btn"
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium bg-surface text-ink border border-hairline hover:border-pine hover:text-pine transition-colors"

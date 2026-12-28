@@ -84,6 +84,19 @@ export async function clearSessionCookie() {
   });
 }
 
+import type { CompanyPermissions, CompanyRole } from "./company-permissions";
+import { extractPermissions } from "./company-permissions";
+
+export interface SafeUserCompany {
+  id: string;
+  name: string;
+  companyType: string;
+  companyRole: CompanyRole;
+  department: string | null;
+  status: string;
+  permissions: CompanyPermissions;
+}
+
 export interface SafeUser {
   id: string;
   email: string;
@@ -95,6 +108,7 @@ export interface SafeUser {
   providerId: string | null;
   providerName?: string | null;
   providerCategory?: string | null;
+  company?: SafeUserCompany | null;
 }
 
 export function isPropertyManagerProvider(user: SafeUser | null | undefined): boolean {
@@ -124,9 +138,23 @@ export async function getCurrentUser(): Promise<SafeUser | null> {
         provider: {
           select: { id: true, name: true, category: true },
         },
+        companyMemberships: {
+          include: {
+            company: {
+              select: { id: true, name: true, companyType: true },
+            },
+          },
+          orderBy: { createdAt: "asc" },
+          take: 1,
+        },
       },
     });
     if (!user) return null;
+
+    const membership = user.companyMemberships[0];
+    if (membership && membership.status === "SUSPENDED") {
+      return null;
+    }
 
     return {
       id: user.id,
@@ -139,6 +167,17 @@ export async function getCurrentUser(): Promise<SafeUser | null> {
       providerId: user.providerId,
       providerName: user.provider?.name ?? null,
       providerCategory: user.provider?.category ?? null,
+      company: membership
+        ? {
+            id: membership.company.id,
+            name: membership.company.name,
+            companyType: membership.company.companyType,
+            companyRole: membership.companyRole as CompanyRole,
+            department: membership.department,
+            status: membership.status,
+            permissions: extractPermissions(membership),
+          }
+        : null,
     };
   } catch {
     return null;

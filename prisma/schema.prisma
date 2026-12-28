@@ -31,6 +31,46 @@ model User {
   developmentProjects  Project[]             @relation("ProjectDevelopmentManager")
   subscriptionInvoices SubscriptionInvoice[]
   introductionFees     IntroductionFee[]
+  companyMemberships   CompanyMembership[]
+}
+
+model Company {
+  id           String   @id @default(cuid())
+  name         String
+  companyType  String   @default("OWNER_FIRM") // OWNER_FIRM | SERVICE_PROVIDER_FIRM
+  province     String   @default("ON")
+  billingEmail String?
+  providerId   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  members CompanyMembership[]
+}
+
+model CompanyMembership {
+  id         String  @id @default(cuid())
+  companyId  String
+  company    Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyRole String  @default("ANALYST") // COMPANY_ADMIN | MANAGER | PROJECT_COORDINATOR | ANALYST | VIEWER
+  department  String?
+  status      String  @default("ACTIVE") // ACTIVE | SUSPENDED
+
+  // Granular Employee Permissions
+  canManageCompany     Boolean @default(false)
+  canManageBilling     Boolean @default(false)
+  canCreateProjects    Boolean @default(false)
+  canEditProjects      Boolean @default(false)
+  canManageDataRoom    Boolean @default(false)
+  canViewFinancials    Boolean @default(true)
+  canManageConsultants Boolean @default(false)
+  canApproveSignOffs   Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([companyId, userId])
 }
 
 model Project {

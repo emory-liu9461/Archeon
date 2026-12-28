@@ -28,6 +28,7 @@ const NAV_ITEMS = [
       p === "/" ||
       p.startsWith("/guarantors") ||
       p.startsWith("/billing") ||
+      p.startsWith("/company") ||
       (p.startsWith("/projects") && p !== "/projects/new"),
   },
   {
@@ -196,6 +197,25 @@ export function AppHeader() {
                   </div>
 
                   <div className="py-1">
+                    <Link
+                      href="/company"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className={`flex items-center gap-2.5 px-3.5 py-2 text-xs transition-colors ${
+                        pathname.startsWith("/company")
+                          ? "bg-pine-soft/70 text-pine font-semibold"
+                          : "text-ink hover:bg-canvas"
+                      }`}
+                    >
+                      <Users className="w-4 h-4 text-pine shrink-0" />
+                      <div className="min-w-0">
+                        <p className="font-medium leading-tight">Company &amp; Employees</p>
+                        <p className="text-[10px] text-ink-muted">
+                          Team logins &amp; employee permissions
+                        </p>
+                      </div>
+                    </Link>
+
                     <Link
                       href="/billing"
                       role="menuitem"
