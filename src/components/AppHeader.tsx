@@ -1,15 +1,19 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Building2,
   Briefcase,
+  ChevronDown,
   Compass,
   CreditCard,
   LogIn,
   LogOut,
   Plus,
+  Settings,
+  Shield,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -23,6 +27,7 @@ const NAV_ITEMS = [
     match: (p: string) =>
       p === "/" ||
       p.startsWith("/guarantors") ||
+      p.startsWith("/billing") ||
       (p.startsWith("/projects") && p !== "/projects/new"),
   },
   {
@@ -43,17 +48,44 @@ const NAV_ITEMS = [
     icon: Briefcase,
     match: (p: string) => p.startsWith("/provider"),
   },
-  {
-    href: "/billing",
-    label: "Billing",
-    icon: CreditCard,
-    match: (p: string) => p.startsWith("/billing"),
-  },
 ];
 
 export function AppHeader() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function handleOutsideClick(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setMenuOpen(false);
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [menuOpen]);
+
+  const roleLabel =
+    user?.role === "SERVICE_PROVIDER"
+      ? user.providerCategory === "PROPERTY_MANAGER"
+        ? "Property Manager"
+        : user.providerCategory === "PROJECT_MANAGER"
+          ? "Development Manager"
+          : "Service Provider"
+      : "Project Owner";
 
   return (
     <header className="sticky top-0 z-40 border-b border-hairline bg-[#f7f5f0]/92 backdrop-blur-md">
@@ -115,15 +147,16 @@ export function AppHeader() {
           )}
 
           {user ? (
-            <div className="flex items-center gap-2 pl-2 border-l border-hairline">
-              <Link
-                href={
-                  user.role === "SERVICE_PROVIDER" && user.providerId
-                    ? `/provider?id=${user.providerId}`
-                    : "/"
-                }
+            <div ref={menuRef} className="relative flex items-center gap-2 pl-2 border-l border-hairline">
+              <button
+                type="button"
                 id="nav-user-pill"
-                className="flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-surface border border-hairline hover:border-border-strong transition-colors"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((prev) => !prev)}
+                className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-surface border transition-colors ${
+                  menuOpen ? "border-pine shadow-xs" : "border-hairline hover:border-border-strong"
+                }`}
               >
                 <span
                   className={`w-2 h-2 rounded-full shrink-0 ${
@@ -135,27 +168,105 @@ export function AppHeader() {
                     {user.name}
                   </p>
                   <p className="text-[10px] text-ink-muted max-w-[140px] truncate">
-                    {user.role === "SERVICE_PROVIDER"
-                      ? user.providerCategory === "PROPERTY_MANAGER"
-                        ? "Property Manager"
-                        : user.providerCategory === "PROJECT_MANAGER"
-                          ? "Development Manager"
-                          : "Provider"
-                      : "Owner"}{" "}
-                    · {user.organizationName}
+                    {roleLabel} · {user.organizationName}
                   </p>
                 </div>
-              </Link>
-              <button
-                type="button"
-                id="nav-logout-btn"
-                onClick={logout}
-                title="Log out"
-                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-md text-xs font-medium text-ink-secondary hover:text-ink hover:bg-subtle transition-colors"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">Log Out</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-ink-muted transition-transform ${
+                    menuOpen ? "rotate-180 text-pine" : ""
+                  }`}
+                />
               </button>
+
+              {menuOpen && (
+                <div
+                  role="menu"
+                  aria-label="User settings"
+                  className="absolute right-0 top-full mt-2 w-64 rounded-xl bg-surface border border-hairline shadow-lg py-1.5 z-50"
+                >
+                  <div className="px-3.5 py-2.5 border-b border-hairline">
+                    <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-pine font-semibold">
+                      <Settings className="w-3 h-3" />
+                      User Settings
+                    </div>
+                    <p className="text-xs font-semibold text-ink mt-1 truncate">{user.name}</p>
+                    <p className="text-[11px] text-ink-muted truncate">
+                      {roleLabel} · {user.organizationName}
+                    </p>
+                  </div>
+
+                  <div className="py-1">
+                    <Link
+                      href="/billing"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className={`flex items-center gap-2.5 px-3.5 py-2 text-xs transition-colors ${
+                        pathname.startsWith("/billing")
+                          ? "bg-pine-soft/70 text-pine font-semibold"
+                          : "text-ink hover:bg-canvas"
+                      }`}
+                    >
+                      <CreditCard className="w-4 h-4 text-pine shrink-0" />
+                      <div className="min-w-0">
+                        <p className="font-medium leading-tight">Billing &amp; Subscription</p>
+                        <p className="text-[10px] text-ink-muted">
+                          Owner plans, intro fees &amp; agreements
+                        </p>
+                      </div>
+                    </Link>
+
+                    <Link
+                      href={
+                        user.role === "SERVICE_PROVIDER" && user.providerId
+                          ? `/provider?id=${user.providerId}`
+                          : "/"
+                      }
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-3.5 py-2 text-xs text-ink hover:bg-canvas transition-colors"
+                    >
+                      {user.role === "SERVICE_PROVIDER" ? (
+                        <Briefcase className="w-4 h-4 text-brass shrink-0" />
+                      ) : (
+                        <Building2 className="w-4 h-4 text-pine shrink-0" />
+                      )}
+                      <span className="font-medium">
+                        {user.role === "SERVICE_PROVIDER"
+                          ? "My Provider Portal"
+                          : "Owner Portfolio"}
+                      </span>
+                    </Link>
+
+                    {user.role !== "SERVICE_PROVIDER" && (
+                      <Link
+                        href="/guarantors"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-3.5 py-2 text-xs text-ink hover:bg-canvas transition-colors"
+                      >
+                        <Shield className="w-4 h-4 text-pine shrink-0" />
+                        <span className="font-medium">Guarantors Vault</span>
+                      </Link>
+                    )}
+                  </div>
+
+                  <div className="border-t border-hairline pt-1">
+                    <button
+                      type="button"
+                      id="nav-logout-btn"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        logout();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-[#a63026] hover:bg-[#fdecea]/60 transition-colors text-left"
+                    >
+                      <LogOut className="w-4 h-4 shrink-0" />
+                      <span>Log Out</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="flex items-center gap-1.5 pl-2 border-l border-hairline">

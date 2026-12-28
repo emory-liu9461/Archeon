@@ -4,6 +4,7 @@ import {
   Building2,
   Calendar,
   CheckSquare,
+  CreditCard,
   EyeOff,
   FileText,
   HardHat,
@@ -229,6 +230,14 @@ export default async function HomePage() {
           >
             <Plus className="w-4 h-4" />
             Add Property / Project
+          </Link>
+          <Link
+            href="/billing"
+            id="hero-owner-billing-btn"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium bg-surface text-ink border border-hairline hover:border-pine hover:text-pine transition-colors"
+          >
+            <CreditCard className="w-4 h-4 text-pine" />
+            Billing &amp; Plan
           </Link>
           <Link
             href="/marketplace"
