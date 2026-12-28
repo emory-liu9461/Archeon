@@ -358,76 +358,101 @@ export default async function HomePage() {
           aria-label="Action queues"
           className="grid grid-cols-1 lg:grid-cols-2 gap-4"
         >
-          <div className="arch-card rounded-xl p-4 space-y-2.5">
-            <div className="flex items-center justify-between">
+          <div className="arch-card rounded-xl p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2 pb-1 border-b border-hairline">
               <p className="font-mono text-[11px] uppercase tracking-wider text-brass font-semibold">
                 Waiting On Me ({waitingOnMe.length})
               </p>
               <span className="text-[11px] text-ink-muted">
-                Change orders, owner CPs, doc/lease expiries
+                Approvals &amp; expiries
               </span>
             </div>
             {waitingOnMe.length === 0 ? (
-              <p className="text-xs text-ink-muted">Nothing waiting on you right now.</p>
+              <p className="text-xs text-ink-muted py-1">Nothing waiting on you right now.</p>
             ) : (
               <div className="divide-y divide-hairline">
-                {waitingOnMe.slice(0, 4).map((item) => (
-                  <Link
-                    key={item.id}
-                    href={item.href}
-                    className="py-2 flex items-center justify-between gap-2 text-xs group"
-                  >
-                    <div className="min-w-0">
-                      <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded bg-brass-soft text-brass font-semibold mr-1.5">
-                        {item.category}
-                      </span>
-                      <span className="font-semibold text-ink group-hover:text-pine">
-                        {item.title}
-                      </span>
-                      <span className="text-[11px] text-ink-muted ml-1.5">
-                        · {item.projectName} ({item.meta})
-                      </span>
-                    </div>
-                    <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-pine shrink-0" />
-                  </Link>
-                ))}
+                {waitingOnMe.slice(0, 4).map((item) => {
+                  const docLabel = item.title
+                    .replace(/^Request via [^:]+:\s*/i, "")
+                    .replace(/^Request:\s*/i, "")
+                    .trim();
+                  const partyOrMeta = item.meta.replace(/^Waiting on\s+/i, "").trim();
+                  return (
+                    <Link
+                      key={item.id}
+                      href={item.href}
+                      className="py-2.5 flex items-center justify-between gap-3 group"
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-baseline gap-2 min-w-0">
+                          <span className="text-xs font-semibold text-ink group-hover:text-pine truncate">
+                            {docLabel}
+                          </span>
+                          {partyOrMeta && (
+                            <span className="text-[11px] font-medium text-brass shrink-0 whitespace-nowrap">
+                              · {partyOrMeta}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-ink-muted font-normal truncate">
+                          {item.projectName}
+                        </p>
+                      </div>
+                      <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-pine shrink-0" />
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </div>
 
-          <div className="arch-card rounded-xl p-4 space-y-2.5">
-            <div className="flex items-center justify-between">
+          <div className="arch-card rounded-xl p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2 pb-1 border-b border-hairline">
               <p className="font-mono text-[11px] uppercase tracking-wider text-pine font-semibold">
                 Waiting On Others ({waitingOnOthers.length})
               </p>
               <span className="text-[11px] text-ink-muted">
-                Consultant RFIs, blocking CPs, external packages
+                Pending from consultants
               </span>
             </div>
             {waitingOnOthers.length === 0 ? (
-              <p className="text-xs text-ink-muted">No pending items waiting on other parties.</p>
+              <p className="text-xs text-ink-muted py-1">No pending items waiting on other parties.</p>
             ) : (
               <div className="divide-y divide-hairline">
-                {waitingOnOthers.slice(0, 4).map((item) => (
-                  <Link
-                    key={item.id}
-                    href={item.href}
-                    className="py-2 flex items-center justify-between gap-2 text-xs group"
-                  >
-                    <div className="min-w-0">
-                      <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded bg-subtle text-ink-secondary font-semibold mr-1.5">
-                        {item.category}
-                      </span>
-                      <span className="font-semibold text-ink group-hover:text-pine">
-                        {item.title}
-                      </span>
-                      <span className="text-[11px] text-ink-muted ml-1.5">
-                        · {item.projectName} ({item.meta})
-                      </span>
-                    </div>
-                    <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-pine shrink-0" />
-                  </Link>
-                ))}
+                {waitingOnOthers.slice(0, 4).map((item) => {
+                  const docLabel = item.title
+                    .replace(/^Request via [^:]+:\s*/i, "")
+                    .replace(/^Request:\s*/i, "")
+                    .trim();
+                  const consultantLabel = item.meta
+                    .replace(/^Waiting on\s+/i, "")
+                    .replace(/^Sent to\s+/i, "")
+                    .trim();
+                  return (
+                    <Link
+                      key={item.id}
+                      href={item.href}
+                      className="py-2.5 flex items-center justify-between gap-3 group"
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-baseline gap-2 min-w-0">
+                          <span className="text-xs font-semibold text-ink group-hover:text-pine truncate">
+                            {docLabel}
+                          </span>
+                          {consultantLabel && (
+                            <span className="text-[11px] font-medium text-pine shrink-0 whitespace-nowrap">
+                              · {consultantLabel}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-ink-muted font-normal truncate">
+                          {item.projectName}
+                        </p>
+                      </div>
+                      <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-pine shrink-0" />
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </div>
