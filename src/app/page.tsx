@@ -225,46 +225,38 @@ export default async function HomePage() {
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-nowrap overflow-x-auto">
           <Link
             href="/projects/new"
             id="hero-create-project-btn"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium bg-pine text-white hover:bg-pine-hover transition-colors shadow-xs"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium bg-pine text-white hover:bg-pine-hover transition-colors shadow-xs whitespace-nowrap shrink-0"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 shrink-0" />
             Add Property / Project
           </Link>
           <Link
-            href="/company"
+            href="/settings?tab=company"
             id="hero-owner-company-btn"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium bg-surface text-ink border border-hairline hover:border-pine hover:text-pine transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium bg-surface text-ink border border-hairline hover:border-pine hover:text-pine transition-colors whitespace-nowrap shrink-0"
           >
-            <Users className="w-4 h-4 text-pine" />
+            <Users className="w-4 h-4 text-pine shrink-0" />
             Company &amp; Team
           </Link>
           <Link
-            href="/billing"
-            id="hero-owner-billing-btn"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium bg-surface text-ink border border-hairline hover:border-pine hover:text-pine transition-colors"
-          >
-            <CreditCard className="w-4 h-4 text-pine" />
-            Billing &amp; Plan
-          </Link>
-          <Link
-            href="/marketplace"
+            href="/consultants"
             id="hero-marketplace-btn"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium bg-surface text-ink border border-hairline hover:border-border-strong transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium bg-surface text-ink border border-hairline hover:border-border-strong transition-colors whitespace-nowrap shrink-0"
           >
-            Marketplace
-            <ArrowRight className="w-4 h-4 text-pine" />
+            Consultants &amp; Marketplace
+            <ArrowRight className="w-4 h-4 text-pine shrink-0" />
           </Link>
           <Link
             href="/provider"
             id="hero-provider-portal-btn"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium bg-surface text-ink-secondary border border-hairline hover:text-ink transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium bg-surface text-ink-secondary border border-hairline hover:text-ink transition-colors whitespace-nowrap shrink-0"
           >
             Provider Portal
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="w-4 h-4 shrink-0" />
           </Link>
         </div>
       </section>
