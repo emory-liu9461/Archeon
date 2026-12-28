@@ -77,7 +77,7 @@ const createProjectSchema = z.object({
   description: z.string().min(10),
   specialFlags: z.array(z.string()).default([]),
   imageUrl: z.string().optional(),
-  closingPhase: z.enum(["PRE_CLOSE", "POST_CLOSE"]).optional(),
+  closingPhase: z.enum(["DUE_DILIGENCE", "PRE_CLOSE", "POST_CLOSE"]).optional(),
   developmentManagementMode: z
     .enum(["OWNER_LED", "CO_DEVELOPMENT", "EXTERNAL_DM"])
     .optional(),

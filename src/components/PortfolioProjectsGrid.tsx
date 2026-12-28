@@ -8,6 +8,7 @@ import {
   Calendar,
   EyeOff,
   Factory,
+  FileSearch,
   FileSignature,
   Filter,
   HardHat,
@@ -31,6 +32,7 @@ import { classifyProject } from "@/lib/project-lifecycle";
 import { StatusBadge } from "@/components/ui";
 
 export type PortfolioStageCategory =
+  | "DUE_DILIGENCE"
   | "UNDER_CONTRACT"
   | "DEVELOPMENT"
   | "VALUE_ADD"
@@ -83,9 +85,19 @@ const CATEGORY_META: {
   icon: typeof FileSignature;
 }[] = [
   {
+    key: "DUE_DILIGENCE",
+    label: "Due Diligence",
+    description: "Pre-under-contract deals being underwritten & evaluated prior to formal APS signing",
+    badgeClass: "bg-[#efeafd] text-[#5538a6] border border-[#d6cbf7]",
+    accentBorderClass: "border-l-[#5538a6]",
+    iconBgClass: "bg-[#efeafd] text-[#5538a6]",
+    dotClass: "bg-[#5538a6]",
+    icon: FileSearch,
+  },
+  {
     key: "UNDER_CONTRACT",
     label: "Under Contract",
-    description: "Pre-close acquisitions in due diligence, financing & closing conditions",
+    description: "Formally signed APS acquisitions in closing conditions & financing",
     badgeClass: "bg-brass-soft text-brass border border-brass/25",
     accentBorderClass: "border-l-brass",
     iconBgClass: "bg-brass-soft text-brass",
@@ -137,6 +149,15 @@ const SECTOR_FILTERS: {
 
 export function getPortfolioCategory(project: PortfolioCardProject): PortfolioStageCategory {
   const cls = classifyProject(project);
+  if (
+    project.closingPhase === "DUE_DILIGENCE" ||
+    (cls.closingPhase === "PRE_CLOSE" &&
+      (project.status === "SOURCING" ||
+        project.status === "UNDERWRITING" ||
+        project.status === "DRAFT"))
+  ) {
+    return "DUE_DILIGENCE";
+  }
   if (cls.closingPhase === "PRE_CLOSE") {
     return "UNDER_CONTRACT";
   }
@@ -202,6 +223,7 @@ export function PortfolioProjectsGrid({
 
   const groupedByCategory = useMemo(() => {
     const map: Record<PortfolioStageCategory, PortfolioCardProject[]> = {
+      DUE_DILIGENCE: [],
       UNDER_CONTRACT: [],
       DEVELOPMENT: [],
       VALUE_ADD: [],
@@ -228,21 +250,21 @@ export function PortfolioProjectsGrid({
             {selectedSector !== "ALL" ? ` of ${projects.length}` : ""})
           </h2>
           <p className="text-xs text-ink-secondary">
-            Organized by lifecycle category — filter by Industrial, Commercial, or Residential across
-            every category.
+            Organized from pre-contract Due Diligence through Under Contract, Development,
+            Value-Add, and Stabilized — filter by Industrial, Commercial, or Residential.
           </p>
         </div>
         <div className="hidden sm:flex items-center gap-4 shrink-0">
           <Link
             href="/guarantors"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary hover:text-pine hover:underline"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary hover:text-pine hover:underline whitespace-nowrap"
           >
             Guarantor Profiles
             <ArrowRight className="w-4 h-4" />
           </Link>
           <Link
-            href="/marketplace"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-pine hover:underline"
+            href="/consultants"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-pine hover:underline whitespace-nowrap"
           >
             Browse Canadian Providers ({providerCount})
             <ArrowRight className="w-4 h-4" />
@@ -251,19 +273,19 @@ export function PortfolioProjectsGrid({
       </div>
 
       {/* Single-Row Category & Project Type Filter Bar */}
-      <div className="arch-card rounded-xl px-3 py-2.5 overflow-x-auto">
-        <div className="flex items-center justify-between gap-3 flex-nowrap min-w-max">
+      <div className="arch-card rounded-xl px-3 py-2 overflow-x-auto">
+        <div className="flex items-center justify-between gap-2.5 flex-nowrap min-w-max">
           {/* Category Segmented Pills */}
           <div className="flex items-center gap-1.5 flex-nowrap">
             <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted font-semibold shrink-0">
               Category
             </span>
-            <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-canvas border border-hairline">
+            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-canvas border border-hairline">
               <button
                 type="button"
                 id="filter-cat-all"
                 onClick={() => setSelectedCategory("ALL")}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                className={`px-2 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap transition-colors ${
                   selectedCategory === "ALL"
                     ? "bg-pine text-white shadow-xs"
                     : "text-ink-secondary hover:text-ink hover:bg-surface"
@@ -280,7 +302,7 @@ export function PortfolioProjectsGrid({
                     type="button"
                     id={`filter-cat-${cat.key.toLowerCase()}`}
                     onClick={() => setSelectedCategory(cat.key)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap transition-colors ${
                       active
                         ? "bg-pine text-white shadow-xs"
                         : "text-ink-secondary hover:text-ink hover:bg-surface"
