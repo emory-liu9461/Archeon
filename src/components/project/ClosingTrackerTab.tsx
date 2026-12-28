@@ -43,6 +43,7 @@ import {
 } from "@/lib/consultant-playbook";
 import type { DocumentType } from "@/lib/information-exchange";
 import { CategoryTag, StatusBadge } from "@/components/ui";
+import { ClosingConditionsPanel } from "./ClosingConditionsPanel";
 import type { ExternalPackagePrefill } from "./ExternalSharePackagesPanel";
 import type { SerializedProject } from "./types";
 
@@ -465,6 +466,9 @@ export function ClosingTrackerTab({
 
   return (
     <div className="space-y-6">
+      {/* Closing Conditions Precedent (CP), Reliance Letters & Document Shelf-Life */}
+      <ClosingConditionsPanel project={project} onRefresh={onRefresh} />
+
       {/* 1. WHERE YOU ARE WITH THE PROJECT: Stage Stepper + Phase Roadmap */}
       <section className="arch-card rounded-xl p-5 sm:p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">

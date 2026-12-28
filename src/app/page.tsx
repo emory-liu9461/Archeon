@@ -25,6 +25,7 @@ import {
   formatDate,
 } from "@/lib/constants";
 import { StatusBadge } from "@/components/ui";
+import { buildPortfolioActionQueues } from "@/lib/workflow-intelligence";
 
 export const dynamic = "force-dynamic";
 
@@ -44,19 +45,80 @@ export default async function HomePage() {
           select: { id: true, title: true, status: true, dueDate: true },
         },
         documents: {
-          select: { id: true, title: true, status: true },
+          select: {
+            id: true,
+            title: true,
+            docType: true,
+            status: true,
+            expiresAt: true,
+            updatedAt: true,
+            createdAt: true,
+          },
         },
         portfolioRecords: {
-          select: { id: true, recordType: true, status: true, title: true, amountAnnual: true },
+          select: {
+            id: true,
+            recordType: true,
+            status: true,
+            title: true,
+            counterparty: true,
+            endDate: true,
+            amountAnnual: true,
+          },
         },
         interPartyRequests: {
           orderBy: { createdAt: "desc" },
-          select: { id: true, requestType: true, status: true, subject: true },
+          select: {
+            id: true,
+            requestType: true,
+            status: true,
+            subject: true,
+            fromName: true,
+            toName: true,
+            toRole: true,
+          },
+        },
+        externalSharePackages: {
+          select: { id: true, packageTitle: true, recipientFirm: true, status: true },
+        },
+        closingConditions: {
+          select: {
+            id: true,
+            code: true,
+            title: true,
+            status: true,
+            blocking: true,
+            responsibleRole: true,
+          },
+        },
+        changeOrders: {
+          select: {
+            id: true,
+            coNumber: true,
+            title: true,
+            amount: true,
+            status: true,
+            requiresOwnerSignOff: true,
+          },
+        },
+        rfiSubmittals: {
+          select: {
+            id: true,
+            rfiNumber: true,
+            title: true,
+            assignedPartyName: true,
+            dueDate: true,
+            status: true,
+          },
         },
       },
     }),
     prisma.provider.count(),
   ]);
+
+  const { waitingOnMe, waitingOnOthers } = buildPortfolioActionQueues(
+    JSON.parse(JSON.stringify(projects))
+  );
 
   const totalVolume = projects.reduce((sum, p) => sum + p.purchasePrice, 0);
   const totalNoi = projects.reduce((sum, p) => sum + (p.inPlaceNoi ?? 0), 0);
@@ -268,6 +330,88 @@ export default async function HomePage() {
           )}
         </div>
       </section>
+
+      {/* Unified Action Queue: Waiting On Me vs Waiting On Others */}
+      {(waitingOnMe.length > 0 || waitingOnOthers.length > 0) && (
+        <section
+          aria-label="Action queues"
+          className="grid grid-cols-1 lg:grid-cols-2 gap-4"
+        >
+          <div className="arch-card rounded-xl p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-brass font-semibold">
+                Waiting On Me ({waitingOnMe.length})
+              </p>
+              <span className="text-[11px] text-ink-muted">
+                Change orders, owner CPs, doc/lease expiries
+              </span>
+            </div>
+            {waitingOnMe.length === 0 ? (
+              <p className="text-xs text-ink-muted">Nothing waiting on you right now.</p>
+            ) : (
+              <div className="divide-y divide-hairline">
+                {waitingOnMe.slice(0, 4).map((item) => (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    className="py-2 flex items-center justify-between gap-2 text-xs group"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded bg-brass-soft text-brass font-semibold mr-1.5">
+                        {item.category}
+                      </span>
+                      <span className="font-semibold text-ink group-hover:text-pine">
+                        {item.title}
+                      </span>
+                      <span className="text-[11px] text-ink-muted ml-1.5">
+                        · {item.projectName} ({item.meta})
+                      </span>
+                    </div>
+                    <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-pine shrink-0" />
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="arch-card rounded-xl p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-pine font-semibold">
+                Waiting On Others ({waitingOnOthers.length})
+              </p>
+              <span className="text-[11px] text-ink-muted">
+                Consultant RFIs, blocking CPs, external packages
+              </span>
+            </div>
+            {waitingOnOthers.length === 0 ? (
+              <p className="text-xs text-ink-muted">No pending items waiting on other parties.</p>
+            ) : (
+              <div className="divide-y divide-hairline">
+                {waitingOnOthers.slice(0, 4).map((item) => (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    className="py-2 flex items-center justify-between gap-2 text-xs group"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded bg-subtle text-ink-secondary font-semibold mr-1.5">
+                        {item.category}
+                      </span>
+                      <span className="font-semibold text-ink group-hover:text-pine">
+                        {item.title}
+                      </span>
+                      <span className="text-[11px] text-ink-muted ml-1.5">
+                        · {item.projectName} ({item.meta})
+                      </span>
+                    </div>
+                    <ArrowRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-pine shrink-0" />
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Active Portfolio Assets */}
       <section className="space-y-5">

@@ -40,6 +40,7 @@ import {
   type DevelopmentManagementMode,
   type DevelopmentPhaseKey,
 } from "@/lib/development-workflow";
+import { DevelopmentOpsPanels } from "./DevelopmentOpsPanels";
 import type { SerializedDevelopmentWorkItem, SerializedProject } from "./types";
 
 interface DevelopmentWorkflowTabProps {
@@ -1062,6 +1063,14 @@ export function DevelopmentWorkflowTab({
           </div>
         )}
       </section>
+
+      {/* Draws, Change Orders, RFIs, Phase-Gate Sign-Offs & Phase 6 PM Handover */}
+      <DevelopmentOpsPanels
+        project={project}
+        onRefresh={onRefresh}
+        actorRole={actorRole}
+        actorName={resolvedActorName}
+      />
     </div>
   );
 }

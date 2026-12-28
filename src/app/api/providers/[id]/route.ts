@@ -475,6 +475,10 @@ export async function GET(
           developmentWorkItems: {
             orderBy: [{ dueDate: "asc" }, { createdAt: "desc" }],
           },
+          phaseGateSignOffs: { orderBy: { signedAt: "desc" } },
+          constructionDraws: { orderBy: { drawNumber: "desc" } },
+          changeOrders: { orderBy: { createdAt: "desc" } },
+          rfiSubmittals: { orderBy: [{ status: "asc" }, { dueDate: "asc" }] },
           interPartyRequests: { orderBy: { createdAt: "desc" } },
           milestones: { orderBy: { dueDate: "asc" } },
         },

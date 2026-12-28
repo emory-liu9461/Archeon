@@ -42,6 +42,9 @@ export async function GET(
             versions: {
               orderBy: { versionNumber: "desc" },
             },
+            approvals: {
+              orderBy: { signedAt: "desc" },
+            },
           },
         },
         interPartyRequests: {
@@ -62,6 +65,27 @@ export async function GET(
         },
         developmentWorkItems: {
           orderBy: [{ dueDate: "asc" }, { createdAt: "desc" }],
+        },
+        phaseGateSignOffs: {
+          orderBy: { signedAt: "desc" },
+        },
+        constructionDraws: {
+          orderBy: { drawNumber: "desc" },
+        },
+        changeOrders: {
+          orderBy: { createdAt: "desc" },
+        },
+        rfiSubmittals: {
+          orderBy: [{ status: "asc" }, { dueDate: "asc" }],
+        },
+        closingConditions: {
+          orderBy: [{ code: "asc" }, { createdAt: "asc" }],
+        },
+        capexProjects: {
+          orderBy: { createdAt: "desc" },
+        },
+        documentApprovals: {
+          orderBy: { signedAt: "desc" },
         },
       },
     });

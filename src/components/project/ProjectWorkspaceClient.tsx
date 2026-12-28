@@ -45,6 +45,8 @@ import { DataRoomExplorerTab } from "./DataRoomExplorerTab";
 import { DevelopmentWorkflowTab } from "./DevelopmentWorkflowTab";
 import { InterPartyHubTab } from "./InterPartyHubTab";
 import { ProjectStatisticsTab } from "./ProjectStatisticsTab";
+import { PropertyOpsWorkflowPanel } from "./PropertyOpsWorkflowPanel";
+import { CollaborationAuditPanel } from "./CollaborationAuditPanel";
 import type { ExternalPackagePrefill } from "./ExternalSharePackagesPanel";
 import type { SerializedMatchResult, SerializedProject } from "./types";
 
@@ -497,11 +499,17 @@ export function ProjectWorkspaceClient({
                 onConsumeExternalPrefill={clearExternalPackagePrefill}
               />
             </div>
+
+            {/* Property Management & Operating Asset Workflows: Lease Alerts, CAM/Tax & CapEx/TI */}
+            <PropertyOpsWorkflowPanel project={project} onRefresh={refreshProject} />
           </div>
         )}
 
         {activeTab === "interparty" && (
-          <InterPartyHubTab project={project} onRefresh={refreshProject} />
+          <div className="space-y-6">
+            <CollaborationAuditPanel project={project} onRefresh={refreshProject} />
+            <InterPartyHubTab project={project} onRefresh={refreshProject} />
+          </div>
         )}
 
         {activeTab === "matching" && (

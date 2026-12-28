@@ -129,6 +129,13 @@ model Project {
   externalSharePackages      ExternalSharePackage[]
   statisticsProposals        StatisticsUpdateProposal[]
   developmentWorkItems       DevelopmentWorkItem[]
+  phaseGateSignOffs          PhaseGateSignOff[]
+  constructionDraws          ConstructionDraw[]
+  changeOrders               ChangeOrder[]
+  rfiSubmittals              RfiSubmittal[]
+  closingConditions          ClosingCondition[]
+  capexProjects              CapexProject[]
+  documentApprovals          DocumentApproval[]
 }
 
 model ServiceRequirement {
@@ -288,12 +295,14 @@ model ProjectDocument {
   uploadedByRole         String   @default("PROJECT_OWNER") // PROJECT_OWNER | PROPERTY_MANAGER | SERVICE_PROVIDER
   sourceCategory         String?  // ServiceCategory of provider who posted the deliverable, if applicable
   autoRoutedTo           String            @default("[]") // JSON array of ServiceCategory codes auto-notified
-  versionNumber          Int               @default(1)
+  versionNumber          Int                @default(1)
   latestChangeNote       String?
-  createdAt              DateTime          @default(now())
-  updatedAt              DateTime          @updatedAt
+  expiresAt              DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
 
   versions               DocumentVersion[]
+  approvals              DocumentApproval[]
 }
 
 model DocumentVersion {
@@ -316,12 +325,12 @@ model InterPartyRequest {
   id                   String   @id @default(cuid())
   projectId            String
   project              Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  requestType          String   @default("DOCUMENT_REQUEST") // DOCUMENT_REQUEST | DELIVERABLE_HANDOFF | MESSAGE
-  fromRole             String   // PROJECT_OWNER | PROPERTY_MANAGER | SERVICE_PROVIDER
+  requestType          String   @default("DOCUMENT_REQUEST") // DOCUMENT_REQUEST | DELIVERABLE_HANDOFF | MESSAGE | RELIANCE_LETTER | COORDINATION_NOTE
+  fromRole             String   // PROJECT_OWNER | PROPERTY_MANAGER | DEVELOPMENT_MANAGER | SERVICE_PROVIDER
   fromCategory         String?  // ServiceCategory when fromRole == SERVICE_PROVIDER
   fromName             String
   fromProviderId       String?
-  toRole               String   // PROJECT_OWNER | PROPERTY_MANAGER | SERVICE_PROVIDER
+  toRole               String   // PROJECT_OWNER | PROPERTY_MANAGER | DEVELOPMENT_MANAGER | SERVICE_PROVIDER
   toCategory           String?  // Target ServiceCategory
   toName               String
   toProviderId         String?
@@ -348,6 +357,9 @@ model PortfolioRecord {
   areaSqFt             Int?
   startDate            DateTime?
   endDate              DateTime?
+  optionNoticeDays     Int?      // Days before lease end for renewal option notice (e.g. 180)
+  escalationPct        Float?    // Annual rent escalation %
+  recoveryType         String?   // RECOVERABLE | NON_RECOVERABLE | NNN_PASS_THROUGH (for OPERATING_BILL CAM/Tax reconciliation)
   status               String    @default("ACTIVE") // ACTIVE | RENEWING | PAID | DUE | ARCHIVED
   fileName             String?
   fileUrl              String?
@@ -508,4 +520,158 @@ model DevelopmentWorkItem {
   updatedAt         DateTime  @updatedAt
 
   @@index([projectId, phase])
+}
+
+/// Phase-gate sign-off audit record locking a development phase transition
+model PhaseGateSignOff {
+  id               String   @id @default(cuid())
+  projectId        String
+  project          Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  fromPhase        String
+  toPhase          String
+  signedByName     String
+  signedByRole     String   // PROJECT_OWNER | DEVELOPMENT_MANAGER | CO_DM
+  lenderCoSign     String?
+  snapshotDocCount Int      @default(0)
+  approvedItemCnt  Int      @default(0)
+  notes            String?
+  signedAt         DateTime @default(now())
+
+  @@index([projectId])
+}
+
+/// Monthly lender progress draw package with 10% Construction Act / Builders Lien statutory holdback
+model ConstructionDraw {
+  id                 String    @id @default(cuid())
+  projectId          String
+  project            Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  drawNumber         Int
+  title              String
+  periodLabel        String    // e.g. "Dec 2026"
+  grossClaimAmount   Float
+  holdbackPct        Float     @default(10)
+  holdbackAmount     Float
+  netAdvanceAmount   Float
+  costToComplete     Float?
+  status             String    @default("DRAFT") // DRAFT | PQS_CERTIFIED | SUBMITTED_TO_LENDER | FUNDED
+  pqsCertifier       String?
+  gcInvoiceRef       String?
+  titleSubSearchRef  String?
+  linkedDocumentIds  String    @default("[]")
+  externalShareToken String?
+  submittedAt        DateTime?
+  fundedAt           DateTime?
+  notes              String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([projectId, drawNumber])
+}
+
+/// Change Order & Contingency approval workflow with threshold routing
+model ChangeOrder {
+  id                   String    @id @default(cuid())
+  projectId            String
+  project              Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  coNumber             String    // e.g. "CO-001"
+  title                String
+  contractorName       String
+  amount               Float     // CAD (positive = addition, negative = credit)
+  thresholdLimit       Float     @default(25000)
+  requiresOwnerSignOff Boolean   @default(false)
+  status               String    @default("PENDING") // PENDING | DM_APPROVED | OWNER_APPROVED | REJECTED
+  approvedBy           String?
+  approvedByRole       String?
+  approvedAt           DateTime?
+  appliedToBudget      Boolean   @default(false)
+  notes                String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@index([projectId, status])
+}
+
+/// RFI & Shop Drawing Submittal tracking loop with turnaround SLAs
+model RfiSubmittal {
+  id                String    @id @default(cuid())
+  projectId         String
+  project           Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  rfiNumber         String    // e.g. "RFI-001" or "SUB-001"
+  kind              String    @default("RFI") // RFI | SUBMITTAL
+  title             String
+  assignedCategory  String    // ARCHITECT | STRUCTURAL_ENGINEER | MEP_ENGINEER | CIVIL_ENGINEER | etc.
+  assignedPartyName String?
+  slaBusinessDays   Int       @default(5)
+  dueDate           DateTime
+  status            String    @default("OPEN") // OPEN | RESPONDED | CLOSED
+  question          String
+  responseText      String?
+  respondedBy       String?
+  respondedAt       DateTime?
+  linkedDocumentId  String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([projectId, status])
+}
+
+/// Closing Checklist / Conditions Precedent (CP) tracker linked to Vault documents
+model ClosingCondition {
+  id               String    @id @default(cuid())
+  projectId        String
+  project          Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  code             String    // e.g. "CP-01"
+  title            String
+  category         String    // LENDER | LEGAL_COUNSEL | APPRAISER | ENVIRONMENTAL | TITLE_ESCROW | INSURANCE | COST_CONSULTANT | OWNER
+  responsibleRole  String
+  status           String    @default("PENDING") // PENDING | IN_REVIEW | SATISFIED | WAIVED
+  blocking         Boolean   @default(true)
+  linkedDocumentId String?
+  dueDate          DateTime?
+  satisfiedAt      DateTime?
+  notes            String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([projectId, status])
+}
+
+/// Lightweight CapEx & Tenant Improvement (TI) workflow for existing operating buildings
+model CapexProject {
+  id             String    @id @default(cuid())
+  projectId      String
+  project        Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  kind           String    @default("CAPEX") // CAPEX | TENANT_IMPROVEMENT
+  title          String
+  tenantOrArea   String?   // e.g. "Suite 400 — Northstar Law" or "Main Roof Membrane"
+  contractorName String?
+  quotedAmount   Float?
+  actualAmount   Float?
+  holdbackAmount Float?    // 10% statutory holdback
+  permitRequired Boolean   @default(false)
+  permitStatus   String?   // NOT_REQUIRED | APPLIED | ISSUED | INSPECTED
+  status         String    @default("QUOTING") // QUOTING | APPROVED | IN_PROGRESS | HOLDBACK_RELEASE | COMPLETED
+  targetDate     DateTime?
+  notes          String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([projectId, status])
+}
+
+/// Multi-party approval & sign-off audit trail on Vault documents
+model DocumentApproval {
+  id            String          @id @default(cuid())
+  projectId     String
+  project       Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  documentId    String
+  document      ProjectDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  versionNumber Int             @default(1)
+  approverName  String
+  approverRole  String          // PROJECT_OWNER | DEVELOPMENT_MANAGER | PROPERTY_MANAGER | SERVICE_PROVIDER
+  decision      String          // APPROVED | CHANGES_REQUESTED
+  notes         String?
+  signedAt      DateTime        @default(now())
+
+  @@index([projectId, documentId])
 }

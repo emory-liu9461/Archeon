@@ -4440,8 +4440,201 @@ async function main() {
     ],
   });
 
+  // 10. FULL WORKFLOW SUITE DEMO DATA (Phase Gates, Draws, Change Orders, RFIs, Closing CPs, CapEx/TI & Approvals)
+  await prisma.phaseGateSignOff.create({
+    data: {
+      projectId: p3.id,
+      fromPhase: "PRE_DEVELOPMENT",
+      toPhase: "ENTITLEMENTS_REZONING",
+      signedByName: "Elena Vance",
+      signedByRole: "PROJECT_OWNER",
+      lenderCoSign: "Meridian Debt Partners — Marcus Vance",
+      snapshotDocCount: 5,
+      approvedItemCnt: 2,
+      notes: "BCLS survey & geotechnical shoring investigation complete; cleared for CD-1 rezoning submission.",
+      signedAt: daysFromNow(-21),
+    },
+  });
+
+  await prisma.constructionDraw.create({
+    data: {
+      projectId: p4.id,
+      drawNumber: 1,
+      title: "Selective Interior Demolition & Heritage Facade Shoring",
+      periodLabel: "Dec 2026",
+      grossClaimAmount: 850_000,
+      holdbackPct: 10,
+      holdbackAmount: 85_000,
+      netAdvanceAmount: 765_000,
+      costToComplete: 5_950_000,
+      status: "PQS_CERTIFIED",
+      pqsCertifier: "Altus / Meridian PQS Advisory",
+      gcInvoiceRef: "GC-INV-2026-014",
+      notes: "PQS certified work-in-place with 10% Construction Act statutory holdback.",
+    },
+  });
+
+  await prisma.changeOrder.createMany({
+    data: [
+      {
+        projectId: p4.id,
+        coNumber: "CO-001",
+        title: "Heritage Limestone Masonry Repointing — East Elevation",
+        contractorName: "St-Laurent Heritage Builders",
+        amount: 48_500,
+        thresholdLimit: 25_000,
+        requiresOwnerSignOff: true,
+        status: "PENDING",
+        notes: "Exceeds CA$25K DM threshold; routed to Project Owner for contingency approval.",
+      },
+      {
+        projectId: p3.id,
+        coNumber: "CO-001",
+        title: "Additional Borehole Monitoring Wells (Hydrogeology)",
+        contractorName: "Cascade GeoEngineering Ltd.",
+        amount: 14_200,
+        thresholdLimit: 25_000,
+        requiresOwnerSignOff: false,
+        status: "DM_APPROVED",
+        approvedBy: "Claire Desjardins, PMP, P.Eng.",
+        approvedByRole: "DEVELOPMENT_MANAGER",
+        approvedAt: daysFromNow(-8),
+        appliedToBudget: true,
+        notes: "Within DM authority; applied to soft/hard contingency.",
+      },
+    ],
+  });
+
+  await prisma.rfiSubmittal.createMany({
+    data: [
+      {
+        projectId: p3.id,
+        rfiNumber: "RFI-001",
+        kind: "RFI",
+        title: "Mass-Timber Glulam Transfer Beam Connection at Level 2",
+        assignedCategory: "STRUCTURAL_ENGINEER",
+        assignedPartyName: "Pacific Structural Consultants",
+        slaBusinessDays: 5,
+        dueDate: daysFromNow(-2),
+        status: "OPEN",
+        question: "Confirm steel knife-plate embedment depth and fire-rating intumescent coating spec.",
+      },
+      {
+        projectId: p4.id,
+        rfiNumber: "SUB-001",
+        kind: "SUBMITTAL",
+        title: "High-Efficiency VRF Heat-Pump Mechanical Shop Drawings",
+        assignedCategory: "MEP_ENGINEER",
+        assignedPartyName: "Boreal MEP Engineering",
+        slaBusinessDays: 5,
+        dueDate: daysFromNow(4),
+        status: "OPEN",
+        question: "Review roof curb structural loads and electrical panel capacity for VRF units.",
+      },
+    ],
+  });
+
+  await prisma.closingCondition.createMany({
+    data: [
+      {
+        projectId: p1.id,
+        code: "CP-01",
+        title: "Executed CMHC MLI Select / Senior Debt Commitment Letter",
+        category: "LENDER",
+        responsibleRole: "Lender / Real Estate Lawyer",
+        status: "SATISFIED",
+        blocking: true,
+        satisfiedAt: daysFromNow(-10),
+        notes: "Executed and delivered to Vanguard Real Estate Law.",
+      },
+      {
+        projectId: p1.id,
+        code: "CP-02",
+        title: "AACI Valuation Appraisal with Lender Reliance Letter",
+        category: "APPRAISER",
+        responsibleRole: "Commercial Appraiser (AACI)",
+        status: "IN_REVIEW",
+        blocking: true,
+        dueDate: daysFromNow(6),
+        notes: "Final AACI report uploaded; reliance letter addressed to Meridian pending.",
+      },
+      {
+        projectId: p1.id,
+        code: "CP-03",
+        title: "Commercial Title Insurance Policy & Zoning Compliance",
+        category: "TITLE_ESCROW",
+        responsibleRole: "Title Insurance / Legal Counsel",
+        status: "PENDING",
+        blocking: true,
+        dueDate: daysFromNow(9),
+        notes: "Draft commitment issued; clearing final off-title work-order inquiry.",
+      },
+      {
+        projectId: p4.id,
+        code: "CP-01",
+        title: "Builder's Risk & Course-of-Construction COI (Lender as Loss Payee)",
+        category: "INSURANCE",
+        responsibleRole: "Insurance Broker",
+        status: "PENDING",
+        blocking: true,
+        dueDate: daysFromNow(5),
+        notes: "Required prior to Draw #1 wire release.",
+      },
+    ],
+  });
+
+  await prisma.capexProject.createMany({
+    data: [
+      {
+        projectId: p1.id,
+        kind: "CAPEX",
+        title: "Main Roof SBS Membrane Replacement & Solar-Ready Curbs",
+        tenantOrArea: "Main Roof (24,000 SF)",
+        contractorName: "Great Lakes Commercial Roofing",
+        quotedAmount: 215_000,
+        holdbackAmount: 21_500,
+        permitRequired: false,
+        permitStatus: "NOT_REQUIRED",
+        status: "IN_PROGRESS",
+        targetDate: daysFromNow(40),
+        notes: "10% Ontario Construction Act holdback retained until 60 days post-substantial performance.",
+      },
+      {
+        projectId: p2.id,
+        kind: "TENANT_IMPROVEMENT",
+        title: "Hydraulic Dock Leveler Upgrade & Shipping Office Fit-Out",
+        tenantOrArea: "Bay 3 — Maple Logistics Corp.",
+        contractorName: "Redwood Industrial Contractors",
+        quotedAmount: 94_000,
+        holdbackAmount: 9_400,
+        permitRequired: true,
+        permitStatus: "ISSUED",
+        status: "APPROVED",
+        targetDate: daysFromNow(28),
+        notes: "Landlord TI allowance capped at CA$85,000; tenant funds overage.",
+      },
+    ],
+  });
+
+  const firstP1Doc = await prisma.projectDocument.findFirst({
+    where: { projectId: p1.id, status: { not: "REQUESTED" } },
+  });
+  if (firstP1Doc) {
+    await prisma.documentApproval.create({
+      data: {
+        projectId: p1.id,
+        documentId: firstP1Doc.id,
+        versionNumber: firstP1Doc.versionNumber,
+        approverName: "Elena Vance",
+        approverRole: "PROJECT_OWNER",
+        decision: "APPROVED",
+        notes: "Verified against final underwriting model; approved for lender distribution.",
+      },
+    });
+  }
+
   console.log(
-    "Seeded 66 Canadian CRE providers across 26 disciplines, 4 portfolio assets, 4 reusable guarantor profiles, 28 Information Exchange docs, 8 leases/bills, 7 development workflow items, 9 inter-party workflows, 2 info access requests, and 5 demo accounts."
+    "Seeded 66 Canadian CRE providers across 26 disciplines, 4 portfolio assets, 4 reusable guarantor profiles, 28 Information Exchange docs, 8 leases/bills, 7 development workflow items, full workflow suite (phase gates, draws, COs, RFIs, closing CPs, CapEx/TI & approvals), and 5 demo accounts."
   );
 }
 

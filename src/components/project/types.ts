@@ -128,7 +128,9 @@ export interface SerializedProjectDocument {
   autoRoutedTo: string;
   versionNumber?: number;
   latestChangeNote?: string | null;
+  expiresAt?: string | null;
   versions?: SerializedDocumentVersion[];
+  approvals?: SerializedDocumentApproval[];
   createdAt: string;
   updatedAt: string;
 }
@@ -180,6 +182,9 @@ export interface SerializedPortfolioRecord {
   areaSqFt: number | null;
   startDate: string | null;
   endDate: string | null;
+  optionNoticeDays?: number | null;
+  escalationPct?: number | null;
+  recoveryType?: string | null;
   status: string;
   fileName: string | null;
   fileUrl: string | null;
@@ -332,6 +337,138 @@ export interface SerializedProject {
   projectGuarantors?: SerializedProjectGuarantor[];
   externalSharePackages?: SerializedExternalSharePackage[];
   developmentWorkItems?: SerializedDevelopmentWorkItem[];
+  phaseGateSignOffs?: SerializedPhaseGateSignOff[];
+  constructionDraws?: SerializedConstructionDraw[];
+  changeOrders?: SerializedChangeOrder[];
+  rfiSubmittals?: SerializedRfiSubmittal[];
+  closingConditions?: SerializedClosingCondition[];
+  capexProjects?: SerializedCapexProject[];
+  documentApprovals?: SerializedDocumentApproval[];
+}
+
+export interface SerializedPhaseGateSignOff {
+  id: string;
+  projectId: string;
+  fromPhase: string;
+  toPhase: string;
+  signedByName: string;
+  signedByRole: string;
+  lenderCoSign: string | null;
+  snapshotDocCount: number;
+  approvedItemCnt: number;
+  notes: string | null;
+  signedAt: string;
+}
+
+export interface SerializedConstructionDraw {
+  id: string;
+  projectId: string;
+  drawNumber: number;
+  title: string;
+  periodLabel: string;
+  grossClaimAmount: number;
+  holdbackPct: number;
+  holdbackAmount: number;
+  netAdvanceAmount: number;
+  costToComplete: number | null;
+  status: string;
+  pqsCertifier: string | null;
+  gcInvoiceRef: string | null;
+  titleSubSearchRef: string | null;
+  linkedDocumentIds: string;
+  externalShareToken: string | null;
+  submittedAt: string | null;
+  fundedAt: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SerializedChangeOrder {
+  id: string;
+  projectId: string;
+  coNumber: string;
+  title: string;
+  contractorName: string;
+  amount: number;
+  thresholdLimit: number;
+  requiresOwnerSignOff: boolean;
+  status: string;
+  approvedBy: string | null;
+  approvedByRole: string | null;
+  approvedAt: string | null;
+  appliedToBudget: boolean;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SerializedRfiSubmittal {
+  id: string;
+  projectId: string;
+  rfiNumber: string;
+  kind: string;
+  title: string;
+  assignedCategory: string;
+  assignedPartyName: string | null;
+  slaBusinessDays: number;
+  dueDate: string;
+  status: string;
+  question: string;
+  responseText: string | null;
+  respondedBy: string | null;
+  respondedAt: string | null;
+  linkedDocumentId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SerializedClosingCondition {
+  id: string;
+  projectId: string;
+  code: string;
+  title: string;
+  category: string;
+  responsibleRole: string;
+  status: string;
+  blocking: boolean;
+  linkedDocumentId: string | null;
+  dueDate: string | null;
+  satisfiedAt: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SerializedCapexProject {
+  id: string;
+  projectId: string;
+  kind: string;
+  title: string;
+  tenantOrArea: string | null;
+  contractorName: string | null;
+  quotedAmount: number | null;
+  actualAmount: number | null;
+  holdbackAmount: number | null;
+  permitRequired: boolean;
+  permitStatus: string | null;
+  status: string;
+  targetDate: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SerializedDocumentApproval {
+  id: string;
+  projectId: string;
+  documentId: string;
+  versionNumber: number;
+  approverName: string;
+  approverRole: string;
+  decision: string;
+  notes: string | null;
+  signedAt: string;
 }
 
 export interface SerializedDevelopmentWorkItem {
