@@ -26,22 +26,22 @@ const NAV_ITEMS = [
     icon: Building2,
     match: (p: string) =>
       p === "/" ||
-      p.startsWith("/guarantors") ||
       p.startsWith("/billing") ||
       p.startsWith("/company") ||
+      p.startsWith("/settings") ||
       (p.startsWith("/projects") && p !== "/projects/new"),
   },
   {
-    href: "/consultants",
-    label: "Consultants",
-    icon: Users,
-    match: (p: string) => p.startsWith("/consultants"),
+    href: "/guarantors",
+    label: "Guarantor Profile",
+    icon: Shield,
+    match: (p: string) => p.startsWith("/guarantors"),
   },
   {
-    href: "/marketplace",
-    label: "Marketplace",
+    href: "/consultants",
+    label: "Consultants & Marketplace",
     icon: Compass,
-    match: (p: string) => p.startsWith("/marketplace"),
+    match: (p: string) => p.startsWith("/consultants") || p.startsWith("/marketplace"),
   },
   {
     href: "/provider",

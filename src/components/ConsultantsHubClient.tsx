@@ -43,6 +43,7 @@ export interface PortfolioConsultantEntry {
 interface ConsultantsHubClientProps {
   initialEntries: PortfolioConsultantEntry[];
   projects: { id: string; name: string; status: string; city: string; region: string }[];
+  embedded?: boolean;
 }
 
 const PHASE_LIST: MilestonePhase[] = [
@@ -56,6 +57,7 @@ const PHASE_LIST: MilestonePhase[] = [
 export function ConsultantsHubClient({
   initialEntries,
   projects,
+  embedded = false,
 }: ConsultantsHubClientProps) {
   const [entries, setEntries] = useState<PortfolioConsultantEntry[]>(initialEntries);
   const [query, setQuery] = useState("");
@@ -163,7 +165,13 @@ export function ConsultantsHubClient({
   }, [entries, projectFilter, roleFilter, phaseFilter, statusFilter, query]);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div
+      className={
+        embedded
+          ? "space-y-6"
+          : "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6"
+      }
+    >
       {/* Header */}
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-1.5">

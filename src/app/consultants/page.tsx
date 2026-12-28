@@ -1,9 +1,8 @@
+import { Suspense } from "react";
 import { prisma } from "@/lib/prisma";
 import { buildConsultantWorkItem } from "@/lib/consultant-playbook";
-import {
-  ConsultantsHubClient,
-  type PortfolioConsultantEntry,
-} from "@/components/ConsultantsHubClient";
+import type { PortfolioConsultantEntry } from "@/components/ConsultantsHubClient";
+import { ConsultantsMarketplaceHub } from "@/components/ConsultantsMarketplaceHub";
 
 export const dynamic = "force-dynamic";
 
@@ -114,15 +113,24 @@ export default async function ConsultantsPage() {
   }
 
   return (
-    <ConsultantsHubClient
-      initialEntries={entries}
-      projects={projects.map((p) => ({
-        id: p.id,
-        name: p.name,
-        status: p.status,
-        city: p.city,
-        region: p.region,
-      }))}
-    />
+    <Suspense
+      fallback={
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 text-sm text-ink-muted">
+          Loading Consultants &amp; Marketplace...
+        </div>
+      }
+    >
+      <ConsultantsMarketplaceHub
+        initialEntries={entries}
+        projects={projects.map((p) => ({
+          id: p.id,
+          name: p.name,
+          status: p.status,
+          city: p.city,
+          region: p.region,
+        }))}
+        defaultTab="browse"
+      />
+    </Suspense>
   );
 }
