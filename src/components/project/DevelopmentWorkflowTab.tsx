@@ -649,13 +649,72 @@ export function DevelopmentWorkflowTab({
           )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
           {DEVELOPMENT_PHASES.map((phase, idx) => {
             const itemsInPhase = allItems.filter((i) => i.phase === phase.key);
+            const suggestedForPhase = getSuggestedPhaseSteps(phase.key, { isAcquired });
             const approvedInPhase = itemsInPhase.filter((i) => i.status === "APPROVED").length;
+            const blockedInPhase = itemsInPhase.filter((i) => i.status === "BLOCKED").length;
+            const activeWorkItems = itemsInPhase.filter(
+              (i) => i.status === "IN_PROGRESS" || i.status === "SUBMITTED"
+            );
             const isSelected = selectedPhase === phase.key;
             const isActive = currentPhase === phase.key;
-            const isCompleted = idx < currentPhaseIdx;
+            const isCompleted =
+              idx < currentPhaseIdx ||
+              (itemsInPhase.length > 0 && approvedInPhase === itemsInPhase.length);
+
+            let phaseStateLabel = "Upcoming";
+            let phaseBadgeClass = isSelected
+              ? "bg-white/15 text-white/90"
+              : "bg-subtle text-ink-muted border border-hairline";
+
+            if (blockedInPhase > 0) {
+              phaseStateLabel = `Blocked (${blockedInPhase})`;
+              phaseBadgeClass = isSelected
+                ? "bg-[#fdecea] text-[#a63026]"
+                : "bg-[#fdecea] text-[#a63026] border border-[#a63026]/20";
+            } else if (isActive) {
+              phaseStateLabel =
+                activeWorkItems.length > 0
+                  ? "Active · In Progress"
+                  : approvedInPhase > 0
+                    ? "Active · Underway"
+                    : "You Are Here";
+              phaseBadgeClass = isSelected
+                ? "bg-white/20 text-white"
+                : "bg-brass text-white";
+            } else if (isCompleted) {
+              phaseStateLabel = "Completed";
+              phaseBadgeClass = isSelected
+                ? "bg-white/20 text-white"
+                : "bg-pine-soft text-pine border border-pine/20";
+            } else if (activeWorkItems.length > 0 || approvedInPhase > 0) {
+              phaseStateLabel = "In Progress";
+              phaseBadgeClass = isSelected
+                ? "bg-white/20 text-white"
+                : "bg-brass-soft text-brass";
+            }
+
+            const totalTracked = itemsInPhase.length;
+            const progressDenom = totalTracked > 0 ? totalTracked : suggestedForPhase.length;
+            const progressPct =
+              progressDenom > 0 ? Math.round((approvedInPhase / progressDenom) * 100) : 0;
+
+            const currentSpotlight =
+              blockedInPhase > 0
+                ? `Blocked: ${itemsInPhase.find((i) => i.status === "BLOCKED")?.title}`
+                : activeWorkItems.length > 0
+                  ? `Now: ${activeWorkItems[0].title}`
+                  : isCompleted
+                    ? "Phase gate cleared"
+                    : isActive
+                      ? `Next: ${
+                          itemsInPhase.find((i) => i.status === "NOT_STARTED")?.title ??
+                          suggestedForPhase[0]?.title ??
+                          "Add first step"
+                        }`
+                      : `${suggestedForPhase.length} suggested steps`;
 
             return (
               <button
@@ -672,39 +731,66 @@ export function DevelopmentWorkflowTab({
                         : "bg-canvas border-hairline text-ink-secondary hover:border-border-strong hover:text-ink"
                 }`}
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span
-                    className={`font-mono text-[10px] uppercase tracking-wider font-semibold ${
-                      isSelected ? "text-white/80" : isActive ? "text-brass" : "text-ink-muted"
-                    }`}
-                  >
-                    Phase {phase.order}
-                  </span>
-                  {isActive && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-1">
                     <span
-                      className={`text-[9px] font-mono uppercase px-1.5 py-0.5 rounded ${
-                        isSelected ? "bg-white/20 text-white" : "bg-brass text-white"
+                      className={`font-mono text-[10px] uppercase tracking-wider font-semibold ${
+                        isSelected ? "text-white/80" : isActive ? "text-brass" : "text-ink-muted"
                       }`}
                     >
-                      Active
+                      Phase {phase.order}
                     </span>
-                  )}
-                  {isCompleted && !isActive && (
-                    <CheckCircle2
-                      className={`w-3.5 h-3.5 ${isSelected ? "text-white" : "text-pine"}`}
-                    />
-                  )}
+                    <span
+                      className={`text-[9px] font-mono uppercase px-1.5 py-0.5 rounded font-semibold truncate max-w-[110px] ${phaseBadgeClass}`}
+                    >
+                      {phaseStateLabel}
+                    </span>
+                  </div>
+                  <p className="text-xs font-semibold leading-snug">
+                    {phase.shortLabel.replace(/^\d+\.\s*/, "")}
+                  </p>
                 </div>
-                <p className="text-xs font-semibold leading-snug">
-                  {phase.shortLabel.replace(/^\d+\.\s*/, "")}
-                </p>
-                <p
-                  className={`font-mono text-[11px] ${
-                    isSelected ? "text-white/85" : "text-ink-muted"
-                  }`}
-                >
-                  {approvedInPhase}/{itemsInPhase.length} done
-                </p>
+
+                <div className="space-y-1.5">
+                  <p
+                    title={currentSpotlight}
+                    className={`text-[10px] leading-tight line-clamp-2 ${
+                      isSelected ? "text-white/85" : "text-ink-secondary"
+                    }`}
+                  >
+                    {currentSpotlight}
+                  </p>
+                  <div className="space-y-1">
+                    <div
+                      className={`h-1.5 w-full rounded-full overflow-hidden ${
+                        isSelected ? "bg-white/20" : "bg-subtle"
+                      }`}
+                    >
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          isSelected
+                            ? "bg-white"
+                            : blockedInPhase > 0
+                              ? "bg-[#a63026]"
+                              : isActive
+                                ? "bg-brass"
+                                : "bg-pine"
+                        }`}
+                        style={{ width: `${isCompleted ? 100 : progressPct}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between font-mono text-[10px]">
+                      <span className={isSelected ? "text-white/80" : "text-ink-muted"}>
+                        {totalTracked > 0
+                          ? `${approvedInPhase}/${totalTracked} done`
+                          : `0/${suggestedForPhase.length} steps`}
+                      </span>
+                      <span className={isSelected ? "text-white/90" : "text-ink-secondary"}>
+                        {isCompleted ? "100%" : `${progressPct}%`}
+                      </span>
+                    </div>
+                  </div>
+                </div>
               </button>
             );
           })}
@@ -712,6 +798,53 @@ export function DevelopmentWorkflowTab({
       </section>
 
       {/* Selected Phase Workspace */}
+      {(() => {
+        const selectedPhaseIdx = getDevelopmentPhaseIndex(selectedPhase);
+        const approvedCount = phaseItems.filter((i) => i.status === "APPROVED").length;
+        const inProgressCount = phaseItems.filter((i) => i.status === "IN_PROGRESS").length;
+        const submittedCount = phaseItems.filter((i) => i.status === "SUBMITTED").length;
+        const blockedCount = phaseItems.filter((i) => i.status === "BLOCKED").length;
+        const isPhaseCompleted =
+          selectedPhaseIdx < currentPhaseIdx ||
+          (phaseItems.length > 0 && approvedCount === phaseItems.length);
+        const isCurrentActive = selectedPhase === currentPhase;
+
+        const currentPositionLabel =
+          blockedCount > 0
+            ? `Action Needed · ${blockedCount} Blocked`
+            : isCurrentActive
+              ? inProgressCount + submittedCount > 0
+                ? "Current Active Phase · In Progress"
+                : approvedCount > 0
+                  ? "Current Active Phase · Underway"
+                  : "Current Active Phase · Ready to Start"
+              : isPhaseCompleted
+                ? "Completed Phase"
+                : selectedPhaseIdx > currentPhaseIdx
+                  ? "Upcoming Phase · Not Started Yet"
+                  : "In Progress";
+
+        const firstBlocked = phaseItems.find((i) => i.status === "BLOCKED");
+        const firstActive = phaseItems.find(
+          (i) => i.status === "IN_PROGRESS" || i.status === "SUBMITTED"
+        );
+        const firstNotStarted = phaseItems.find((i) => i.status === "NOT_STARTED");
+        const nextSuggested = remainingSuggestedSteps[0];
+
+        const positionFocusText = firstBlocked
+          ? `Blocked on: ${firstBlocked.title}`
+          : firstActive
+            ? `Currently working on: ${firstActive.title}`
+            : firstNotStarted
+              ? `Next tracked step: ${firstNotStarted.title}`
+              : nextSuggested
+                ? `Next suggested step: ${nextSuggested.title}`
+                : "All steps in this phase are complete — ready for phase gate sign-off.";
+
+        const denom = phaseItems.length > 0 ? phaseItems.length : suggestedSteps.length;
+        const pct = denom > 0 ? Math.round((approvedCount / denom) * 100) : 0;
+
+        return (
       <section className="arch-card rounded-xl p-5 sm:p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 pb-4 border-b border-hairline">
           <div className="space-y-1.5 max-w-2xl">
@@ -719,18 +852,27 @@ export function DevelopmentWorkflowTab({
               <span className="font-mono text-[11px] uppercase tracking-wider px-2 py-0.5 rounded bg-pine-soft text-pine font-semibold">
                 Phase {selectedPhaseMeta.order} of 6
               </span>
-              {selectedPhase === currentPhase ? (
-                <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-brass-soft text-brass font-semibold">
-                  Current Active Phase
-                </span>
-              ) : (
+              <span
+                className={`font-mono text-[10px] uppercase px-2 py-0.5 rounded font-semibold ${
+                  blockedCount > 0
+                    ? "bg-[#fdecea] text-[#a63026]"
+                    : isCurrentActive
+                      ? "bg-brass-soft text-brass"
+                      : isPhaseCompleted
+                        ? "bg-pine-soft text-pine"
+                        : "bg-subtle text-ink-secondary border border-hairline"
+                }`}
+              >
+                {currentPositionLabel}
+              </span>
+              {!isCurrentActive && (
                 <button
                   type="button"
                   disabled={updatingPhase}
                   onClick={() => handleSetActivePhase(selectedPhase)}
                   className="text-[11px] font-semibold text-pine hover:underline"
                 >
-                  Set as Active Phase
+                  Move Project Here
                 </button>
               )}
             </div>
@@ -742,6 +884,23 @@ export function DevelopmentWorkflowTab({
               <span className="font-semibold text-pine">Phase Gate:</span>{" "}
               {selectedPhaseMeta.gateDeliverable}
             </p>
+
+            {/* Live Project Position Strip for Selected Phase */}
+            <div className="mt-2 rounded-lg bg-canvas border border-hairline px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5 min-w-0">
+                <p className="text-[11px] font-semibold text-ink">
+                  Where the project is at:{" "}
+                  <span className={blockedCount > 0 ? "text-[#a63026]" : "text-pine"}>
+                    {positionFocusText}
+                  </span>
+                </p>
+                <p className="text-[11px] font-mono text-ink-muted">
+                  {approvedCount} approved · {inProgressCount} in progress · {submittedCount} under
+                  review · {blockedCount} blocked ({isPhaseCompleted ? "100" : pct}%)
+                </p>
+              </div>
+            </div>
+
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
               <span className="text-[11px] text-ink-muted mr-1">Key disciplines:</span>
               {selectedPhaseMeta.keyDisciplines.map((cat) => (
@@ -1231,6 +1390,8 @@ export function DevelopmentWorkflowTab({
           </div>
         )}
       </section>
+        );
+      })()}
 
       {/* Draws, Change Orders, RFIs, Phase-Gate Sign-Offs & Phase 6 PM Handover */}
       <DevelopmentOpsPanels
