@@ -198,7 +198,28 @@ export function AppHeader() {
 
                   <div className="py-1">
                     <Link
-                      href="/company"
+                      href="/settings"
+                      id="nav-user-settings-link"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className={`flex items-center gap-2.5 px-3.5 py-2 text-xs transition-colors ${
+                        pathname === "/settings"
+                          ? "bg-pine-soft/70 text-pine font-semibold"
+                          : "text-ink hover:bg-canvas"
+                      }`}
+                    >
+                      <Settings className="w-4 h-4 text-pine shrink-0" />
+                      <div className="min-w-0">
+                        <p className="font-medium leading-tight">User Settings &amp; My Profile</p>
+                        <p className="text-[10px] text-ink-muted">
+                          Edit your name, title, password &amp; access
+                        </p>
+                      </div>
+                    </Link>
+
+                    <Link
+                      href="/settings?tab=company"
+                      id="nav-company-settings-link"
                       role="menuitem"
                       onClick={() => setMenuOpen(false)}
                       className={`flex items-center gap-2.5 px-3.5 py-2 text-xs transition-colors ${
@@ -209,15 +230,22 @@ export function AppHeader() {
                     >
                       <Users className="w-4 h-4 text-pine shrink-0" />
                       <div className="min-w-0">
-                        <p className="font-medium leading-tight">Company &amp; Employees</p>
+                        <p className="font-medium leading-tight">
+                          {!user.company || user.company.permissions.canManageCompany
+                            ? "Company Profile & Team"
+                            : "Company & My Permissions"}
+                        </p>
                         <p className="text-[10px] text-ink-muted">
-                          Team logins &amp; employee permissions
+                          {!user.company || user.company.permissions.canManageCompany
+                            ? "Manage company profile, logins & permissions"
+                            : "View company details & your role access"}
                         </p>
                       </div>
                     </Link>
 
                     <Link
-                      href="/billing"
+                      href="/settings?tab=billing"
+                      id="nav-billing-settings-link"
                       role="menuitem"
                       onClick={() => setMenuOpen(false)}
                       className={`flex items-center gap-2.5 px-3.5 py-2 text-xs transition-colors ${

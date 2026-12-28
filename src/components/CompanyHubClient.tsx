@@ -59,7 +59,7 @@ interface CompanyPayload {
 
 const PROVINCES = ["ON", "BC", "AB", "QC", "MB", "SK", "NS", "NB", "NL", "PE"];
 
-export function CompanyHubClient() {
+export function CompanyHubClient({ embedded = false }: { embedded?: boolean } = {}) {
   const [data, setData] = useState<CompanyPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -268,7 +268,13 @@ export function CompanyHubClient() {
   ).length;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+    <div
+      className={
+        embedded
+          ? "space-y-6"
+          : "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6"
+      }
+    >
       {/* Top Company Header */}
       <section className="arch-card rounded-xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
