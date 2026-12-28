@@ -27,7 +27,10 @@ import {
 } from "@/lib/constants";
 import { StatusBadge } from "@/components/ui";
 import { buildPortfolioActionQueues } from "@/lib/workflow-intelligence";
-import { classifyProject } from "@/lib/project-lifecycle";
+import {
+  PortfolioProjectsGrid,
+  type PortfolioCardProject,
+} from "@/components/PortfolioProjectsGrid";
 
 export const dynamic = "force-dynamic";
 
@@ -431,262 +434,63 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* Active Portfolio Assets */}
-      <section className="space-y-5">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-semibold text-ink">Properties &amp; Projects ({projects.length})</h2>
-          </div>
-          <div className="hidden sm:flex items-center gap-4 shrink-0">
-            <Link
-              href="/guarantors"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary hover:text-pine hover:underline"
-            >
-              Guarantor Profiles
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-            <Link
-              href="/marketplace"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-pine hover:underline"
-            >
-              Browse Canadian Providers ({providerCount})
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
+      {/* Categorized Portfolio Assets: Under Contract, Development, Value-Add, Stabilized */}
+      <PortfolioProjectsGrid
+        projects={projects.map((project): PortfolioCardProject => {
+          const reqTotal = project.requirements.length;
+          const reqAwarded = project.requirements.filter((r) => r.status === "AWARDED").length;
+          const openBidsCount = project.requirements.reduce(
+            (sum, r) =>
+              sum +
+              r.bids.filter((b) => b.status === "SUBMITTED" || b.status === "SHORTLISTED").length,
+            0
+          );
+          const connectedPartyIds = new Set<string>();
+          project.requirements.forEach((r) => {
+            r.bids.forEach((b) => connectedPartyIds.add(b.providerId));
+            r.invitations.forEach((i) => connectedPartyIds.add(i.providerId));
+          });
+          const leaseCount = project.portfolioRecords.filter(
+            (r) => r.recordType === "LEASE"
+          ).length;
+          const billCount = project.portfolioRecords.filter(
+            (r) => r.recordType === "OPERATING_BILL"
+          ).length;
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {projects.map((project) => {
-            const reqTotal = project.requirements.length;
-            const reqAwarded = project.requirements.filter((r) => r.status === "AWARDED").length;
-            const openBidsCount = project.requirements.reduce(
-              (sum, r) =>
-                sum +
-                r.bids.filter((b) => b.status === "SUBMITTED" || b.status === "SHORTLISTED").length,
-              0
-            );
-            const connectedPartyIds = new Set<string>();
-            project.requirements.forEach((r) => {
-              r.bids.forEach((b) => connectedPartyIds.add(b.providerId));
-              r.invitations.forEach((i) => connectedPartyIds.add(i.providerId));
-            });
-
-            const leaseCount = project.portfolioRecords.filter(
-              (r) => r.recordType === "LEASE"
-            ).length;
-            const billCount = project.portfolioRecords.filter(
-              (r) => r.recordType === "OPERATING_BILL"
-            ).length;
-            const handoffCount = project.interPartyRequests.length;
-            const daysLeft = daysUntil(project.targetCloseDate);
-
-            return (
-              <article
-                key={project.id}
-                className="arch-card arch-card-hover rounded-xl overflow-hidden flex flex-col"
-              >
-                {/* Architectural image banner */}
-                <Link
-                  href={`/projects/${project.id}`}
-                  className="relative block h-44 bg-subtle overflow-hidden group"
-                >
-                  {project.imageUrl && (
-                    <img
-                      src={project.imageUrl}
-                      alt={project.name}
-                      className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
-                    />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
-                  <div className="absolute top-3 left-4 right-4 flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] font-medium px-2.5 py-1 rounded bg-black/55 text-white backdrop-blur-xs">
-                      {project.code}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className={`inline-flex items-center gap-1 text-[10px] font-mono uppercase px-2 py-0.5 rounded backdrop-blur-xs ${
-                          project.partyVisibilityMode === "CONNECTED"
-                            ? "bg-pine/85 text-white"
-                            : "bg-black/65 text-[#f0d8a8]"
-                        }`}
-                      >
-                        {project.partyVisibilityMode === "CONNECTED" ? (
-                          <Network className="w-3 h-3" />
-                        ) : (
-                          <EyeOff className="w-3 h-3" />
-                        )}
-                        {project.partyVisibilityMode === "CONNECTED"
-                          ? "Connected Network"
-                          : project.partyVisibilityMode === "PM_MEDIATED"
-                            ? "PM-Mediated"
-                            : "Blind / Private"}
-                      </span>
-                      <StatusBadge status={project.status} className="shadow-xs" />
-                    </div>
-                  </div>
-                  <div className="absolute bottom-3 left-4 right-4 text-white">
-                    <p className="text-xs font-medium text-white/85 flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5" />
-                      {project.address}, {project.city}, {project.region}
-                    </p>
-                    <h3 className="mt-0.5 text-xl font-semibold leading-snug tracking-tight">
-                      {project.name}
-                    </h3>
-                  </div>
-                </Link>
-
-                {/* Body */}
-                <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                  <div className="space-y-4">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
-                      {(() => {
-                        const cls = classifyProject(project);
-                        return (
-                          <>
-                            <span
-                              className={`px-2 py-0.5 rounded font-semibold ${
-                                cls.isNewBuildLand
-                                  ? "bg-brass-soft text-brass"
-                                  : "bg-pine-soft text-pine"
-                              }`}
-                            >
-                              {cls.shortBadge}
-                            </span>
-                            <span
-                              className={`px-1.5 py-0.5 rounded font-mono text-[10px] uppercase font-semibold ${
-                                cls.closingPhase === "POST_CLOSE"
-                                  ? "bg-pine text-white"
-                                  : "bg-canvas text-ink border border-hairline"
-                              }`}
-                            >
-                              {cls.closingBadge}
-                            </span>
-                          </>
-                        );
-                      })()}
-                      <span className="px-2 py-0.5 rounded bg-subtle text-ink font-medium border border-hairline">
-                        {assetClassMap[project.assetClass] ?? project.assetClass}
-                      </span>
-                      {(project.developmentManagementMode === "OWNER_LED" ||
-                        project.developmentManagementMode === "CO_DEVELOPMENT" ||
-                        project.developmentManagerName) && (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-brass font-medium">
-                          <HardHat className="w-3 h-3" />
-                          {project.developmentManagementMode === "OWNER_LED"
-                            ? "DM: Owner-Led"
-                            : project.developmentManagementMode === "CO_DEVELOPMENT"
-                              ? `Co-DM: Owner + ${project.developmentManagerContact || project.developmentManagerName || "DM"}`
-                              : `DM: ${project.developmentManagerContact || project.developmentManagerName}`}
-                        </span>
-                      )}
-                      {project.propertyManagerName && (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-pine font-medium">
-                          <KeyRound className="w-3 h-3" />
-                          PM: {project.propertyManagerContact || project.propertyManagerName}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Highlighted Portfolio Metrics Strip */}
-                    <div className="grid grid-cols-3 gap-3 p-3 rounded-lg bg-canvas border border-hairline">
-                      <div>
-                        <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-                          Asset Value
-                        </p>
-                        <p className="mt-0.5 text-sm font-mono font-semibold tabular-nums text-ink">
-                          {formatCurrency(project.purchasePrice, "CAD", true)}
-                        </p>
-                      </div>
-                      <div className="border-l border-hairline pl-3">
-                        <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-                          In-Place NOI
-                        </p>
-                        <p className="mt-0.5 text-sm font-mono font-semibold tabular-nums text-pine">
-                          {project.inPlaceNoi
-                            ? formatCurrency(project.inPlaceNoi, "CAD", true)
-                            : `${project.squareFeet.toLocaleString("en-CA")} SF`}
-                        </p>
-                      </div>
-                      <div className="border-l border-hairline pl-3">
-                        <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-                          Target Close
-                        </p>
-                        <p className="mt-0.5 text-sm font-medium tabular-nums text-ink flex items-center gap-1">
-                          <Calendar className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-                          <span>{daysLeft > 0 ? `${daysLeft}d` : formatDate(project.targetCloseDate)}</span>
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Portfolio Operations & Connected Parties Summary */}
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-secondary">
-                      <span className="inline-flex items-center gap-1">
-                        <Receipt className="w-3.5 h-3.5 text-brass" />
-                        {leaseCount} leases · {billCount} bills
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Users className="w-3.5 h-3.5 text-pine" />
-                        {connectedPartyIds.size} related parties ({reqAwarded}/{reqTotal} awarded)
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Network className="w-3.5 h-3.5 text-pine" />
-                        {handoffCount} inter-party handoffs
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Quick jump footer */}
-                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-hairline">
-                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                      {(project.dealType === "GROUND_UP_DEVELOPMENT" ||
-                        project.dealType === "VALUE_ADD_REHAB" ||
-                        project.developmentManagementMode === "OWNER_LED" ||
-                        project.developmentManagementMode === "CO_DEVELOPMENT" ||
-                        project.developmentManagerName) && (
-                        <Link
-                          href={`/projects/${project.id}?tab=development`}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-md bg-brass-soft text-brass border border-[#e4d3b3] hover:opacity-90 transition-opacity whitespace-nowrap"
-                        >
-                          <HardHat className="w-3 h-3 shrink-0" />
-                          Dev Workflow
-                        </Link>
-                      )}
-                      <Link
-                        href={`/projects/${project.id}?tab=interparty`}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-md bg-subtle text-ink hover:bg-muted transition-colors whitespace-nowrap"
-                      >
-                        <Shield className="w-3 h-3 text-pine shrink-0" />
-                        Privacy &amp; Routing
-                      </Link>
-                      <Link
-                        href={`/projects/${project.id}?tab=matching`}
-                        className="text-[11px] font-medium px-2 py-1 rounded-md bg-canvas border border-hairline text-ink-secondary hover:text-ink transition-colors whitespace-nowrap"
-                      >
-                        Match Parties
-                      </Link>
-                      {openBidsCount > 0 && (
-                        <Link
-                          href={`/projects/${project.id}?tab=bids`}
-                          className="text-[11px] font-medium px-2 py-1 rounded-md bg-brass-soft text-brass border border-[#e4d3b3] whitespace-nowrap"
-                        >
-                          Bids ({openBidsCount})
-                        </Link>
-                      )}
-                    </div>
-                    <Link
-                      href={`/projects/${project.id}`}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-pine hover:text-pine-hover shrink-0 whitespace-nowrap"
-                    >
-                      Open Portfolio Vault
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      </section>
+          return {
+            id: project.id,
+            code: project.code,
+            name: project.name,
+            address: project.address,
+            city: project.city,
+            region: project.region,
+            imageUrl: project.imageUrl,
+            status: project.status,
+            dealType: project.dealType,
+            propertyCategory: project.propertyCategory,
+            closingPhase: project.closingPhase,
+            assetClass: project.assetClass,
+            partyVisibilityMode: project.partyVisibilityMode,
+            developmentManagementMode: project.developmentManagementMode,
+            developmentManagerName: project.developmentManagerName,
+            developmentManagerContact: project.developmentManagerContact,
+            propertyManagerName: project.propertyManagerName,
+            propertyManagerContact: project.propertyManagerContact,
+            purchasePrice: project.purchasePrice,
+            inPlaceNoi: project.inPlaceNoi,
+            squareFeet: project.squareFeet,
+            targetCloseDate: project.targetCloseDate.toISOString(),
+            reqTotal,
+            reqAwarded,
+            openBidsCount,
+            connectedPartyCount: connectedPartyIds.size,
+            leaseCount,
+            billCount,
+            handoffCount: project.interPartyRequests.length,
+          };
+        })}
+        providerCount={providerCount}
+      />
 
       {/* How Archeon Works — platform explanation (kept below the portfolio) */}
       <section aria-label="How Archeon works" className="pt-8 border-t border-hairline space-y-1.5">

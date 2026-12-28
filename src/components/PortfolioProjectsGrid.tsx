@@ -1,0 +1,598 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  Building2,
+  Calendar,
+  EyeOff,
+  Factory,
+  FileSignature,
+  Filter,
+  HardHat,
+  Home,
+  KeyRound,
+  MapPin,
+  Network,
+  Receipt,
+  Shield,
+  Sparkles,
+  TrendingUp,
+  Users,
+} from "lucide-react";
+import {
+  ASSET_CLASSES,
+  daysUntil,
+  formatCurrency,
+  formatDate,
+} from "@/lib/constants";
+import { classifyProject } from "@/lib/project-lifecycle";
+import { StatusBadge } from "@/components/ui";
+
+export type PortfolioStageCategory =
+  | "UNDER_CONTRACT"
+  | "DEVELOPMENT"
+  | "VALUE_ADD"
+  | "STABILIZED";
+
+export type ProjectSectorFilter = "ALL" | "INDUSTRIAL" | "COMMERCIAL" | "RESIDENTIAL";
+
+export interface PortfolioCardProject {
+  id: string;
+  code: string;
+  name: string;
+  address: string;
+  city: string;
+  region: string;
+  imageUrl: string | null;
+  status: string;
+  dealType: string;
+  propertyCategory: string | null;
+  closingPhase: string | null;
+  assetClass: string;
+  partyVisibilityMode: string;
+  developmentManagementMode: string | null;
+  developmentManagerName: string | null;
+  developmentManagerContact: string | null;
+  propertyManagerName: string | null;
+  propertyManagerContact: string | null;
+  purchasePrice: number;
+  inPlaceNoi: number | null;
+  squareFeet: number;
+  targetCloseDate: string;
+  reqTotal: number;
+  reqAwarded: number;
+  openBidsCount: number;
+  connectedPartyCount: number;
+  leaseCount: number;
+  billCount: number;
+  handoffCount: number;
+}
+
+const ASSET_CLASS_MAP = Object.fromEntries(ASSET_CLASSES.map((a) => [a.value, a.label]));
+
+const CATEGORY_META: {
+  key: PortfolioStageCategory;
+  label: string;
+  description: string;
+  badgeClass: string;
+  dotClass: string;
+  icon: typeof FileSignature;
+}[] = [
+  {
+    key: "UNDER_CONTRACT",
+    label: "Under Contract",
+    description: "Pre-close acquisitions in due diligence, financing & closing conditions",
+    badgeClass: "bg-brass-soft text-brass border border-brass/25",
+    dotClass: "bg-brass",
+    icon: FileSignature,
+  },
+  {
+    key: "DEVELOPMENT",
+    label: "Development",
+    description: "Ground-up new builds & land development moving through permits and construction",
+    badgeClass: "bg-[#f3ece0] text-[#8a5a18] border border-[#e2cfa8]",
+    dotClass: "bg-[#a66d1c]",
+    icon: HardHat,
+  },
+  {
+    key: "VALUE_ADD",
+    label: "Value-Add",
+    description: "Existing buildings undergoing renovation, repositioning, or lease-up",
+    badgeClass: "bg-[#e7f0fb] text-[#1d4f8c] border border-[#c5dbf5]",
+    dotClass: "bg-[#1d4f8c]",
+    icon: TrendingUp,
+  },
+  {
+    key: "STABILIZED",
+    label: "Stabilized",
+    description: "Income-producing properties managed for steady NOI & cash flow",
+    badgeClass: "bg-pine-soft text-pine border border-pine/20",
+    dotClass: "bg-pine",
+    icon: Sparkles,
+  },
+];
+
+const SECTOR_FILTERS: {
+  key: ProjectSectorFilter;
+  label: string;
+  icon: typeof Building2;
+}[] = [
+  { key: "ALL", label: "All Types", icon: Filter },
+  { key: "INDUSTRIAL", label: "Industrial", icon: Factory },
+  { key: "COMMERCIAL", label: "Commercial", icon: Building2 },
+  { key: "RESIDENTIAL", label: "Residential", icon: Home },
+];
+
+export function getPortfolioCategory(project: PortfolioCardProject): PortfolioStageCategory {
+  const cls = classifyProject(project);
+  if (cls.closingPhase === "PRE_CLOSE") {
+    return "UNDER_CONTRACT";
+  }
+  if (cls.projectType === "NEW_BUILD_DEVELOPMENT") {
+    return "DEVELOPMENT";
+  }
+  if (cls.projectType === "EXISTING_VALUE_ADD") {
+    return "VALUE_ADD";
+  }
+  return "STABILIZED";
+}
+
+export function getProjectSectorLabel(assetClass: string): "Industrial" | "Commercial" | "Residential" {
+  switch (assetClass) {
+    case "INDUSTRIAL":
+    case "SELF_STORAGE":
+    case "DATA_CENTER":
+      return "Industrial";
+    case "MULTIFAMILY":
+      return "Residential";
+    case "OFFICE":
+    case "RETAIL":
+    case "HOSPITALITY":
+    case "MIXED_USE":
+    default:
+      return "Commercial";
+  }
+}
+
+function matchesSector(assetClass: string, sector: ProjectSectorFilter): boolean {
+  if (sector === "ALL") return true;
+  if (sector === "INDUSTRIAL") {
+    return assetClass === "INDUSTRIAL" || assetClass === "SELF_STORAGE" || assetClass === "DATA_CENTER";
+  }
+  if (sector === "RESIDENTIAL") {
+    return assetClass === "MULTIFAMILY" || assetClass === "MIXED_USE";
+  }
+  if (sector === "COMMERCIAL") {
+    return (
+      assetClass === "OFFICE" ||
+      assetClass === "RETAIL" ||
+      assetClass === "HOSPITALITY" ||
+      assetClass === "MIXED_USE"
+    );
+  }
+  return true;
+}
+
+export function PortfolioProjectsGrid({
+  projects,
+  providerCount,
+}: {
+  projects: PortfolioCardProject[];
+  providerCount: number;
+}) {
+  const [selectedCategory, setSelectedCategory] = useState<PortfolioStageCategory | "ALL">("ALL");
+  const [selectedSector, setSelectedSector] = useState<ProjectSectorFilter>("ALL");
+
+  const sectorFiltered = useMemo(
+    () => projects.filter((p) => matchesSector(p.assetClass, selectedSector)),
+    [projects, selectedSector]
+  );
+
+  const groupedByCategory = useMemo(() => {
+    const map: Record<PortfolioStageCategory, PortfolioCardProject[]> = {
+      UNDER_CONTRACT: [],
+      DEVELOPMENT: [],
+      VALUE_ADD: [],
+      STABILIZED: [],
+    };
+    for (const p of sectorFiltered) {
+      map[getPortfolioCategory(p)].push(p);
+    }
+    return map;
+  }, [sectorFiltered]);
+
+  const visibleCategories =
+    selectedCategory === "ALL"
+      ? CATEGORY_META
+      : CATEGORY_META.filter((c) => c.key === selectedCategory);
+
+  return (
+    <section className="space-y-5">
+      {/* Header row */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-ink">
+            Properties &amp; Projects ({sectorFiltered.length}
+            {selectedSector !== "ALL" ? ` of ${projects.length}` : ""})
+          </h2>
+          <p className="text-xs text-ink-secondary">
+            Organized by lifecycle category — filter by Industrial, Commercial, or Residential across
+            every category.
+          </p>
+        </div>
+        <div className="hidden sm:flex items-center gap-4 shrink-0">
+          <Link
+            href="/guarantors"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary hover:text-pine hover:underline"
+          >
+            Guarantor Profiles
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+          <Link
+            href="/marketplace"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-pine hover:underline"
+          >
+            Browse Canadian Providers ({providerCount})
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+      </div>
+
+      {/* Category & Project Type Filter Bar */}
+      <div className="arch-card rounded-xl p-4 space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Category Tabs */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-ink-muted mr-1">
+              Category:
+            </span>
+            <button
+              type="button"
+              id="filter-cat-all"
+              onClick={() => setSelectedCategory("ALL")}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+                selectedCategory === "ALL"
+                  ? "bg-pine text-white shadow-xs"
+                  : "bg-canvas text-ink-secondary border border-hairline hover:text-ink hover:border-border-strong"
+              }`}
+            >
+              All Categories ({sectorFiltered.length})
+            </button>
+            {CATEGORY_META.map((cat) => {
+              const count = groupedByCategory[cat.key].length;
+              const active = selectedCategory === cat.key;
+              return (
+                <button
+                  key={cat.key}
+                  type="button"
+                  id={`filter-cat-${cat.key.toLowerCase()}`}
+                  onClick={() => setSelectedCategory(cat.key)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+                    active
+                      ? "bg-pine text-white shadow-xs"
+                      : "bg-canvas text-ink-secondary border border-hairline hover:text-ink hover:border-border-strong"
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${active ? "bg-white" : cat.dotClass}`}
+                  />
+                  {cat.label}
+                  <span
+                    className={`font-mono text-[10px] px-1.5 py-0.2 rounded ${
+                      active ? "bg-white/20 text-white" : "bg-subtle text-ink-muted"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Project Type Filter (Industrial / Commercial / Residential) */}
+          <div className="flex flex-wrap items-center gap-1.5 lg:border-l lg:border-hairline lg:pl-3">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-ink-muted mr-1">
+              Type:
+            </span>
+            {SECTOR_FILTERS.map((sec) => {
+              const Icon = sec.icon;
+              const active = selectedSector === sec.key;
+              const secCount = projects.filter((p) => matchesSector(p.assetClass, sec.key)).length;
+              return (
+                <button
+                  key={sec.key}
+                  type="button"
+                  id={`filter-type-${sec.key.toLowerCase()}`}
+                  onClick={() => setSelectedSector(sec.key)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                    active
+                      ? "bg-ink text-white shadow-xs"
+                      : "bg-surface text-ink-secondary border border-hairline hover:text-ink hover:border-pine"
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{sec.label}</span>
+                  <span
+                    className={`font-mono text-[10px] ${
+                      active ? "text-white/80" : "text-ink-muted"
+                    }`}
+                  >
+                    ({secCount})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Categorized Sections */}
+      <div className="space-y-8">
+        {visibleCategories.map((cat) => {
+          const items = groupedByCategory[cat.key];
+          const Icon = cat.icon;
+
+          return (
+            <div key={cat.key} className="space-y-3.5">
+              {/* Category Section Header */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-hairline">
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold ${cat.badgeClass}`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    {cat.label}
+                  </span>
+                  <span className="font-mono text-xs text-ink-muted">
+                    {items.length} {items.length === 1 ? "project" : "projects"}
+                  </span>
+                  <span className="hidden md:inline text-xs text-ink-secondary">
+                    · {cat.description}
+                  </span>
+                </div>
+                {selectedSector !== "ALL" && (
+                  <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-subtle text-ink-secondary border border-hairline">
+                    Filtered: {selectedSector}
+                  </span>
+                )}
+              </div>
+
+              {items.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-hairline bg-canvas/70 px-5 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <p className="text-xs text-ink-muted">
+                    No{" "}
+                    {selectedSector !== "ALL" ? `${selectedSector.toLowerCase()} ` : ""}
+                    projects currently in <strong>{cat.label}</strong>.
+                  </p>
+                  {selectedSector !== "ALL" && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSector("ALL")}
+                      className="text-xs font-semibold text-pine hover:underline self-start sm:self-auto"
+                    >
+                      Show All Project Types
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  {items.map((project) => {
+                    const daysLeft = daysUntil(project.targetCloseDate);
+                    const cls = classifyProject(project);
+                    const sectorLabel = getProjectSectorLabel(project.assetClass);
+
+                    return (
+                      <article
+                        key={project.id}
+                        className="arch-card arch-card-hover rounded-xl overflow-hidden flex flex-col"
+                      >
+                        {/* Architectural image banner */}
+                        <Link
+                          href={`/projects/${project.id}`}
+                          className="relative block h-44 bg-subtle overflow-hidden group"
+                        >
+                          {project.imageUrl && (
+                            <img
+                              src={project.imageUrl}
+                              alt={project.name}
+                              className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
+                            />
+                          )}
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
+                          <div className="absolute top-3 left-4 right-4 flex items-center justify-between gap-2">
+                            <span className="font-mono text-[11px] font-medium px-2.5 py-1 rounded bg-black/55 text-white backdrop-blur-xs">
+                              {project.code}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`inline-flex items-center gap-1 text-[10px] font-mono uppercase px-2 py-0.5 rounded backdrop-blur-xs ${
+                                  project.partyVisibilityMode === "CONNECTED"
+                                    ? "bg-pine/85 text-white"
+                                    : "bg-black/65 text-[#f0d8a8]"
+                                }`}
+                              >
+                                {project.partyVisibilityMode === "CONNECTED" ? (
+                                  <Network className="w-3 h-3" />
+                                ) : (
+                                  <EyeOff className="w-3 h-3" />
+                                )}
+                                {project.partyVisibilityMode === "CONNECTED"
+                                  ? "Connected Network"
+                                  : project.partyVisibilityMode === "PM_MEDIATED"
+                                    ? "PM-Mediated"
+                                    : "Blind / Private"}
+                              </span>
+                              <StatusBadge status={project.status} className="shadow-xs" />
+                            </div>
+                          </div>
+                          <div className="absolute bottom-3 left-4 right-4 text-white">
+                            <p className="text-xs font-medium text-white/85 flex items-center gap-1.5">
+                              <MapPin className="w-3.5 h-3.5" />
+                              {project.address}, {project.city}, {project.region}
+                            </p>
+                            <h3 className="mt-0.5 text-xl font-semibold leading-snug tracking-tight">
+                              {project.name}
+                            </h3>
+                          </div>
+                        </Link>
+
+                        {/* Body */}
+                        <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+                          <div className="space-y-4">
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
+                              <span
+                                className={`px-2 py-0.5 rounded font-semibold ${
+                                  cls.isNewBuildLand
+                                    ? "bg-brass-soft text-brass"
+                                    : "bg-pine-soft text-pine"
+                                }`}
+                              >
+                                {cls.shortBadge}
+                              </span>
+                              <span
+                                className={`px-1.5 py-0.5 rounded font-mono text-[10px] uppercase font-semibold ${
+                                  cls.closingPhase === "POST_CLOSE"
+                                    ? "bg-pine text-white"
+                                    : "bg-canvas text-ink border border-hairline"
+                                }`}
+                              >
+                                {cls.closingBadge}
+                              </span>
+                              <span className="px-2 py-0.5 rounded bg-subtle text-ink font-medium border border-hairline">
+                                {sectorLabel} ·{" "}
+                                {ASSET_CLASS_MAP[project.assetClass] ?? project.assetClass}
+                              </span>
+                              {(project.developmentManagementMode === "OWNER_LED" ||
+                                project.developmentManagementMode === "CO_DEVELOPMENT" ||
+                                project.developmentManagerName) && (
+                                <span className="inline-flex items-center gap-1 text-[11px] text-brass font-medium">
+                                  <HardHat className="w-3 h-3" />
+                                  {project.developmentManagementMode === "OWNER_LED"
+                                    ? "DM: Owner-Led"
+                                    : project.developmentManagementMode === "CO_DEVELOPMENT"
+                                      ? `Co-DM: Owner + ${project.developmentManagerContact || project.developmentManagerName || "DM"}`
+                                      : `DM: ${project.developmentManagerContact || project.developmentManagerName}`}
+                                </span>
+                              )}
+                              {project.propertyManagerName && (
+                                <span className="inline-flex items-center gap-1 text-[11px] text-pine font-medium">
+                                  <KeyRound className="w-3 h-3" />
+                                  PM: {project.propertyManagerContact || project.propertyManagerName}
+                                </span>
+                              )}
+                            </div>
+
+                            {/* Highlighted Portfolio Metrics Strip */}
+                            <div className="grid grid-cols-3 gap-3 p-3 rounded-lg bg-canvas border border-hairline">
+                              <div>
+                                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                                  Asset Value
+                                </p>
+                                <p className="mt-0.5 text-sm font-mono font-semibold tabular-nums text-ink">
+                                  {formatCurrency(project.purchasePrice, "CAD", true)}
+                                </p>
+                              </div>
+                              <div className="border-l border-hairline pl-3">
+                                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                                  In-Place NOI
+                                </p>
+                                <p className="mt-0.5 text-sm font-mono font-semibold tabular-nums text-pine">
+                                  {project.inPlaceNoi
+                                    ? formatCurrency(project.inPlaceNoi, "CAD", true)
+                                    : `${project.squareFeet.toLocaleString("en-CA")} SF`}
+                                </p>
+                              </div>
+                              <div className="border-l border-hairline pl-3">
+                                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                                  Target Close
+                                </p>
+                                <p className="mt-0.5 text-sm font-medium tabular-nums text-ink flex items-center gap-1">
+                                  <Calendar className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                                  <span>
+                                    {daysLeft > 0
+                                      ? `${daysLeft}d`
+                                      : formatDate(project.targetCloseDate)}
+                                  </span>
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Portfolio Operations & Connected Parties Summary */}
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-secondary">
+                              <span className="inline-flex items-center gap-1">
+                                <Receipt className="w-3.5 h-3.5 text-brass" />
+                                {project.leaseCount} leases · {project.billCount} bills
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <Users className="w-3.5 h-3.5 text-pine" />
+                                {project.connectedPartyCount} related parties ({project.reqAwarded}/
+                                {project.reqTotal} awarded)
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <Network className="w-3.5 h-3.5 text-pine" />
+                                {project.handoffCount} inter-party handoffs
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Quick jump footer */}
+                          <div className="flex items-center justify-between gap-2 pt-3 border-t border-hairline">
+                            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                              {(project.dealType === "GROUND_UP_DEVELOPMENT" ||
+                                project.dealType === "VALUE_ADD_REHAB" ||
+                                project.developmentManagementMode === "OWNER_LED" ||
+                                project.developmentManagementMode === "CO_DEVELOPMENT" ||
+                                project.developmentManagerName) && (
+                                <Link
+                                  href={`/projects/${project.id}?tab=development`}
+                                  className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-md bg-brass-soft text-brass border border-[#e4d3b3] hover:opacity-90 transition-opacity whitespace-nowrap"
+                                >
+                                  <HardHat className="w-3 h-3 shrink-0" />
+                                  Dev Workflow
+                                </Link>
+                              )}
+                              <Link
+                                href={`/projects/${project.id}?tab=interparty`}
+                                className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-md bg-subtle text-ink hover:bg-muted transition-colors whitespace-nowrap"
+                              >
+                                <Shield className="w-3 h-3 text-pine shrink-0" />
+                                Privacy &amp; Routing
+                              </Link>
+                              <Link
+                                href={`/projects/${project.id}?tab=matching`}
+                                className="text-[11px] font-medium px-2 py-1 rounded-md bg-canvas border border-hairline text-ink-secondary hover:text-ink transition-colors whitespace-nowrap"
+                              >
+                                Match Parties
+                              </Link>
+                              {project.openBidsCount > 0 && (
+                                <Link
+                                  href={`/projects/${project.id}?tab=bids`}
+                                  className="text-[11px] font-medium px-2 py-1 rounded-md bg-brass-soft text-brass border border-[#e4d3b3] whitespace-nowrap"
+                                >
+                                  Bids ({project.openBidsCount})
+                                </Link>
+                              )}
+                            </div>
+                            <Link
+                              href={`/projects/${project.id}`}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-pine hover:text-pine-hover shrink-0 whitespace-nowrap"
+                            >
+                              Open Portfolio Vault
+                              <ArrowRight className="w-3.5 h-3.5" />
+                            </Link>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
