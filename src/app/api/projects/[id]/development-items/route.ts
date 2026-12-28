@@ -4,7 +4,7 @@ import path from "path";
 import { prisma } from "@/lib/prisma";
 import {
   DEVELOPMENT_PHASES,
-  PHASE_STARTER_TEMPLATES,
+  getSuggestedPhaseSteps,
   type DevelopmentPhaseKey,
 } from "@/lib/development-workflow";
 
@@ -51,11 +51,26 @@ export async function POST(
       where: { id },
       select: {
         id: true,
+        status: true,
+        closingPhase: true,
         sponsorContact: true,
         developmentManagerName: true,
         developmentManagerContact: true,
         allowDmUploads: true,
         developmentPhase: true,
+        requirements: {
+          select: {
+            category: true,
+            assignedFirmName: true,
+            awardedBidId: true,
+            bids: {
+              select: {
+                id: true,
+                provider: { select: { name: true } },
+              },
+            },
+          },
+        },
       },
     });
     if (!project) {
@@ -121,13 +136,31 @@ export async function POST(
     } else {
       const body = await req.json();
 
-      // Starter checklist seed for a given phase
+      // Starter checklist seed for a given phase (all steps or a single suggested step)
       if (body.action === "seed_phase") {
         const targetPhase = String(body.phase || project.developmentPhase) as DevelopmentPhaseKey;
-        const templates = PHASE_STARTER_TEMPLATES[targetPhase];
-        if (!templates) {
+        if (!VALID_PHASES.has(targetPhase)) {
           return NextResponse.json({ error: "Invalid development phase" }, { status: 400 });
         }
+        const isAcquired =
+          project.closingPhase === "POST_CLOSE" || project.status === "CLOSED";
+        let templates = getSuggestedPhaseSteps(targetPhase, { isAcquired });
+        if (typeof body.templateTitle === "string" && body.templateTitle.trim()) {
+          const wanted = body.templateTitle.trim().toLowerCase();
+          templates = templates.filter((t) => t.title.toLowerCase() === wanted);
+        }
+
+        const firmByCategory = new Map<string, string>();
+        for (const reqItem of project.requirements) {
+          const awardedBid = reqItem.awardedBidId
+            ? reqItem.bids.find((b) => b.id === reqItem.awardedBidId)
+            : null;
+          const firmName = reqItem.assignedFirmName || awardedBid?.provider.name || null;
+          if (firmName && !firmByCategory.has(reqItem.category)) {
+            firmByCategory.set(reqItem.category, firmName);
+          }
+        }
+
         const existing = await prisma.developmentWorkItem.findMany({
           where: { projectId: project.id, phase: targetPhase },
           select: { title: true },
@@ -149,6 +182,7 @@ export async function POST(
               itemType: t.itemType,
               title: t.title,
               assignedCategory: t.assignedCategory,
+              assignedPartyName: firmByCategory.get(t.assignedCategory) ?? null,
               status: "NOT_STARTED",
               dueDate: new Date(Date.now() + (idx + 1) * 14 * 24 * 60 * 60 * 1000),
               uploadedBy: actorName,

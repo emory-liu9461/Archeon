@@ -35,6 +35,7 @@ import {
   DEVELOPMENT_PHASES,
   DEVELOPMENT_PHASE_MAP,
   getDevelopmentPhaseIndex,
+  getSuggestedPhaseSteps,
   type DevelopmentItemStatus,
   type DevelopmentItemType,
   type DevelopmentManagementMode,
@@ -87,14 +88,34 @@ export function DevelopmentWorkflowTab({
   const [file, setFile] = useState<File | null>(null);
   const [savingItem, setSavingItem] = useState(false);
   const [seedingPhase, setSeedingPhase] = useState(false);
+  const [seedingStepTitle, setSeedingStepTitle] = useState<string | null>(null);
   const [updatingPhase, setUpdatingPhase] = useState(false);
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const isAcquired =
+    project.closingPhase === "POST_CLOSE" || project.status === "CLOSED";
   const allItems: SerializedDevelopmentWorkItem[] = project.developmentWorkItems ?? [];
   const selectedPhaseMeta = DEVELOPMENT_PHASE_MAP[selectedPhase] ?? DEVELOPMENT_PHASES[0];
   const phaseItems = allItems.filter((i) => i.phase === selectedPhase);
+  const suggestedSteps = getSuggestedPhaseSteps(selectedPhase, { isAcquired });
+  const existingPhaseTitles = new Set(phaseItems.map((i) => i.title.toLowerCase()));
+  const remainingSuggestedSteps = suggestedSteps.filter(
+    (s) => !existingPhaseTitles.has(s.title.toLowerCase())
+  );
+
+  // Map already-engaged or awarded consultant firms by service category
+  const firmByCategory = new Map<string, string>();
+  for (const reqItem of project.requirements ?? []) {
+    const awardedBid = reqItem.awardedBidId
+      ? reqItem.bids.find((b) => b.id === reqItem.awardedBidId)
+      : null;
+    const firmName = reqItem.assignedFirmName || awardedBid?.provider?.name || null;
+    if (firmName && !firmByCategory.has(reqItem.category)) {
+      firmByCategory.set(reqItem.category, firmName);
+    }
+  }
 
   const totalApproved = allItems.filter((i) => i.status === "APPROVED").length;
   const totalBlocked = allItems.filter((i) => i.status === "BLOCKED").length;
@@ -188,8 +209,12 @@ export function DevelopmentWorkflowTab({
     }
   }
 
-  async function handleSeedPhase() {
-    setSeedingPhase(true);
+  async function handleSeedPhase(templateTitle?: string) {
+    if (templateTitle) {
+      setSeedingStepTitle(templateTitle);
+    } else {
+      setSeedingPhase(true);
+    }
     setError(null);
     try {
       const res = await fetch(`/api/projects/${project.id}/development-items`, {
@@ -198,6 +223,7 @@ export function DevelopmentWorkflowTab({
         body: JSON.stringify({
           action: "seed_phase",
           phase: selectedPhase,
+          templateTitle,
           uploadedBy: resolvedActorName,
           uploadedByRole: resolvedUploadRole,
         }),
@@ -205,15 +231,18 @@ export function DevelopmentWorkflowTab({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to load checklist");
       setFeedback(
-        data.addedCount > 0
-          ? `Added ${data.addedCount} standard Canadian deliverables for ${selectedPhaseMeta.label}.`
-          : `All starter deliverables for ${selectedPhaseMeta.label} are already in place.`
+        templateTitle
+          ? `Added suggested step "${templateTitle}" to ${selectedPhaseMeta.label}.`
+          : data.addedCount > 0
+            ? `Added ${data.addedCount} suggested steps for ${selectedPhaseMeta.label}.`
+            : `All suggested steps for ${selectedPhaseMeta.label} are already in place.`
       );
       await onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load starter checklist");
     } finally {
       setSeedingPhase(false);
+      setSeedingStepTitle(null);
     }
   }
 
@@ -738,12 +767,16 @@ export function DevelopmentWorkflowTab({
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
-              disabled={seedingPhase}
-              onClick={handleSeedPhase}
+              disabled={seedingPhase || remainingSuggestedSteps.length === 0}
+              onClick={() => handleSeedPhase()}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-medium bg-surface border border-hairline text-ink hover:border-pine hover:text-pine disabled:opacity-50"
             >
               <Sparkles className="w-3.5 h-3.5 text-brass" />
-              {seedingPhase ? "Loading..." : "Load Standard Checklist"}
+              {seedingPhase
+                ? "Loading..."
+                : remainingSuggestedSteps.length === 0
+                  ? "All Suggested Steps Added"
+                  : `Add All Suggested Steps (${remainingSuggestedSteps.length})`}
             </button>
             <button
               type="button"
@@ -932,134 +965,269 @@ export function DevelopmentWorkflowTab({
           </form>
         )}
 
-        {/* Phase Work Items List */}
-        {phaseItems.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-hairline bg-canvas p-8 text-center space-y-3">
-            <ClipboardList className="w-8 h-8 text-ink-muted mx-auto" />
-            <div className="space-y-1">
-              <p className="text-sm font-medium text-ink">
-                No work items logged in {selectedPhaseMeta.label} yet
-              </p>
-              <p className="text-xs text-ink-secondary max-w-md mx-auto">
-                Click &ldquo;Load Standard Checklist&rdquo; to seed Canadian CRE deliverables for
-                this phase, or add custom permits, drawings, tenders, and construction draws.
+        {/* Active Phase Work Items List */}
+        {phaseItems.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-ink-muted font-medium">
+                Active Work Items in {selectedPhaseMeta.label} ({phaseItems.length})
               </p>
             </div>
+            <div className="divide-y divide-hairline border border-hairline rounded-lg overflow-hidden bg-surface">
+              {phaseItems.map((item, idx) => {
+                const typeMeta =
+                  DEVELOPMENT_ITEM_TYPE_MAP[item.itemType as DevelopmentItemType] ?? {
+                    shortLabel: item.itemType,
+                    label: item.itemType,
+                  };
+                const statusMeta =
+                  DEVELOPMENT_ITEM_STATUS_MAP[item.status as DevelopmentItemStatus] ??
+                  DEVELOPMENT_ITEM_STATUS_MAP.NOT_STARTED;
+                const catMeta = item.assignedCategory
+                  ? SERVICE_CATEGORIES[item.assignedCategory as ServiceCategory]
+                  : null;
+                const catLabel = catMeta?.label ?? catMeta?.shortLabel ?? item.assignedCategory;
+                const resolvedFirm =
+                  item.assignedPartyName ||
+                  (item.assignedCategory ? firmByCategory.get(item.assignedCategory) : null);
+
+                return (
+                  <div
+                    key={item.id}
+                    className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-canvas/60 transition-colors"
+                  >
+                    <div className="space-y-1.5 min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-ink text-white">
+                          Step {idx + 1}
+                        </span>
+                        <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-subtle text-ink-secondary border border-hairline">
+                          {typeMeta.shortLabel}
+                        </span>
+                        {catLabel && (
+                          <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-pine-soft text-pine border border-pine/20">
+                            <UserCheck className="w-3 h-3" />
+                            Consultant: {catLabel}
+                          </span>
+                        )}
+                        {resolvedFirm && (
+                          <span className="text-[11px] font-medium text-ink inline-flex items-center gap-1 px-2 py-0.5 rounded bg-canvas border border-hairline">
+                            <Building2 className="w-3 h-3 text-pine" />
+                            {resolvedFirm}
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-sm font-semibold text-ink">{item.title}</p>
+
+                      {item.notes && (
+                        <p className="text-xs text-ink-secondary leading-relaxed">{item.notes}</p>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-muted">
+                        {item.dueDate && (
+                          <span className="inline-flex items-center gap-1">
+                            <Calendar className="w-3 h-3" />
+                            Due {formatDate(item.dueDate)}
+                          </span>
+                        )}
+                        {item.budgetAmount != null && (
+                          <span className="font-mono text-ink-secondary">
+                            Budget: {formatCurrency(item.budgetAmount, "CAD", true)}
+                            {item.actualAmount != null &&
+                              ` · Actual: ${formatCurrency(item.actualAmount, "CAD", true)}`}
+                          </span>
+                        )}
+                        <span>
+                          Logged by {item.uploadedBy} (
+                          {item.uploadedByRole === "DEVELOPMENT_MANAGER"
+                            ? "DM"
+                            : item.uploadedByRole === "OWNER_DM"
+                              ? "Owner · DM"
+                              : item.uploadedByRole === "CO_DM"
+                                ? "Owner · Co-DM"
+                                : "Owner"}
+                          )
+                        </span>
+                        {item.fileUrl && item.fileName && (
+                          <a
+                            href={item.fileUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-pine font-medium hover:underline"
+                          >
+                            <FileText className="w-3 h-3" />
+                            {item.fileName}
+                            <Download className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <select
+                        aria-label={`Status for ${item.title}`}
+                        value={item.status}
+                        disabled={busyItemId === item.id}
+                        onChange={(e) =>
+                          handleStatusChange(item.id, e.target.value as DevelopmentItemStatus)
+                        }
+                        className={`text-xs font-medium px-2.5 py-1.5 rounded-md border border-hairline cursor-pointer ${statusMeta.badgeClass}`}
+                      >
+                        {DEVELOPMENT_ITEM_STATUSES.map((s) => (
+                          <option key={s.value} value={s.value} className="bg-surface text-ink">
+                            {s.label}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={busyItemId === item.id}
+                        onClick={() => handleDeleteItem(item.id)}
+                        title="Delete work item"
+                        className="p-1.5 rounded-md text-ink-muted hover:text-[#a63026] hover:bg-[#fdecea] transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-        ) : (
-          <div className="divide-y divide-hairline border border-hairline rounded-lg overflow-hidden bg-surface">
-            {phaseItems.map((item) => {
-              const typeMeta =
-                DEVELOPMENT_ITEM_TYPE_MAP[item.itemType as DevelopmentItemType] ?? {
-                  shortLabel: item.itemType,
-                  label: item.itemType,
-                };
-              const statusMeta =
-                DEVELOPMENT_ITEM_STATUS_MAP[item.status as DevelopmentItemStatus] ??
-                DEVELOPMENT_ITEM_STATUS_MAP.NOT_STARTED;
-              const catLabel = item.assignedCategory
-                ? SERVICE_CATEGORIES[item.assignedCategory as ServiceCategory]?.shortLabel ??
-                  item.assignedCategory
-                : null;
+        )}
 
-              return (
-                <div
-                  key={item.id}
-                  className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-canvas/60 transition-colors"
-                >
-                  <div className="space-y-1.5 min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-subtle text-ink-secondary border border-hairline">
-                        {typeMeta.shortLabel}
-                      </span>
-                      {catLabel && (
-                        <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-pine-soft text-pine">
-                          {catLabel}
-                        </span>
-                      )}
-                      {item.assignedPartyName && (
-                        <span className="text-[11px] text-ink-secondary inline-flex items-center gap-1">
-                          <Building2 className="w-3 h-3 text-ink-muted" />
-                          {item.assignedPartyName}
-                        </span>
-                      )}
-                    </div>
-
-                    <p className="text-sm font-semibold text-ink">{item.title}</p>
-
-                    {item.notes && (
-                      <p className="text-xs text-ink-secondary leading-relaxed">{item.notes}</p>
-                    )}
-
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-muted">
-                      {item.dueDate && (
-                        <span className="inline-flex items-center gap-1">
-                          <Calendar className="w-3 h-3" />
-                          Due {formatDate(item.dueDate)}
-                        </span>
-                      )}
-                      {item.budgetAmount != null && (
-                        <span className="font-mono text-ink-secondary">
-                          Budget: {formatCurrency(item.budgetAmount, "CAD", true)}
-                          {item.actualAmount != null &&
-                            ` · Actual: ${formatCurrency(item.actualAmount, "CAD", true)}`}
-                        </span>
-                      )}
-                      <span>
-                        Logged by {item.uploadedBy} (
-                        {item.uploadedByRole === "DEVELOPMENT_MANAGER"
-                          ? "DM"
-                          : item.uploadedByRole === "OWNER_DM"
-                            ? "Owner · DM"
-                            : item.uploadedByRole === "CO_DM"
-                              ? "Owner · Co-DM"
-                              : "Owner"}
-                        )
-                      </span>
-                      {item.fileUrl && item.fileName && (
-                        <a
-                          href={item.fileUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-pine font-medium hover:underline"
-                        >
-                          <FileText className="w-3 h-3" />
-                          {item.fileName}
-                          <Download className="w-3 h-3" />
-                        </a>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <select
-                      aria-label={`Status for ${item.title}`}
-                      value={item.status}
-                      disabled={busyItemId === item.id}
-                      onChange={(e) =>
-                        handleStatusChange(item.id, e.target.value as DevelopmentItemStatus)
-                      }
-                      className={`text-xs font-medium px-2.5 py-1.5 rounded-md border border-hairline cursor-pointer ${statusMeta.badgeClass}`}
-                    >
-                      {DEVELOPMENT_ITEM_STATUSES.map((s) => (
-                        <option key={s.value} value={s.value} className="bg-surface text-ink">
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      disabled={busyItemId === item.id}
-                      onClick={() => handleDeleteItem(item.id)}
-                      title="Delete work item"
-                      className="p-1.5 rounded-md text-ink-muted hover:text-[#a63026] hover:bg-[#fdecea] transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+        {/* Suggested Steps Roadmap with Assigned Consultants */}
+        {remainingSuggestedSteps.length > 0 && (
+          <div className="rounded-lg border border-hairline bg-canvas overflow-hidden">
+            <div className="px-4 py-3 border-b border-hairline bg-subtle/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Sparkles className="w-3.5 h-3.5 text-brass shrink-0" />
+                  <h4 className="text-xs font-semibold text-ink">
+                    Suggested Steps for {selectedPhaseMeta.label}
+                  </h4>
+                  {selectedPhase === "PRE_DEVELOPMENT" && !isAcquired && (
+                    <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-brass-soft text-brass font-semibold">
+                      Starts with Acquisition · Pre-Close
+                    </span>
+                  )}
+                  {selectedPhase === "PRE_DEVELOPMENT" && isAcquired && (
+                    <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-pine-soft text-pine font-semibold">
+                      Site Acquired · Post-Close
+                    </span>
+                  )}
                 </div>
-              );
-            })}
+                <p className="text-[11px] text-ink-secondary">
+                  {phaseItems.length === 0
+                    ? "Recommended Canadian CRE sequence for this phase with the responsible consultant assigned to each step. Add individual steps or load the full checklist."
+                    : `${remainingSuggestedSteps.length} more recommended step${remainingSuggestedSteps.length === 1 ? "" : "s"} available to add to this phase.`}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={seedingPhase}
+                onClick={() => handleSeedPhase()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-pine text-white hover:bg-pine-hover disabled:opacity-50 shrink-0 self-start sm:self-center"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                {seedingPhase
+                  ? "Adding All..."
+                  : `Add All (${remainingSuggestedSteps.length})`}
+              </button>
+            </div>
+
+            <div className="divide-y divide-hairline bg-surface">
+              {suggestedSteps.map((step, index) => {
+                const alreadyAdded = existingPhaseTitles.has(step.title.toLowerCase());
+                if (alreadyAdded) return null;
+
+                const leadMeta = SERVICE_CATEGORIES[step.assignedCategory];
+                const leadLabel = leadMeta?.label ?? step.assignedCategory;
+                const engagedFirm = firmByCategory.get(step.assignedCategory) ?? null;
+                const typeMeta = DEVELOPMENT_ITEM_TYPE_MAP[step.itemType];
+                const isAddingThis = seedingStepTitle === step.title;
+
+                return (
+                  <div
+                    key={step.title}
+                    className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-canvas/50 transition-colors"
+                  >
+                    <div className="space-y-1.5 min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`font-mono text-[10px] font-semibold uppercase px-2 py-0.5 rounded ${
+                            step.onlyIfNotAcquired
+                              ? "bg-brass text-white"
+                              : "bg-pine text-white"
+                          }`}
+                        >
+                          Step {index + 1}
+                        </span>
+                        {step.onlyIfNotAcquired && (
+                          <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-brass-soft text-brass font-semibold">
+                            Acquisition First
+                          </span>
+                        )}
+                        <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-subtle text-ink-secondary border border-hairline">
+                          {typeMeta?.shortLabel ?? step.itemType}
+                        </span>
+                      </div>
+
+                      <p className="text-sm font-semibold text-ink">{step.title}</p>
+                      <p className="text-xs text-ink-secondary leading-relaxed">{step.notes}</p>
+
+                      {/* Clear Consultant Assignment Row */}
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-md bg-pine-soft text-pine border border-pine/20">
+                          <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                          <span>Assigned Consultant:</span>
+                          <span>{leadLabel}</span>
+                        </span>
+
+                        {engagedFirm ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-md bg-canvas border border-hairline text-ink">
+                            <CheckCircle2 className="w-3 h-3 text-pine" />
+                            {engagedFirm}
+                          </span>
+                        ) : (
+                          onOpenMatching && (
+                            <button
+                              type="button"
+                              onClick={onOpenMatching}
+                              className="text-[11px] font-medium text-pine hover:underline"
+                            >
+                              Find / Match {leadMeta?.shortLabel ?? leadLabel} →
+                            </button>
+                          )
+                        )}
+
+                        {step.supportingCategories && step.supportingCategories.length > 0 && (
+                          <span className="text-[11px] text-ink-muted">
+                            Supporting:{" "}
+                            {step.supportingCategories
+                              .map((c) => SERVICE_CATEGORIES[c]?.shortLabel ?? c)
+                              .join(", ")}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={seedingPhase || isAddingThis}
+                        onClick={() => handleSeedPhase(step.title)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-surface border border-pine/40 text-pine hover:bg-pine hover:text-white transition-colors disabled:opacity-50"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        {isAddingThis ? "Adding..." : "Add Step"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
       </section>

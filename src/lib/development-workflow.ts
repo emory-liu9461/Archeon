@@ -214,17 +214,37 @@ export interface StarterTemplateItem {
   itemType: DevelopmentItemType;
   title: string;
   assignedCategory: ServiceCategory;
+  supportingCategories?: ServiceCategory[];
   notes: string;
+  onlyIfNotAcquired?: boolean;
 }
+
+export const ACQUISITION_STEP_TEMPLATE: StarterTemplateItem = {
+  phase: "PRE_DEVELOPMENT",
+  itemType: "CONSULTANT_DELIVERABLE",
+  title: "Site Acquisition, APS Execution, Title Search & Closing Conditions",
+  assignedCategory: "LEGAL_COUNSEL",
+  supportingCategories: ["COMMERCIAL_BROKER"],
+  notes:
+    "Execute Agreement of Purchase and Sale (APS), complete title & off-title searches, waive due diligence conditions, and close land acquisition.",
+  onlyIfNotAcquired: true,
+};
 
 export const PHASE_STARTER_TEMPLATES: Record<DevelopmentPhaseKey, StarterTemplateItem[]> = {
   PRE_DEVELOPMENT: [
     {
       phase: "PRE_DEVELOPMENT",
       itemType: "CONSULTANT_DELIVERABLE",
+      title: "Phase I / II Environmental Site Assessment (ESA) & Record of Site Condition",
+      assignedCategory: "ENVIRONMENTAL",
+      notes: "Identify historical contamination risks, soil/groundwater testing, and lender-ready ESA reliance.",
+    },
+    {
+      phase: "PRE_DEVELOPMENT",
+      itemType: "CONSULTANT_DELIVERABLE",
       title: "Topographic & Legal Boundary Survey (OLS / BCLS)",
       assignedCategory: "SURVEYOR",
-      notes: "Establish lot lines, easements, setbacks, and site elevations prior to massing.",
+      notes: "Establish lot lines, easements, setbacks, and site elevations prior to concept massing.",
     },
     {
       phase: "PRE_DEVELOPMENT",
@@ -240,6 +260,13 @@ export const PHASE_STARTER_TEMPLATES: Record<DevelopmentPhaseKey, StarterTemplat
       assignedCategory: "ARCHITECT",
       notes: "Confirm buildable GFA, storey count, unit mix, and parking ratio against zoning.",
     },
+    {
+      phase: "PRE_DEVELOPMENT",
+      itemType: "CONSULTANT_DELIVERABLE",
+      title: "Initial Official Plan & Zoning Feasibility Opinion",
+      assignedCategory: "PLANNER",
+      notes: "Assess as-of-right vs. rezoning pathway, municipal timelines, and approval risk.",
+    },
   ],
   ENTITLEMENTS_REZONING: [
     {
@@ -247,7 +274,14 @@ export const PHASE_STARTER_TEMPLATES: Record<DevelopmentPhaseKey, StarterTemplat
       itemType: "PERMIT_APPROVAL",
       title: "Official Plan & Zoning By-Law Amendment (OPA / ZBA) Filing",
       assignedCategory: "PLANNER",
-      notes: "Planning rationale, urban design brief, and complete municipal submission package.",
+      notes: "Planning rationale, urban design brief, pre-application consultation, and complete municipal filing.",
+    },
+    {
+      phase: "ENTITLEMENTS_REZONING",
+      itemType: "DESIGN_SUBMISSION",
+      title: "Architectural Rezoning Drawings, Shadow Study & Urban Design Brief",
+      assignedCategory: "ARCHITECT",
+      notes: "Architectural plans, elevations, angular plane, and sun/shadow studies for municipal review.",
     },
     {
       phase: "ENTITLEMENTS_REZONING",
@@ -263,6 +297,14 @@ export const PHASE_STARTER_TEMPLATES: Record<DevelopmentPhaseKey, StarterTemplat
       assignedCategory: "CIVIL_ENGINEER",
       notes: "Confirm municipal water, sanitary capacity, and stormwater retention compliance.",
     },
+    {
+      phase: "ENTITLEMENTS_REZONING",
+      itemType: "CONSULTANT_DELIVERABLE",
+      title: "Acoustic / Noise & Heritage Impact Studies (If Required)",
+      assignedCategory: "ACOUSTIC_CONSULTANT",
+      supportingCategories: ["HERITAGE_CONSULTANT"],
+      notes: "Road/rail noise attenuation report and heritage impact assessment for council approval.",
+    },
   ],
   SITE_PLAN_PERMITS: [
     {
@@ -270,21 +312,36 @@ export const PHASE_STARTER_TEMPLATES: Record<DevelopmentPhaseKey, StarterTemplat
       itemType: "PERMIT_APPROVAL",
       title: "Site Plan Approval (SPA / DP) — Notice of Approval Conditions",
       assignedCategory: "PLANNER",
-      notes: "Resolve municipal departmental comments and clear pre-approval conditions.",
+      notes: "Resolve municipal departmental comments and clear pre-approval conditions (NOAC).",
     },
     {
       phase: "SITE_PLAN_PERMITS",
       itemType: "DESIGN_SUBMISSION",
-      title: "Issued-for-Permit (IFP) Arch, Structural & MEP Drawing Set",
+      title: "Issued-for-Permit (IFP) Architectural Drawing Set & Code Matrix",
       assignedCategory: "ARCHITECT",
-      notes: "Coordinated 100% permit drawings stamped by Architect, Structural, and MEP engineers.",
+      notes: "100% coordinated architectural permit drawings, OBC/BCBC code matrix, and permit application.",
     },
     {
       phase: "SITE_PLAN_PERMITS",
-      itemType: "PERMIT_APPROVAL",
-      title: "Excavation / Shoring & Full Building Permit (BP) Issuance",
-      assignedCategory: "ARCHITECT",
-      notes: "Clear building code examination comments and remit municipal Development Charges.",
+      itemType: "DESIGN_SUBMISSION",
+      title: "Structural Engineering & Shoring Permit Drawings",
+      assignedCategory: "STRUCTURAL_ENGINEER",
+      notes: "Stamped foundation, excavation shoring, and superstructure permit drawings.",
+    },
+    {
+      phase: "SITE_PLAN_PERMITS",
+      itemType: "DESIGN_SUBMISSION",
+      title: "Mechanical, Electrical & Plumbing (MEP) Permit Drawings",
+      assignedCategory: "MEP_ENGINEER",
+      notes: "HVAC, sprinkler/fire protection, electrical vault, and plumbing permit drawings.",
+    },
+    {
+      phase: "SITE_PLAN_PERMITS",
+      itemType: "CONSULTANT_DELIVERABLE",
+      title: "Energy Modelling, Sustainability & Civil Grading / Site Servicing Permit",
+      assignedCategory: "ENERGY_CONSULTANT",
+      supportingCategories: ["CIVIL_ENGINEER"],
+      notes: "NECB / Toronto Green Standard / Step Code energy model plus final civil grading drawings.",
     },
   ],
   FINANCING_TENDERING: [
@@ -293,7 +350,14 @@ export const PHASE_STARTER_TEMPLATES: Record<DevelopmentPhaseKey, StarterTemplat
       itemType: "CONSULTANT_DELIVERABLE",
       title: "CIQS Class A Quantity Surveyor Cost Budget & Schedule Review",
       assignedCategory: "COST_CONSULTANT",
-      notes: "Lender-addressed hard/soft cost audit and contingency validation.",
+      notes: "Lender-addressed hard/soft cost audit, cash-flow schedule, and contingency validation.",
+    },
+    {
+      phase: "FINANCING_TENDERING",
+      itemType: "CONSULTANT_DELIVERABLE",
+      title: "AACI As-Complete & As-Stabilized Development Appraisal",
+      assignedCategory: "APPRAISER",
+      notes: "Independent market valuation supporting construction loan LTV and CMHC MLI Select underwriting.",
     },
     {
       phase: "FINANCING_TENDERING",
@@ -305,9 +369,17 @@ export const PHASE_STARTER_TEMPLATES: Record<DevelopmentPhaseKey, StarterTemplat
     {
       phase: "FINANCING_TENDERING",
       itemType: "CONSULTANT_DELIVERABLE",
-      title: "Construction Loan Commitment, Course-of-Construction Insurance & First Advance",
+      title: "Course-of-Construction (Builder's Risk) & Wrap-Up Liability Insurance",
+      assignedCategory: "INSURANCE",
+      notes: "Bind lender-compliant Builder's Risk, delayed start-up, and wrap-up CGL policies.",
+    },
+    {
+      phase: "FINANCING_TENDERING",
+      itemType: "CONSULTANT_DELIVERABLE",
+      title: "Construction Loan Commitment, Legal Security & First Advance",
       assignedCategory: "LENDER",
-      notes: "Satisfy pre-funding conditions: AACI As-Complete appraisal, PQS report, COI, and legal security.",
+      supportingCategories: ["LEGAL_COUNSEL"],
+      notes: "Satisfy pre-funding CPs, register construction mortgage security, and close first advance.",
     },
   ],
   CONSTRUCTION_DRAWS: [
@@ -316,21 +388,30 @@ export const PHASE_STARTER_TEMPLATES: Record<DevelopmentPhaseKey, StarterTemplat
       itemType: "CONSTRUCTION_DRAW",
       title: "Monthly PQS Cost-to-Complete & Lender Progress Draw Certification",
       assignedCategory: "COST_CONSULTANT",
+      supportingCategories: ["LENDER"],
       notes: "Certify work-in-place, statutory holdback (10%), and cost-to-complete balance for lender advance.",
     },
     {
       phase: "CONSTRUCTION_DRAWS",
       itemType: "SITE_INSPECTION",
-      title: "Structural, Shoring & Building Envelope Field Review Reports",
+      title: "Structural, Shoring & Concrete Field Review Reports",
       assignedCategory: "STRUCTURAL_ENGINEER",
       notes: "Periodic engineer site inspection certificates logged for municipal building inspector.",
     },
     {
       phase: "CONSTRUCTION_DRAWS",
+      itemType: "SITE_INSPECTION",
+      title: "MEP Rough-In Inspections & Commissioning Readiness Reviews",
+      assignedCategory: "MEP_ENGINEER",
+      notes: "Verify mechanical, electrical, fire-alarm, and plumbing installations during construction.",
+    },
+    {
+      phase: "CONSTRUCTION_DRAWS",
       itemType: "RFI_CHANGE_ORDER",
-      title: "Change Order & RFI Log Review (Contingency Tracking)",
+      title: "Change Order, RFI Log & Construction Schedule Review",
       assignedCategory: "GENERAL_CONTRACTOR",
-      notes: "Review GC change directives against hard-cost contingency before owner sign-off.",
+      supportingCategories: ["ARCHITECT"],
+      notes: "Review GC change directives against hard-cost contingency and track critical path.",
     },
   ],
   OCCUPANCY_HANDOVER: [
@@ -350,6 +431,20 @@ export const PHASE_STARTER_TEMPLATES: Record<DevelopmentPhaseKey, StarterTemplat
     },
     {
       phase: "OCCUPANCY_HANDOVER",
+      itemType: "CONSULTANT_DELIVERABLE",
+      title: "Commercial / Residential Lease-Up & Marketing Execution",
+      assignedCategory: "COMMERCIAL_BROKER",
+      notes: "Execute pre-leasing / lease-up campaign to reach stabilization and take-out loan thresholds.",
+    },
+    {
+      phase: "OCCUPANCY_HANDOVER",
+      itemType: "CONSULTANT_DELIVERABLE",
+      title: "Take-Out / Permanent Financing Conversion (CMHC / Term Loan)",
+      assignedCategory: "LENDER",
+      notes: "Convert construction facility into long-term permanent mortgage upon stabilization.",
+    },
+    {
+      phase: "OCCUPANCY_HANDOVER",
       itemType: "HANDOVER_ITEM",
       title: "As-Built Drawings, O&M Manuals & Handover to Property Management",
       assignedCategory: "PROPERTY_MANAGER",
@@ -357,6 +452,17 @@ export const PHASE_STARTER_TEMPLATES: Record<DevelopmentPhaseKey, StarterTemplat
     },
   ],
 };
+
+export function getSuggestedPhaseSteps(
+  phase: DevelopmentPhaseKey,
+  options?: { isAcquired?: boolean }
+): StarterTemplateItem[] {
+  const base = PHASE_STARTER_TEMPLATES[phase] ?? [];
+  if (phase === "PRE_DEVELOPMENT" && !options?.isAcquired) {
+    return [ACQUISITION_STEP_TEMPLATE, ...base];
+  }
+  return base;
+}
 
 export function isDevelopmentProject(project: {
   dealType?: string | null;
