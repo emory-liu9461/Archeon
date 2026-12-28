@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
   Building2,
@@ -10,6 +10,7 @@ import {
   Edit3,
   FileText,
   Hammer,
+  Inbox,
   Layers,
   Map as MapIcon,
   Plus,
@@ -213,6 +214,26 @@ export function ProjectStatisticsTab({ project, onRefresh }: ProjectStatisticsTa
       setSyncingStats(false);
     }
   }
+
+  const [showRelatedUpdates, setShowRelatedUpdates] = useState(false);
+  const [pendingRelatedCount, setPendingRelatedCount] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/projects/${project.id}/stat-proposals`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.proposals) return;
+        const count = (data.proposals as { status: string }[]).filter(
+          (p) => p.status === "PENDING"
+        ).length;
+        setPendingRelatedCount(count);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [project.id, project.statisticsDetail, project.statsAutoApply]);
 
   const savedDetail = useMemo(
     () => parseStatisticsDetail(project.statisticsDetail),
@@ -576,46 +597,172 @@ export function ProjectStatisticsTab({ project, onRefresh }: ProjectStatisticsTa
   );
 
   return (
-    <div className="space-y-6">
-      {/* Header Bar */}
-      <section className="arch-card rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-mono uppercase tracking-wider text-pine font-semibold flex items-center gap-1.5">
-            <BarChart3 className="w-3.5 h-3.5" />
-            General Project Statistics &amp; Underwriting (CAD)
-            <span
-              className={`ml-1 text-[9px] px-1.5 py-0.5 rounded font-semibold ${
-                isDev ? "bg-brass-soft text-brass" : "bg-pine-soft text-pine"
-              }`}
-            >
-              {isDev ? "Land / Development Profile" : "Existing Property Profile"}
-            </span>
+    <div className="space-y-5">
+      {/* Top Executive KPI Cards — directly below the hero / Project Management row */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="arch-card rounded-xl p-4">
+          <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+            {isDev ? "Total Development Cost" : "Total Project Cost"}
           </p>
-          <h2 className="text-lg font-semibold text-ink mt-0.5">
-            {isDev
-              ? "Sources & Uses, Development Program, Future Projects & Stabilized Pro-Forma"
-              : "Sources & Uses, In-Place Leases, Income & Operating Expenses"}
-          </h2>
-          <p className="text-xs text-ink-secondary mt-0.5">
-            {isDev
-              ? "Track the development budget and funding, entitlements and schedule, future phases on the site, and the projected stabilized income and expenses."
-              : "Track acquisition sources and uses, the in-place rent roll, and income and operating expenses by major category for lenders, appraisers, and equity partners."}
+          <p className="mt-1.5 text-2xl font-mono font-bold text-ink tabular-nums">
+            {formatCurrency(stats.totalProjectCost, "CAD", true)}
+          </p>
+          <p className="text-xs text-ink-secondary font-mono mt-0.5">
+            {stats.costPerSqFt ? `CA$${stats.costPerSqFt.toLocaleString("en-CA")}/SF` : "—"}
+            {stats.costPerUnit ? ` · CA$${Math.round(stats.costPerUnit / 1000)}K/unit` : ""}
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => (editing ? setEditing(false) : startEditing())}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold shrink-0 self-start sm:self-auto ${
-            editing
-              ? "bg-subtle text-ink hover:bg-muted"
-              : "bg-pine text-white hover:bg-pine-hover shadow-xs"
-          }`}
-        >
-          {editing ? <X className="w-3.5 h-3.5" /> : <Edit3 className="w-3.5 h-3.5" />}
-          {editing ? "Close Editor" : "Edit Project Statistics"}
-        </button>
+        <div className="arch-card rounded-xl p-4">
+          <div className="flex items-center justify-between gap-1">
+            <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+              Capital Stack
+            </p>
+            <span
+              className={`text-[9px] font-mono uppercase px-1.5 py-0.5 rounded font-semibold ${
+                stats.isProjectedStack ? "bg-brass-soft text-brass" : "bg-pine-soft text-pine"
+              }`}
+            >
+              {stats.isProjectedStack ? "Projected" : "Closed"}
+            </span>
+          </div>
+          <p className="mt-1.5 text-2xl font-mono font-bold text-ink tabular-nums">
+            {stats.debtPctOfCost.toFixed(0)}%{" "}
+            <span className="text-sm font-normal text-ink-muted">{isDev ? "LTC" : "Debt"}</span> /{" "}
+            {stats.equityPctOfCost.toFixed(0)}%{" "}
+            <span className="text-sm font-normal text-ink-muted">Eq</span>
+          </p>
+          <p className="text-xs text-ink-secondary font-mono mt-0.5">
+            {formatCurrency(stats.totalDebt, "CAD", true)} debt ·{" "}
+            {formatCurrency(stats.totalEquity, "CAD", true)} equity
+          </p>
+        </div>
+
+        {isDev ? (
+          <div className="arch-card rounded-xl p-4">
+            <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+              Land Basis
+            </p>
+            <p className="mt-1.5 text-2xl font-mono font-bold text-ink tabular-nums">
+              {devSummary.landCostPerBuildableSf
+                ? `CA$${devSummary.landCostPerBuildableSf.toLocaleString("en-CA")}`
+                : "—"}
+              <span className="text-sm font-normal text-ink-muted"> /buildable SF</span>
+            </p>
+            <p className="text-xs text-ink-secondary font-mono mt-0.5">
+              {devSummary.landCostPerUnit
+                ? `CA$${Math.round(devSummary.landCostPerUnit / 1000)}K/door`
+                : "Add units"}
+              {viewDetail.development.entitlementStatus
+                ? ` · ${labelFor(ENTITLEMENT_STATUSES, viewDetail.development.entitlementStatus)}`
+                : ""}
+            </p>
+          </div>
+        ) : (
+          <div className="arch-card rounded-xl p-4">
+            <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+              In-Place Leases
+            </p>
+            <p className="mt-1.5 text-2xl font-mono font-bold text-ink tabular-nums">
+              {leaseSummary.leaseCount > 0
+                ? formatCurrency(leaseSummary.totalAnnualRent, "CAD", true)
+                : "—"}
+              <span className="text-sm font-normal text-ink-muted"> /yr</span>
+            </p>
+            <p className="text-xs text-ink-secondary font-mono mt-0.5">
+              {leaseSummary.leaseCount > 0
+                ? `${leaseSummary.leaseCount} leases${
+                    leaseSummary.waltYears !== null
+                      ? ` · ${leaseSummary.waltYears.toFixed(1)} yr WALT`
+                      : ""
+                  }`
+                : "Add rent roll"}
+              {project.occupancyPct !== null && project.occupancyPct !== undefined
+                ? ` · ${project.occupancyPct.toFixed(0)}% occ.`
+                : ""}
+            </p>
+          </div>
+        )}
+
+        <div className="arch-card rounded-xl p-4">
+          <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+            {isDev ? "Stabilized NOI" : "NOI & Coverage"}
+          </p>
+          <p className="mt-1.5 text-2xl font-mono font-bold text-pine tabular-nums">
+            {stats.projectedNoi
+              ? formatCurrency(stats.projectedNoi, "CAD", true)
+              : stats.inPlaceNoi
+                ? formatCurrency(stats.inPlaceNoi, "CAD", true)
+                : "—"}
+          </p>
+          <p className="text-xs text-ink-secondary font-mono mt-0.5">
+            {isDev
+              ? stats.yieldOnCostPct
+                ? `${stats.yieldOnCostPct.toFixed(2)}% Yield on Cost`
+                : "Enter income & OpEx"
+              : [
+                  stats.goingInCapRatePct ? `${stats.goingInCapRatePct.toFixed(2)}% Cap` : null,
+                  stats.dscr ? `${stats.dscr.toFixed(2)}x DSCR` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "Enter income & OpEx"}
+          </p>
+        </div>
       </section>
+
+      {/* Compact Action Strip: General Project Statistics & Related Party Updates */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-mono uppercase tracking-wider text-pine font-semibold inline-flex items-center gap-1.5">
+            <BarChart3 className="w-3.5 h-3.5" />
+            Underwriting &amp; Financial Profile (CAD)
+          </span>
+          <span
+            className={`text-[10px] font-mono px-2 py-0.5 rounded font-semibold ${
+              isDev ? "bg-brass-soft text-brass" : "bg-pine-soft text-pine"
+            }`}
+          >
+            {isDev ? "Land / Development Profile" : "Existing Property Profile"}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowRelatedUpdates((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+              showRelatedUpdates
+                ? "bg-pine text-white border-pine"
+                : "bg-surface text-ink border-hairline hover:border-pine/50"
+            }`}
+          >
+            <Inbox className="w-3.5 h-3.5" />
+            <span>Related Party Updates</span>
+            {pendingRelatedCount > 0 && (
+              <span
+                className={`font-mono text-[10px] px-1.5 py-0.5 rounded ${
+                  showRelatedUpdates ? "bg-white/20 text-white" : "bg-brass-soft text-brass"
+                }`}
+              >
+                {pendingRelatedCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => (editing ? setEditing(false) : startEditing())}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+              editing
+                ? "bg-subtle text-ink hover:bg-muted"
+                : "bg-pine text-white hover:bg-pine-hover shadow-xs"
+            }`}
+          >
+            {editing ? <X className="w-3.5 h-3.5" /> : <Edit3 className="w-3.5 h-3.5" />}
+            {editing ? "Close Statistics Editor" : "General Project Statistics"}
+          </button>
+        </div>
+      </div>
 
       {savedBanner && (
         <div className="p-3 rounded-lg bg-pine-soft border border-[#c3dad2] text-xs font-medium text-pine flex items-center gap-2">
@@ -624,8 +771,10 @@ export function ProjectStatisticsTab({ project, onRefresh }: ProjectStatisticsTa
         </div>
       )}
 
-      {/* Figures read from related parties' term sheets, drawings, reports and bills */}
-      <StatisticsUpdatesPanel project={project} onRefresh={onRefresh} />
+      {/* Expandable Statistics from Related Parties panel */}
+      {showRelatedUpdates && (
+        <StatisticsUpdatesPanel project={project} onRefresh={onRefresh} />
+      )}
 
       {/* Inline Statistics Editor */}
       {editing && (
@@ -1291,118 +1440,6 @@ export function ProjectStatisticsTab({ project, onRefresh }: ProjectStatisticsTa
           </div>
         </form>
       )}
-
-      {/* Top Executive KPI Cards */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="arch-card rounded-xl p-4">
-          <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-            {isDev ? "Total Development Cost" : "Total Project Cost"}
-          </p>
-          <p className="mt-1.5 text-2xl font-mono font-bold text-ink tabular-nums">
-            {formatCurrency(stats.totalProjectCost, "CAD", true)}
-          </p>
-          <p className="text-xs text-ink-secondary font-mono mt-0.5">
-            {stats.costPerSqFt ? `CA$${stats.costPerSqFt.toLocaleString("en-CA")}/SF` : "—"}
-            {stats.costPerUnit ? ` · CA$${Math.round(stats.costPerUnit / 1000)}K/unit` : ""}
-          </p>
-        </div>
-
-        <div className="arch-card rounded-xl p-4">
-          <div className="flex items-center justify-between gap-1">
-            <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-              Capital Stack
-            </p>
-            <span
-              className={`text-[9px] font-mono uppercase px-1.5 py-0.5 rounded font-semibold ${
-                stats.isProjectedStack ? "bg-brass-soft text-brass" : "bg-pine-soft text-pine"
-              }`}
-            >
-              {stats.isProjectedStack ? "Projected" : "Closed"}
-            </span>
-          </div>
-          <p className="mt-1.5 text-2xl font-mono font-bold text-ink tabular-nums">
-            {stats.debtPctOfCost.toFixed(0)}%{" "}
-            <span className="text-sm font-normal text-ink-muted">{isDev ? "LTC" : "Debt"}</span> /{" "}
-            {stats.equityPctOfCost.toFixed(0)}%{" "}
-            <span className="text-sm font-normal text-ink-muted">Eq</span>
-          </p>
-          <p className="text-xs text-ink-secondary font-mono mt-0.5">
-            {formatCurrency(stats.totalDebt, "CAD", true)} debt ·{" "}
-            {formatCurrency(stats.totalEquity, "CAD", true)} equity
-          </p>
-        </div>
-
-        {isDev ? (
-          <div className="arch-card rounded-xl p-4">
-            <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-              Land Basis
-            </p>
-            <p className="mt-1.5 text-2xl font-mono font-bold text-ink tabular-nums">
-              {devSummary.landCostPerBuildableSf
-                ? `CA$${devSummary.landCostPerBuildableSf.toLocaleString("en-CA")}`
-                : "—"}
-              <span className="text-sm font-normal text-ink-muted"> /buildable SF</span>
-            </p>
-            <p className="text-xs text-ink-secondary font-mono mt-0.5">
-              {devSummary.landCostPerUnit
-                ? `CA$${Math.round(devSummary.landCostPerUnit / 1000)}K/door`
-                : "Add units"}
-              {viewDetail.development.entitlementStatus
-                ? ` · ${labelFor(ENTITLEMENT_STATUSES, viewDetail.development.entitlementStatus)}`
-                : ""}
-            </p>
-          </div>
-        ) : (
-          <div className="arch-card rounded-xl p-4">
-            <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-              In-Place Leases
-            </p>
-            <p className="mt-1.5 text-2xl font-mono font-bold text-ink tabular-nums">
-              {leaseSummary.leaseCount > 0
-                ? formatCurrency(leaseSummary.totalAnnualRent, "CAD", true)
-                : "—"}
-              <span className="text-sm font-normal text-ink-muted"> /yr</span>
-            </p>
-            <p className="text-xs text-ink-secondary font-mono mt-0.5">
-              {leaseSummary.leaseCount > 0
-                ? `${leaseSummary.leaseCount} leases${
-                    leaseSummary.waltYears !== null
-                      ? ` · ${leaseSummary.waltYears.toFixed(1)} yr WALT`
-                      : ""
-                  }`
-                : "Add rent roll"}
-              {project.occupancyPct !== null && project.occupancyPct !== undefined
-                ? ` · ${project.occupancyPct.toFixed(0)}% occ.`
-                : ""}
-            </p>
-          </div>
-        )}
-
-        <div className="arch-card rounded-xl p-4">
-          <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-            {isDev ? "Stabilized NOI" : "NOI & Coverage"}
-          </p>
-          <p className="mt-1.5 text-2xl font-mono font-bold text-pine tabular-nums">
-            {stats.projectedNoi
-              ? formatCurrency(stats.projectedNoi, "CAD", true)
-              : stats.inPlaceNoi
-                ? formatCurrency(stats.inPlaceNoi, "CAD", true)
-                : "—"}
-          </p>
-          <p className="text-xs text-ink-secondary font-mono mt-0.5">
-            {isDev
-              ? stats.yieldOnCostPct
-                ? `${stats.yieldOnCostPct.toFixed(2)}% Yield on Cost`
-                : "Enter income & OpEx"
-              : [
-                  stats.goingInCapRatePct ? `${stats.goingInCapRatePct.toFixed(2)}% Cap` : null,
-                  stats.dscr ? `${stats.dscr.toFixed(2)}x DSCR` : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ") || "Enter income & OpEx"}
-          </p>
-        </div>
-      </section>
 
       {/* SOURCES & USES — SIDE BY SIDE */}
       <section className="arch-card rounded-xl p-5 space-y-4">

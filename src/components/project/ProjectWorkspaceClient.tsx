@@ -213,354 +213,240 @@ export function ProjectWorkspaceClient({
           </div>
         )}
 
-        <div className="lg:col-span-8 p-6 flex flex-col justify-between space-y-5">
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
-              <span className="px-2.5 py-0.5 rounded bg-pine-soft text-pine font-medium">
-                {dealTypeLabel}
-              </span>
-              <span className="px-2.5 py-0.5 rounded bg-subtle text-ink border border-hairline">
-                {assetClassLabel}
-              </span>
-              <span className="inline-flex items-center gap-1 text-ink-muted">
-                <MapPin className="w-3.5 h-3.5" />
-                {project.address}, {project.city}, {project.region}
-              </span>
+        <div className="lg:col-span-8 p-5 sm:p-6 flex flex-col justify-between gap-4">
+          {/* Compact Property Header */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded bg-pine-soft text-pine font-medium">
+                  {dealTypeLabel}
+                </span>
+                <span className="px-2.5 py-0.5 rounded bg-subtle text-ink border border-hairline">
+                  {assetClassLabel}
+                </span>
+                <span className="inline-flex items-center gap-1 text-ink-muted">
+                  <MapPin className="w-3.5 h-3.5" />
+                  {project.address}, {project.city}, {project.region}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-ink-muted">
+                <span>
+                  {project.squareFeet.toLocaleString("en-CA")} SF
+                  {project.storeys ? ` · ${project.storeys}F` : ""}
+                  {project.units ? ` · ${project.units}u` : ""}
+                </span>
+                <span className="inline-flex items-center gap-1 text-pine">
+                  <Calendar className="w-3 h-3" />
+                  {formatDate(project.targetCloseDate)}
+                  {daysLeft > 0 ? ` (${daysLeft}d)` : ""}
+                </span>
+              </div>
             </div>
 
-            <h1 className="font-editorial text-3xl sm:text-4xl text-ink leading-tight">
+            <h1 className="font-editorial text-2xl sm:text-3xl text-ink leading-tight">
               {project.name}
             </h1>
 
-            <p className="text-sm text-ink-secondary leading-relaxed">
+            <p className="text-xs sm:text-sm text-ink-secondary leading-relaxed line-clamp-2">
               {project.description}
             </p>
 
             {flags.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {flags.map((flagCode) => {
                   const meta = SPECIAL_FLAGS.find((f) => f.value === flagCode);
                   return (
                     <span
                       key={flagCode}
-                      className="text-[11px] font-medium px-2 py-0.5 rounded bg-canvas border border-hairline text-ink-secondary"
+                      className="text-[10px] font-medium px-2 py-0.5 rounded bg-canvas border border-hairline text-ink-secondary"
                     >
                       {meta?.label ?? flagCode}
                     </span>
                   );
                 })}
+                {project.statsVerifiedFromDocs && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded bg-pine-soft text-pine">
+                    <CheckCircle2 className="w-3 h-3" />
+                    Doc-Verified
+                  </span>
+                )}
               </div>
             )}
           </div>
 
-          {/* Metrics Row */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-hairline">
-            <div>
-              <p className="text-[11px] uppercase tracking-wider text-ink-muted">
-                {project.dealType === "GROUND_UP_DEVELOPMENT" ? "Project Cost" : "Purchase Price"}
-              </p>
-              <p className="mt-0.5 text-base font-mono font-semibold tabular-nums text-ink">
-                {formatCurrency(project.purchasePrice, "CAD", true)}
-              </p>
-            </div>
-            <div>
-              <p className="text-[11px] uppercase tracking-wider text-ink-muted">Requested Debt</p>
-              <p className="mt-0.5 text-base font-mono font-semibold tabular-nums text-ink">
-                {project.loanAmount > 0
-                  ? `${formatCurrency(project.loanAmount, "CAD", true)} (${ltv}%)`
-                  : "All-Cash"}
-              </p>
-            </div>
-            <div>
-              <p className="text-[11px] uppercase tracking-wider text-ink-muted">Building & Site Stats</p>
-              <p className="mt-0.5 text-base font-mono font-semibold tabular-nums text-ink">
-                {project.squareFeet.toLocaleString("en-CA")} SF
-                {project.storeys ? ` · ${project.storeys}F` : ""}
-                {project.units ? ` · ${project.units}u` : ""}
-              </p>
-              {(project.lotAreaSqFt || project.zoningCode) && (
-                <p className="text-[11px] text-ink-muted font-mono truncate">
-                  {project.lotAreaSqFt
-                    ? `${(project.squareFeet / project.lotAreaSqFt).toFixed(1)}x FSR`
-                    : ""}
-                  {project.lotAreaSqFt && project.zoningCode ? " · " : ""}
-                  {project.zoningCode || ""}
-                </p>
-              )}
-            </div>
-            <div>
-              <p className="text-[11px] uppercase tracking-wider text-ink-muted">Target Closing</p>
-              <p className="mt-0.5 text-sm font-semibold text-ink flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-pine" />
-                {formatDate(project.targetCloseDate)}
-              </p>
-              <p className="text-[11px] font-mono text-pine">
-                {daysLeft > 0 ? `${daysLeft} days out` : "Closing window"}
-              </p>
-            </div>
-          </div>
+          {/* Workspace Navigation — replaces redundant stats beside the photo:
+              left = Project Management, right = Service Provider Marketplace */}
+          {(() => {
+            type TabDef = {
+              id: WorkspaceTab;
+              label: string;
+              icon: typeof BarChart3;
+              badge: string;
+              tone: "pine" | "brass" | "neutral";
+              fullRow?: boolean;
+            };
+            const isDev = isDevelopmentProject(project);
+            const devPhaseKey = (project.developmentPhase || "PRE_DEVELOPMENT") as DevelopmentPhaseKey;
+            const devPhaseIdx = getDevelopmentPhaseIndex(devPhaseKey);
+            const devPhaseShort =
+              DEVELOPMENT_PHASE_MAP[devPhaseKey]?.shortLabel.replace(/^\d+\.\s*/, "") ?? "Pre-Dev";
 
-          {/* Underwriting & Operating Statistics Snapshot Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-lg bg-canvas border border-hairline text-xs">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-              <span>
-                <span className="text-ink-muted">
-                  {stats.isProjectedStack ? "Proj. Capital Stack: " : "Capital Stack: "}
-                </span>
-                <strong className="font-mono text-ink">
-                  {stats.debtPctOfCost.toFixed(0)}% Debt / {stats.equityPctOfCost.toFixed(0)}% Equity
-                </strong>
-              </span>
-              {(stats.projectedNoi || stats.inPlaceNoi) && (
-                <span>
-                  <span className="text-ink-muted">
-                    {stats.projectedNoi ? "Proj. NOI: " : "In-Place NOI: "}
-                  </span>
-                  <strong className="font-mono text-ink">
-                    {formatCurrency(stats.projectedNoi || stats.inPlaceNoi || 0, "CAD", true)}
-                  </strong>
-                  {stats.yieldOnCostPct ? (
-                    <span className="font-mono text-pine ml-1">
-                      ({stats.yieldOnCostPct.toFixed(2)}% YoC)
-                    </span>
-                  ) : stats.goingInCapRatePct ? (
-                    <span className="font-mono text-pine ml-1">
-                      ({stats.goingInCapRatePct.toFixed(2)}% cap)
-                    </span>
-                  ) : null}
-                </span>
-              )}
-              {stats.projectedOperatingExpenses && (
-                <span>
-                  <span className="text-ink-muted">Proj. OpEx: </span>
-                  <strong className="font-mono text-ink">
-                    {formatCurrency(stats.projectedOperatingExpenses, "CAD", true)}
-                  </strong>
-                  {stats.expenseRatioPct !== null && (
-                    <span className="font-mono text-ink-muted ml-1">
-                      ({stats.expenseRatioPct.toFixed(0)}%)
-                    </span>
-                  )}
-                </span>
-              )}
-              {stats.hasConstructionBudget && (
-                <span>
-                  <span className="text-ink-muted">Budget: </span>
-                  <strong className="font-mono text-ink">
-                    {formatCurrency(stats.constructionBudgetTotal, "CAD", true)}
-                  </strong>
-                </span>
-              )}
-              {project.occupancyPct !== null && (
-                <span>
-                  <span className="text-ink-muted">Occ: </span>
-                  <strong className="font-mono text-ink">{project.occupancyPct.toFixed(1)}%</strong>
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              {project.statsVerifiedFromDocs && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded bg-pine-soft text-pine">
-                  <CheckCircle2 className="w-3 h-3" />
-                  Doc-Verified
-                </span>
-              )}
-              {activeTab !== "stats" && (
+            const managementTabs: TabDef[] = [
+              {
+                id: "stats",
+                label: "Project Statistics",
+                icon: BarChart3,
+                badge: stats.isProjectedStack ? "Projected" : "Closed",
+                tone: stats.isProjectedStack ? "brass" : "pine",
+              },
+              {
+                id: "dataroom",
+                label: "Data Room & Vault",
+                icon: FolderLock,
+                badge: `${totalDataRoomFiles} files`,
+                tone: "pine",
+              },
+              {
+                id: "development",
+                label: "Development",
+                icon: HardHat,
+                badge: isDev ? `P${devPhaseIdx + 1}/6 · ${devPhaseShort}` : "Optional",
+                tone: isDev ? "brass" : "neutral",
+              },
+              {
+                id: "interparty",
+                label: "Inter-Party & Privacy",
+                icon: Network,
+                badge:
+                  project.partyVisibilityMode === "CONNECTED"
+                    ? "Connected"
+                    : project.partyVisibilityMode === "PM_MEDIATED"
+                      ? "PM-Mediated"
+                      : "Blind",
+                tone: project.partyVisibilityMode === "CONNECTED" ? "pine" : "brass",
+              },
+            ];
+            const marketplaceTabs: TabDef[] = [
+              {
+                id: "matching",
+                label: "Service Matching",
+                icon: Compass,
+                badge: String(project.requirements.length),
+                tone: "neutral",
+              },
+              {
+                id: "bids",
+                label: "Bids",
+                icon: Scale,
+                badge: String(totalBids),
+                tone: totalBids > 0 ? "brass" : "neutral",
+              },
+              {
+                id: "closing",
+                label: "Consultants & Progress",
+                icon: Users,
+                badge: `${awardedCount}/${project.requirements.length} awarded · ${completedMilestones}/${project.milestones.length} milestones`,
+                tone: "pine",
+                fullRow: true,
+              },
+            ];
+
+            const renderTab = (t: TabDef) => {
+              const active = activeTab === t.id;
+              const Icon = t.icon;
+              const badgeClass = active
+                ? "bg-white/20 text-white"
+                : t.tone === "pine"
+                  ? "bg-pine-soft text-pine"
+                  : t.tone === "brass"
+                    ? "bg-brass-soft text-brass"
+                    : "bg-subtle text-ink-secondary";
+              return (
                 <button
+                  key={t.id}
+                  id={`tab-${t.id}`}
+                  role="tab"
+                  aria-selected={active}
                   type="button"
-                  onClick={() => setActiveTab("stats")}
-                  className="text-[11px] font-semibold text-pine hover:underline"
+                  onClick={() => setActiveTab(t.id)}
+                  className={`${t.fullRow ? "col-span-2" : ""} w-full min-w-0 h-full flex flex-col items-start justify-between gap-1 px-2.5 py-2 rounded-lg text-left text-xs font-medium transition-colors ${
+                    active
+                      ? "bg-pine text-white shadow-xs"
+                      : "bg-canvas text-ink-secondary border border-hairline hover:text-ink hover:border-pine/40"
+                  }`}
                 >
-                  Full Stats →
+                  <span className="flex items-center gap-1.5 min-w-0 w-full">
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate font-semibold">{t.label}</span>
+                  </span>
+                  <span
+                    className={`font-mono text-[10px] px-1.5 py-0.5 rounded truncate max-w-full ${badgeClass}`}
+                  >
+                    {t.badge}
+                  </span>
                 </button>
-              )}
-            </div>
-          </div>
+              );
+            };
+
+            const managerBadgeLabel =
+              project.developmentManagementMode === "OWNER_LED"
+                ? `DM: Owner (${project.sponsorName})`
+                : project.developmentManagementMode === "CO_DEVELOPMENT"
+                  ? `Co-DM: Owner + ${project.developmentManagerContact || project.developmentManagerName || "DM"}`
+                  : project.developmentManagerName
+                    ? `DM: ${project.developmentManagerContact || project.developmentManagerName}`
+                    : project.propertyManagerName
+                      ? `PM: ${project.propertyManagerContact || project.propertyManagerName}`
+                      : `Owner: ${project.sponsorName}`;
+
+            const showDmIcon =
+              project.developmentManagementMode === "OWNER_LED" ||
+              project.developmentManagementMode === "CO_DEVELOPMENT" ||
+              Boolean(project.developmentManagerName);
+
+            return (
+              <div
+                role="tablist"
+                aria-label="Property Workspace Views"
+                className="grid grid-cols-1 md:grid-cols-2 pt-3.5 border-t border-hairline gap-y-3"
+              >
+                <div className="md:pr-4 flex flex-col gap-2 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono text-[10px] uppercase tracking-wider text-pine font-semibold">
+                      Project Management
+                    </p>
+                    <span className="inline-flex items-center gap-1 text-[10px] text-ink-muted shrink-0">
+                      {showDmIcon ? (
+                        <HardHat className="w-3 h-3 text-brass" />
+                      ) : (
+                        <Shield className="w-3 h-3 text-pine" />
+                      )}
+                      <span className="max-w-[155px] truncate">{managerBadgeLabel}</span>
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 auto-rows-fr flex-1">
+                    {managementTabs.map(renderTab)}
+                  </div>
+                </div>
+
+                <div className="md:pl-4 md:border-l md:border-hairline flex flex-col gap-2 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono text-[10px] uppercase tracking-wider text-pine font-semibold">
+                      Service Provider Marketplace
+                    </p>
+                    <span className="text-[10px] text-ink-muted truncate">
+                      Match, bids &amp; consultants
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 auto-rows-fr flex-1">
+                    {marketplaceTabs.map(renderTab)}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </section>
-
-      {/* Workspace Navigation — split down the middle:
-          left = Project Management, right = Service Provider Marketplace */}
-      {(() => {
-        type TabDef = {
-          id: WorkspaceTab;
-          label: string;
-          icon: typeof BarChart3;
-          badge: string;
-          tone: "pine" | "brass" | "neutral";
-        };
-        const isDev = isDevelopmentProject(project);
-        const devPhaseKey = (project.developmentPhase || "PRE_DEVELOPMENT") as DevelopmentPhaseKey;
-        const devPhaseIdx = getDevelopmentPhaseIndex(devPhaseKey);
-        const devPhaseShort =
-          DEVELOPMENT_PHASE_MAP[devPhaseKey]?.shortLabel.replace(/^\d+\.\s*/, "") ?? "Pre-Dev";
-
-        const managementTabs: TabDef[] = [
-          {
-            id: "stats",
-            label: "Project Statistics",
-            icon: BarChart3,
-            badge: stats.isProjectedStack ? "Projected" : "Closed",
-            tone: stats.isProjectedStack ? "brass" : "pine",
-          },
-          {
-            id: "dataroom",
-            label: "Data Room & Vault",
-            icon: FolderLock,
-            badge: `${totalDataRoomFiles} files`,
-            tone: "pine",
-          },
-          {
-            id: "development",
-            label: "Development",
-            icon: HardHat,
-            badge: isDev ? `P${devPhaseIdx + 1}/6 · ${devPhaseShort}` : "Optional",
-            tone: isDev ? "brass" : "neutral",
-          },
-          {
-            id: "interparty",
-            label: "Inter-Party & Privacy",
-            icon: Network,
-            badge:
-              project.partyVisibilityMode === "CONNECTED"
-                ? "Connected"
-                : project.partyVisibilityMode === "PM_MEDIATED"
-                  ? "PM-Mediated"
-                  : "Blind",
-            tone: project.partyVisibilityMode === "CONNECTED" ? "pine" : "brass",
-          },
-        ];
-        const marketplaceTabs: TabDef[] = [
-          {
-            id: "matching",
-            label: "Service Matching",
-            icon: Compass,
-            badge: String(project.requirements.length),
-            tone: "neutral",
-          },
-          {
-            id: "bids",
-            label: "Bids",
-            icon: Scale,
-            badge: String(totalBids),
-            tone: totalBids > 0 ? "brass" : "neutral",
-          },
-          {
-            id: "closing",
-            label: "Consultants & Progress",
-            icon: Users,
-            badge: `${awardedCount}/${project.requirements.length} · ${completedMilestones}/${project.milestones.length}`,
-            tone: "pine",
-          },
-        ];
-
-        const renderTab = (t: TabDef) => {
-          const active = activeTab === t.id;
-          const Icon = t.icon;
-          const badgeClass = active
-            ? "bg-white/20 text-white"
-            : t.tone === "pine"
-              ? "bg-pine-soft text-pine"
-              : t.tone === "brass"
-                ? "bg-brass-soft text-brass"
-                : "bg-subtle text-ink-secondary";
-          return (
-            <button
-              key={t.id}
-              id={`tab-${t.id}`}
-              role="tab"
-              aria-selected={active}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`w-full min-w-0 h-full flex flex-col items-start justify-between gap-1.5 px-3 py-2.5 rounded-lg text-left text-sm font-medium transition-colors ${
-                active
-                  ? "bg-pine text-white shadow-xs"
-                  : "bg-surface text-ink-secondary border border-hairline hover:text-ink hover:border-pine/40"
-              }`}
-            >
-              <span className="flex items-center gap-2 min-w-0 w-full">
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{t.label}</span>
-              </span>
-              <span className={`font-mono text-[11px] px-1.5 py-0.5 rounded truncate max-w-full ${badgeClass}`}>
-                {t.badge}
-              </span>
-            </button>
-          );
-        };
-
-        const renderSection = (
-          title: string,
-          subtitle: string,
-          tabs: TabDef[],
-          gridColsClass: string,
-          aside?: ReactNode
-        ) => (
-          <div className="flex flex-col gap-2.5 min-w-0">
-            <div className="flex items-end justify-between gap-2 min-h-[2.25rem]">
-              <div className="min-w-0">
-                <p className="font-mono text-[11px] uppercase tracking-wider text-pine font-semibold">
-                  {title}
-                </p>
-                <p className="text-[11px] text-ink-muted truncate">{subtitle}</p>
-              </div>
-              {aside}
-            </div>
-            <div className={`grid ${gridColsClass} gap-2 auto-rows-fr`}>
-              {tabs.map(renderTab)}
-            </div>
-          </div>
-        );
-
-        const managerBadgeLabel =
-          project.developmentManagementMode === "OWNER_LED"
-            ? `DM: Owner (${project.sponsorName})`
-            : project.developmentManagementMode === "CO_DEVELOPMENT"
-              ? `Co-DM: Owner + ${project.developmentManagerContact || project.developmentManagerName || "DM"}`
-              : project.developmentManagerName
-                ? `DM: ${project.developmentManagerContact || project.developmentManagerName}`
-                : project.propertyManagerName
-                  ? `PM: ${project.propertyManagerContact || project.propertyManagerName}`
-                  : `Owner: ${project.sponsorName}`;
-
-        const showDmIcon =
-          project.developmentManagementMode === "OWNER_LED" ||
-          project.developmentManagementMode === "CO_DEVELOPMENT" ||
-          Boolean(project.developmentManagerName);
-
-        return (
-          <div
-            role="tablist"
-            aria-label="Property Workspace Views"
-            className="grid grid-cols-1 lg:grid-cols-2 border-b border-hairline pb-3 gap-y-4"
-          >
-            <div className="lg:pr-5">
-              {renderSection(
-                "Project Management",
-                "Statistics, files, development phases & party access",
-                managementTabs,
-                "grid-cols-2 xl:grid-cols-4",
-                <span className="hidden xl:inline-flex items-center gap-1.5 text-[11px] text-ink-muted shrink-0">
-                  {showDmIcon ? (
-                    <HardHat className="w-3.5 h-3.5 text-brass" />
-                  ) : (
-                    <Shield className="w-3.5 h-3.5 text-pine" />
-                  )}
-                  <span className="max-w-[200px] truncate">{managerBadgeLabel}</span>
-                </span>
-              )}
-            </div>
-            <div className="lg:pl-5 lg:border-l lg:border-hairline">
-              {renderSection(
-                "Service Provider Marketplace",
-                "Match, compare bids and manage engaged consultants",
-                marketplaceTabs,
-                "grid-cols-1 sm:grid-cols-3"
-              )}
-            </div>
-          </div>
-        );
-      })()}
 
       {/* Active Tab Content */}
       <div>
