@@ -44,6 +44,7 @@ import {
 import type { DocumentType } from "@/lib/information-exchange";
 import { CategoryTag, StatusBadge } from "@/components/ui";
 import { ClosingConditionsPanel } from "./ClosingConditionsPanel";
+import { PrePostCloseWorkflowPanel } from "./PrePostCloseWorkflowPanel";
 import type { ExternalPackagePrefill } from "./ExternalSharePackagesPanel";
 import type { SerializedProject } from "./types";
 
@@ -466,6 +467,9 @@ export function ClosingTrackerTab({
 
   return (
     <div className="space-y-6">
+      {/* Pre-Close & Post-Close Deal Lifecycle Workflow (tailored to Existing vs Value-Add vs New Build + Land) */}
+      <PrePostCloseWorkflowPanel project={project} onRefresh={onRefresh} />
+
       {/* Closing Conditions Precedent (CP), Reliance Letters & Document Shelf-Life */}
       <ClosingConditionsPanel project={project} onRefresh={onRefresh} />
 

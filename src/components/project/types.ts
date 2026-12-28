@@ -289,6 +289,7 @@ export interface SerializedProject {
   assetClass: string;
   propertyCategory: string;
   status: string;
+  closingPhase?: string;
   address: string;
   city: string;
   region: string;
@@ -344,6 +345,22 @@ export interface SerializedProject {
   closingConditions?: SerializedClosingCondition[];
   capexProjects?: SerializedCapexProject[];
   documentApprovals?: SerializedDocumentApproval[];
+  lifecycleSteps?: SerializedProjectLifecycleStep[];
+}
+
+export interface SerializedProjectLifecycleStep {
+  id: string;
+  projectId: string;
+  stage: string;
+  title: string;
+  category: string;
+  ownerRole: string;
+  status: string;
+  dueDate: string | null;
+  completedAt: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface SerializedPhaseGateSignOff {

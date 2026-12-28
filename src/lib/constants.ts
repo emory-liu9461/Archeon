@@ -86,8 +86,8 @@ export const PROPERTY_ENTRY_TYPES: {
   },
   {
     value: "LAND_FOR_DEVELOPMENT",
-    label: "Land for Development",
-    subtitle: "Infill site, land assembly, or ground-up commercial / rental tower development",
+    label: "Ground-Up Development (New Build + Land)",
+    subtitle: "New build on development land — infill site, land assembly, or ground-up commercial / rental tower",
     defaultDealType: "GROUND_UP_DEVELOPMENT",
     defaultAssetClass: "MIXED_USE",
     defaultZoning: "CD-1 / Rezoning Target (FSR 5.0)",
@@ -95,7 +95,7 @@ export const PROPERTY_ENTRY_TYPES: {
   },
   {
     value: "MULTIFAMILY_EXISTING",
-    label: "Purpose-Built Multifamily",
+    label: "Existing Building · Multifamily",
     subtitle: "Existing rental apartment building targeting CMHC MLI Select or LifeCo debt",
     defaultDealType: "ACQUISITION",
     defaultAssetClass: "MULTIFAMILY",
@@ -104,8 +104,8 @@ export const PROPERTY_ENTRY_TYPES: {
   },
   {
     value: "VALUE_ADD_CONVERSION",
-    label: "Value-Add / Adaptive Reuse",
-    subtitle: "Heritage loft, office repositioning, or major CapEx conversion project",
+    label: "Existing Building · Value-Add / Repositioning",
+    subtitle: "Existing building undergoing major CapEx, heritage loft repositioning, or adaptive reuse (not bare land)",
     defaultDealType: "VALUE_ADD_REHAB",
     defaultAssetClass: "OFFICE",
     defaultZoning: "CRE / Heritage Commercial Loft",
@@ -116,21 +116,21 @@ export const PROPERTY_ENTRY_TYPES: {
 export const DEAL_TYPES: { value: DealType; label: string; shortLabel: string; description: string }[] = [
   {
     value: "ACQUISITION",
-    label: "Property Acquisition",
-    shortLabel: "Acquisition",
-    description: "Purchasing a stabilized or transitional Canadian commercial asset with debt financing and full third-party diligence.",
+    label: "Existing Building Acquisition",
+    shortLabel: "Existing · Acquisition",
+    description: "Purchasing an existing stabilized Canadian commercial building with debt financing and full third-party diligence.",
   },
   {
     value: "GROUND_UP_DEVELOPMENT",
-    label: "Ground-Up Development",
-    shortLabel: "Development",
-    description: "New commercial or purpose-built rental construction requiring entitlements, planning, architecture, PQS quantity surveying, and construction financing.",
+    label: "Ground-Up Development (New Build + Land)",
+    shortLabel: "New Build · Development",
+    description: "New building constructed on development land — requiring entitlements, planning, architecture, PQS quantity surveying, and construction financing.",
   },
   {
     value: "VALUE_ADD_REHAB",
-    label: "Value-Add / Repositioning",
-    shortLabel: "Value-Add",
-    description: "Adaptive reuse or major CapEx repositioning requiring bridge debt, PCA/CapEx validation, DSS/environmental, and design consultants.",
+    label: "Value-Add / Repositioning (Existing Building)",
+    shortLabel: "Existing · Value-Add",
+    description: "Existing building undergoing adaptive reuse, major CapEx renovation, or lease-up repositioning (with bridge debt, PCA/CapEx validation, and design consultants).",
   },
   {
     value: "REFINANCE",

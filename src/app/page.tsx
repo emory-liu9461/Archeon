@@ -26,6 +26,7 @@ import {
 } from "@/lib/constants";
 import { StatusBadge } from "@/components/ui";
 import { buildPortfolioActionQueues } from "@/lib/workflow-intelligence";
+import { classifyProject } from "@/lib/project-lifecycle";
 
 export const dynamic = "force-dynamic";
 
@@ -521,11 +522,33 @@ export default async function HomePage() {
                 <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
                   <div className="space-y-4">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
+                      {(() => {
+                        const cls = classifyProject(project);
+                        return (
+                          <>
+                            <span
+                              className={`px-2 py-0.5 rounded font-semibold ${
+                                cls.isNewBuildLand
+                                  ? "bg-brass-soft text-brass"
+                                  : "bg-pine-soft text-pine"
+                              }`}
+                            >
+                              {cls.shortBadge}
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.5 rounded font-mono text-[10px] uppercase font-semibold ${
+                                cls.closingPhase === "POST_CLOSE"
+                                  ? "bg-pine text-white"
+                                  : "bg-canvas text-ink border border-hairline"
+                              }`}
+                            >
+                              {cls.closingBadge}
+                            </span>
+                          </>
+                        );
+                      })()}
                       <span className="px-2 py-0.5 rounded bg-subtle text-ink font-medium border border-hairline">
                         {assetClassMap[project.assetClass] ?? project.assetClass}
-                      </span>
-                      <span className="px-2 py-0.5 rounded bg-surface text-ink-secondary border border-hairline">
-                        {dealTypeMap[project.dealType] ?? project.dealType}
                       </span>
                       {(project.developmentManagementMode === "OWNER_LED" ||
                         project.developmentManagementMode === "CO_DEVELOPMENT" ||

@@ -4633,8 +4633,99 @@ async function main() {
     });
   }
 
+  // 11. PRE-CLOSE & POST-CLOSE WORKFLOW STEPS (tailored to Existing Stabilized vs Existing Value-Add vs New Build + Land)
+  await prisma.project.update({
+    where: { id: p2.id },
+    data: { closingPhase: "POST_CLOSE", status: "CLOSED", capitalStackMode: "ACTUAL" },
+  });
+
+  await prisma.projectLifecycleStep.createMany({
+    data: [
+      {
+        projectId: p1.id,
+        stage: "PRE_CLOSE",
+        title: "Executed Existing-Building APS, Certified Rent Roll & Estoppels",
+        category: "LEGAL",
+        ownerRole: "LEGAL_COUNSEL",
+        status: "DONE",
+        completedAt: daysFromNow(-12),
+        notes: "Verified against uploaded Toronto multifamily rent roll.",
+      },
+      {
+        projectId: p1.id,
+        stage: "PRE_CLOSE",
+        title: "CMHC MLI Select Commitment & Closing Conditions Precedent",
+        category: "FINANCING",
+        ownerRole: "LENDER",
+        status: "IN_PROGRESS",
+        dueDate: daysFromNow(8),
+        notes: "Awaiting final AACI reliance letter and title insurance policy.",
+      },
+      {
+        projectId: p2.id,
+        stage: "POST_CLOSE",
+        title: "Property Management Takeover & Tenant Notices of Attornment",
+        category: "OPERATIONS",
+        ownerRole: "PROPERTY_MANAGER",
+        status: "DONE",
+        completedAt: daysFromNow(-15),
+        notes: "Harbourstone PM onboarded all industrial tenants and utility accounts.",
+      },
+      {
+        projectId: p2.id,
+        stage: "POST_CLOSE",
+        title: "CAM / Tax Reconciliation & 180-Day Lease Renewal Calendar Setup",
+        category: "OPERATIONS",
+        ownerRole: "PROPERTY_MANAGER",
+        status: "IN_PROGRESS",
+        dueDate: daysFromNow(14),
+        notes: "Reconciling recoverable municipal property tax and utility bills.",
+      },
+      {
+        projectId: p3.id,
+        stage: "PRE_CLOSE",
+        title: "Land Survey (BCLS), Geotechnical Shoring & Phase I ESA Review",
+        category: "DILIGENCE",
+        ownerRole: "DEVELOPMENT_MANAGER",
+        status: "DONE",
+        completedAt: daysFromNow(-25),
+        notes: "New-build land feasibility verified prior to waiving land conditions.",
+      },
+      {
+        projectId: p3.id,
+        stage: "PRE_CLOSE",
+        title: "Land Acquisition Financing / JV Equity Closing & Title Registration",
+        category: "FINANCING",
+        ownerRole: "LENDER",
+        status: "IN_PROGRESS",
+        dueDate: daysFromNow(18),
+        notes: "Finalizing land closing before full post-close rezoning & building permit phase.",
+      },
+      {
+        projectId: p4.id,
+        stage: "PRE_CLOSE",
+        title: "Existing Building PCA, Designated Substance Survey (DSS) & Bridge Loan CPs",
+        category: "DILIGENCE",
+        ownerRole: "DEVELOPMENT_MANAGER",
+        status: "IN_PROGRESS",
+        dueDate: daysFromNow(10),
+        notes: "Existing heritage loft building CapEx & adaptive reuse diligence prior to closing.",
+      },
+      {
+        projectId: p4.id,
+        stage: "POST_CLOSE",
+        title: "Value-Add Heritage Permit Execution, GC CapEx Draws & Market Lease-Up",
+        category: "VALUE_ADD_CAPEX",
+        ownerRole: "DEVELOPMENT_MANAGER",
+        status: "PENDING",
+        dueDate: daysFromNow(45),
+        notes: "Post-close repositioning plan coordinated jointly by Owner & Development Manager.",
+      },
+    ],
+  });
+
   console.log(
-    "Seeded 66 Canadian CRE providers across 26 disciplines, 4 portfolio assets, 4 reusable guarantor profiles, 28 Information Exchange docs, 8 leases/bills, 7 development workflow items, full workflow suite (phase gates, draws, COs, RFIs, closing CPs, CapEx/TI & approvals), and 5 demo accounts."
+    "Seeded 66 Canadian CRE providers across 26 disciplines, 4 portfolio assets, 4 reusable guarantor profiles, 28 Information Exchange docs, 8 leases/bills, 7 development workflow items, 8 Pre-Close/Post-Close lifecycle steps, full workflow suite, and 5 demo accounts."
   );
 }
 

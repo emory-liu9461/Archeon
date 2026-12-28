@@ -87,6 +87,9 @@ export async function GET(
         documentApprovals: {
           orderBy: { signedAt: "desc" },
         },
+        lifecycleSteps: {
+          orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }],
+        },
       },
     });
 
@@ -134,7 +137,15 @@ export async function PATCH(
     const body = await req.json();
 
     const updateData: Record<string, unknown> = {};
-    if (body.status) updateData.status = String(body.status);
+    if (body.status) {
+      updateData.status = String(body.status);
+      if (body.status === "CLOSED" && body.closingPhase === undefined) {
+        updateData.closingPhase = "POST_CLOSE";
+      }
+    }
+    if (body.closingPhase === "PRE_CLOSE" || body.closingPhase === "POST_CLOSE") {
+      updateData.closingPhase = body.closingPhase;
+    }
     if (body.targetCloseDate) updateData.targetCloseDate = new Date(body.targetCloseDate);
     if (typeof body.description === "string") updateData.description = body.description;
 

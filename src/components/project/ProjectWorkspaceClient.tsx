@@ -36,6 +36,7 @@ import {
   isDevelopmentProject,
   type DevelopmentPhaseKey,
 } from "@/lib/development-workflow";
+import { classifyProject } from "@/lib/project-lifecycle";
 import { StatusBadge } from "@/components/ui";
 import { MatchingTab } from "./MatchingTab";
 import { BidComparisonTab } from "./BidComparisonTab";
@@ -220,9 +221,35 @@ export function ProjectWorkspaceClient({
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded bg-pine-soft text-pine font-medium">
-                  {dealTypeLabel}
-                </span>
+                {(() => {
+                  const cls = classifyProject(project);
+                  return (
+                    <>
+                      <span
+                        className={`px-2.5 py-0.5 rounded font-semibold ${
+                          cls.isNewBuildLand
+                            ? "bg-brass-soft text-brass"
+                            : "bg-pine-soft text-pine"
+                        }`}
+                        title={cls.summary}
+                      >
+                        {cls.shortBadge}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("closing")}
+                        className={`px-2 py-0.5 rounded font-mono text-[10px] uppercase font-semibold transition-colors ${
+                          cls.closingPhase === "POST_CLOSE"
+                            ? "bg-pine text-white"
+                            : "bg-surface text-ink border border-hairline hover:border-pine"
+                        }`}
+                        title="Open Pre-Close & Post-Close Workflow"
+                      >
+                        {cls.closingBadge}
+                      </button>
+                    </>
+                  );
+                })()}
                 <span className="px-2.5 py-0.5 rounded bg-subtle text-ink border border-hairline">
                   {assetClassLabel}
                 </span>

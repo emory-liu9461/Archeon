@@ -77,6 +77,7 @@ const createProjectSchema = z.object({
   description: z.string().min(10),
   specialFlags: z.array(z.string()).default([]),
   imageUrl: z.string().optional(),
+  closingPhase: z.enum(["PRE_CLOSE", "POST_CLOSE"]).optional(),
   developmentManagementMode: z
     .enum(["OWNER_LED", "CO_DEVELOPMENT", "EXTERNAL_DM"])
     .optional(),
@@ -274,7 +275,8 @@ export async function POST(req: Request) {
         dealType: data.dealType,
         assetClass: data.assetClass,
         propertyCategory: data.propertyCategory,
-        status: "SOURCING",
+        status: data.closingPhase === "POST_CLOSE" ? "CLOSED" : "SOURCING",
+        closingPhase: data.closingPhase ?? "PRE_CLOSE",
         address: data.address,
         city: data.city,
         region: data.region,

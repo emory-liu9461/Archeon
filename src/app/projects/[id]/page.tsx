@@ -87,6 +87,9 @@ export default async function ProjectDetailPage({
       documentApprovals: {
         orderBy: { signedAt: "desc" },
       },
+      lifecycleSteps: {
+        orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }],
+      },
     },
   });
 
