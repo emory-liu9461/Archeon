@@ -137,3 +137,55 @@ export function generateInvoiceNumber(prefix: "SUB" | "INT"): string {
   const rand = Math.floor(100000 + Math.random() * 900000);
   return `ARC-${prefix}-${yr}-${rand}`;
 }
+
+export const PROVIDER_FEE_AGREEMENT_VERSION = "v1.0-CA";
+
+export interface ProviderFeeAgreementClause {
+  heading: string;
+  body: string;
+}
+
+export function buildProviderFeeAgreementTerms(params: {
+  firmName: string;
+  serviceCategory: string;
+}): {
+  version: string;
+  introFeeCad: number;
+  awardFeeCad: number;
+  nonCircumventionMonths: number;
+  clauses: ProviderFeeAgreementClause[];
+} {
+  const intro = computeIntroductionFee({
+    serviceCategory: params.serviceCategory,
+    triggerType: "INVITATION_CONNECTION",
+  });
+  const award = computeIntroductionFee({
+    serviceCategory: params.serviceCategory,
+    triggerType: "BID_AWARD",
+  });
+
+  return {
+    version: PROVIDER_FEE_AGREEMENT_VERSION,
+    introFeeCad: intro.feeAmountCad,
+    awardFeeCad: award.feeAmountCad,
+    nonCircumventionMonths: 12,
+    clauses: [
+      {
+        heading: "1. Lead Discovery & Earned Platform Fee",
+        body: `${params.firmName} ("Service Provider") acknowledges and agrees that Archeon earns a platform connection fee whenever a client, property owner, developer, sponsor, or affiliated single-purpose entity ("Introduced Client") is discovered, matched, or introduced through the Archeon platform.`,
+      },
+      {
+        heading: "2. Off-Platform Engagements & Separate Payments (12-Month Non-Circumvention)",
+        body: `If Service Provider and an Introduced Client communicate, execute an engagement letter, or exchange payment separately outside of the Archeon platform within twelve (12) months of the initial Archeon introduction, Archeon is fully entitled to and legally authorized to collect the earned platform fee in full. Service Provider agrees not to circumvent the platform to avoid fees, acknowledges Archeon's right to invoice and enforce collection of the earned fee for any off-platform engagement or separate payment, and agrees to notify Archeon within five (5) business days of being retained by any Introduced Client.`,
+      },
+      {
+        heading: "3. Applicable Flat Fee Schedule (CAD · Test Mode)",
+        body: `Qualified RFP / Deal Room Introduction Fee: CA$${intro.feeAmountCad.toLocaleString("en-CA")} + applicable GST/HST. Engagement / Client Pickup Fee upon retention: CA$${award.feeAmountCad.toLocaleString("en-CA")} + applicable GST/HST. All fees are flat software/introduction fees and are not contingent percentage brokerage commissions.`,
+      },
+      {
+        heading: "4. Payment Terms & Electronic Signature Audit Trail",
+        body: `Invoiced fees are due Net 15 (or charged to a saved payment method on file once live billing is enabled). By signing electronically below, the signatory represents that they have authority to bind ${params.firmName} under applicable Canadian electronic commerce legislation, and consents to Archeon recording the timestamp, signatory identity, IP address, and contract version (${PROVIDER_FEE_AGREEMENT_VERSION}).`,
+      },
+    ],
+  };
+}

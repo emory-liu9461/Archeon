@@ -60,6 +60,10 @@ import {
   DevelopmentManagerWorkflowSection,
   type DevelopmentProjectItem,
 } from "./DevelopmentManagerWorkflowSection";
+import {
+  ProviderFeeAgreementModal,
+  type SerializedProviderFeeAgreement,
+} from "./ProviderFeeAgreementModal";
 import type { PrivacyViewMetadata } from "@/lib/project-privacy";
 import type {
   SerializedBid,
@@ -225,8 +229,14 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
 
   const [selectedProviderId, setSelectedProviderId] = useState(initialProviderId);
   const [provider, setProvider] = useState<
-    (SerializedProvider & { bids: ProviderBidWithProject[] }) | null
+    | (SerializedProvider & {
+        bids: ProviderBidWithProject[];
+        feeAgreement?: SerializedProviderFeeAgreement | null;
+      })
+    | null
   >(null);
+  const [showAgreementModal, setShowAgreementModal] = useState(false);
+  const [pendingBidOpp, setPendingBidOpp] = useState<ProviderOpportunity | null>(null);
   const [opportunities, setOpportunities] = useState<ProviderOpportunity[]>([]);
   const [matchingProjectTypes, setMatchingProjectTypes] = useState<MatchingProjectType[]>([]);
   const [projectTypeFilter, setProjectTypeFilter] = useState<string>("ALL");
@@ -406,6 +416,11 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
   }
 
   function openBidComposer(opp: ProviderOpportunity) {
+    if (!provider?.feeAgreement) {
+      setPendingBidOpp(opp);
+      setShowAgreementModal(true);
+      return;
+    }
     setBiddingOpp(opp);
     setBidSuccess(null);
     setTurnaroundDays(provider?.typicalTurnaroundDays ?? 14);
@@ -965,6 +980,77 @@ export function ProviderPortalClient({ allProviders }: ProviderPortalClientProps
             </div>
           </div>
         </section>
+      )}
+
+      {/* Service Provider Fee & Non-Circumvention Agreement Status Banner */}
+      {provider && (
+        <section
+          className={`rounded-xl px-4 py-3 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
+            provider.feeAgreement
+              ? "bg-pine-soft/50 border-pine/25 text-ink"
+              : "bg-[#fff8eb] border-[#e4d3b3] text-ink"
+          }`}
+        >
+          <div className="space-y-0.5">
+            <p className="font-semibold flex items-center gap-1.5">
+              {provider.feeAgreement ? (
+                <>
+                  <CheckCircle2 className="w-4 h-4 text-pine shrink-0" />
+                  <span>
+                    Archeon Provider Fee &amp; Non-Circumvention Agreement Signed (
+                    {provider.feeAgreement.agreementVersion})
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Lock className="w-4 h-4 text-brass shrink-0" />
+                  <span>
+                    Action Required Prior to Bidding: Sign the Provider Fee &amp; Non-Circumvention
+                    Agreement
+                  </span>
+                </>
+              )}
+            </p>
+            <p className="text-[11px] text-ink-secondary">
+              {provider.feeAgreement
+                ? `Signed by ${provider.feeAgreement.signedByName} (${provider.feeAgreement.signedByTitle}) on ${formatDate(provider.feeAgreement.signedAt)} · Lead discovery & 12-month off-platform payment entitlement active.`
+                : "Confirm that Archeon earns a flat connection fee whenever a lead is found through the platform, including if payment is handled separately outside the platform."}
+            </p>
+          </div>
+          <button
+            type="button"
+            id="provider-sign-agreement-btn"
+            onClick={() => setShowAgreementModal(true)}
+            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold shrink-0 transition-colors ${
+              provider.feeAgreement
+                ? "bg-surface border border-hairline text-ink hover:border-pine"
+                : "bg-pine text-white hover:bg-pine-hover shadow-xs"
+            }`}
+          >
+            {provider.feeAgreement ? "View Signed Contract" : "Review & Sign Agreement"}
+          </button>
+        </section>
+      )}
+
+      {showAgreementModal && provider && (
+        <ProviderFeeAgreementModal
+          provider={provider}
+          onClose={() => {
+            setShowAgreementModal(false);
+            setPendingBidOpp(null);
+          }}
+          onSigned={async (agreement) => {
+            setProvider((prev) => (prev ? { ...prev, feeAgreement: agreement } : prev));
+            setShowAgreementModal(false);
+            if (pendingBidOpp) {
+              const target = pendingBidOpp;
+              setPendingBidOpp(null);
+              setBiddingOpp(target);
+              setBidSuccess(null);
+              setTurnaroundDays(provider.typicalTurnaroundDays ?? 14);
+            }
+          }}
+        />
       )}
 
       {/* Portal Tabs */}

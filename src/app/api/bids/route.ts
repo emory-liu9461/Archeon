@@ -50,9 +50,22 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Service requirement not found" }, { status: 404 });
     }
 
-    const provider = await prisma.provider.findUnique({ where: { id: data.providerId } });
+    const provider = await prisma.provider.findUnique({
+      where: { id: data.providerId },
+      include: { feeAgreement: true },
+    });
     if (!provider) {
       return NextResponse.json({ error: "Provider not found" }, { status: 404 });
+    }
+    if (!provider.feeAgreement) {
+      return NextResponse.json(
+        {
+          error:
+            "You must sign the Archeon Service Provider Fee & Non-Circumvention Agreement before submitting a proposal.",
+          code: "FEE_AGREEMENT_REQUIRED",
+        },
+        { status: 403 }
+      );
     }
 
     const bid = await prisma.bid.create({

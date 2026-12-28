@@ -210,6 +210,7 @@ model Provider {
   user                  User?
   accessRequests        ProjectAccessRequest[]
   introductionFees      IntroductionFee[]
+  feeAgreement          ProviderFeeAgreement?
 }
 
 model RfpInvitation {
@@ -749,4 +750,25 @@ model IntroductionFee {
 
   @@index([projectId, providerId])
   @@index([status])
+}
+
+/// Signed Service Provider Fee & Non-Circumvention Agreement (required before bidding)
+model ProviderFeeAgreement {
+  id                        String   @id @default(cuid())
+  providerId                String   @unique
+  provider                  Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  agreementVersion          String   @default("v1.0-CA")
+  signedByName              String
+  signedByTitle             String
+  signedByEmail             String
+  firmName                  String
+  agreedIntroFeeCad         Float
+  agreedAwardFeeCad         Float
+  nonCircumventionMonths    Int      @default(12)
+  acceptedOffPlatformClause Boolean  @default(true)
+  ipAddress                 String?
+  userAgent                 String?
+  signedAt                  DateTime @default(now())
+
+  @@index([signedAt])
 }

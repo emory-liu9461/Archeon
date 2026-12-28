@@ -24,7 +24,7 @@ async function resolveOwnerUser() {
 
 export async function GET() {
   try {
-    const [ownerUser, projectsCount, documentsCount, introFees, projects, providers] =
+    const [ownerUser, projectsCount, documentsCount, introFees, signedAgreements, projects, providers] =
       await Promise.all([
         resolveOwnerUser(),
         prisma.project.count(),
@@ -34,6 +34,12 @@ export async function GET() {
           include: {
             project: { select: { id: true, code: true, name: true } },
             provider: { select: { id: true, name: true, category: true, contactName: true } },
+          },
+        }),
+        prisma.providerFeeAgreement.findMany({
+          orderBy: { signedAt: "desc" },
+          include: {
+            provider: { select: { id: true, name: true, category: true } },
           },
         }),
         prisma.project.findMany({
@@ -76,6 +82,7 @@ export async function GET() {
       },
       invoices,
       introductionFees: introFees,
+      signedAgreements,
       projects,
       providers,
     });

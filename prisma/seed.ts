@@ -4792,6 +4792,41 @@ async function main() {
     await prisma.introductionFee.createMany({ data: sampleIntroFees });
   }
 
+  const sampleAgreements = [
+    meridianLender && {
+      providerId: meridianLender.id,
+      agreementVersion: "v1.0-CA",
+      signedByName: meridianLender.contactName,
+      signedByTitle: meridianLender.contactTitle,
+      signedByEmail: meridianLender.contactEmail,
+      firmName: meridianLender.name,
+      agreedIntroFeeCad: 295,
+      agreedAwardFeeCad: 950,
+      nonCircumventionMonths: 12,
+      acceptedOffPlatformClause: true,
+      ipAddress: "142.118.24.10",
+      signedAt: daysFromNow(-20),
+    },
+    vanguardLaw && {
+      providerId: vanguardLaw.id,
+      agreementVersion: "v1.0-CA",
+      signedByName: vanguardLaw.contactName,
+      signedByTitle: vanguardLaw.contactTitle,
+      signedByEmail: vanguardLaw.contactEmail,
+      firmName: vanguardLaw.name,
+      agreedIntroFeeCad: 145,
+      agreedAwardFeeCad: 395,
+      nonCircumventionMonths: 12,
+      acceptedOffPlatformClause: true,
+      ipAddress: "99.241.88.42",
+      signedAt: daysFromNow(-18),
+    },
+  ].filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+  if (sampleAgreements.length > 0) {
+    await prisma.providerFeeAgreement.createMany({ data: sampleAgreements });
+  }
+
   console.log(
     "Seeded 66 Canadian CRE providers across 26 disciplines, 4 portfolio assets, 4 reusable guarantor profiles, 28 Information Exchange docs, 8 leases/bills, 7 development workflow items, 8 Pre-Close/Post-Close lifecycle steps, full workflow suite, test billing & intro fees, and 5 demo accounts."
   );

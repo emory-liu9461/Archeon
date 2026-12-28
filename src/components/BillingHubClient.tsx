@@ -71,6 +71,20 @@ interface BillingData {
     project: { id: string; code: string; name: string };
     provider: { id: string; name: string; category: string; contactName: string };
   }[];
+  signedAgreements?: {
+    id: string;
+    agreementVersion: string;
+    signedByName: string;
+    signedByTitle: string;
+    signedByEmail: string;
+    firmName: string;
+    agreedIntroFeeCad: number;
+    agreedAwardFeeCad: number;
+    nonCircumventionMonths: number;
+    ipAddress: string | null;
+    signedAt: string;
+    provider: { id: string; name: string; category: string };
+  }[];
   projects: { id: string; code: string; name: string }[];
   providers: { id: string; name: string; category: string; contactName: string }[];
 }
@@ -655,6 +669,67 @@ export function BillingHubClient() {
                           </button>
                         </>
                       )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Signed Provider Fee & Non-Circumvention Agreements Ledger */}
+          <section className="arch-card rounded-xl p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-ink">
+                  Signed Provider Fee &amp; Non-Circumvention Agreements (
+                  {data.signedAgreements?.length ?? 0})
+                </h3>
+                <p className="text-xs text-ink-secondary">
+                  Audit trail of providers who e-signed Archeon&apos;s lead-discovery &amp;
+                  off-platform payment entitlement contract prior to bidding.
+                </p>
+              </div>
+              <Link
+                href="/provider"
+                className="text-xs font-semibold text-pine hover:underline"
+              >
+                Test E-Sign Flow in Provider Portal →
+              </Link>
+            </div>
+            {(data.signedAgreements?.length ?? 0) === 0 ? (
+              <p className="text-xs text-ink-muted py-3 text-center border border-dashed border-hairline rounded-lg">
+                No provider fee agreements signed yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-hairline border border-hairline rounded-lg bg-surface overflow-hidden text-xs">
+                {(data.signedAgreements ?? []).map((ag) => (
+                  <div
+                    key={ag.id}
+                    className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-pine-soft text-pine font-semibold">
+                          {ag.agreementVersion}
+                        </span>
+                        <span className="font-semibold text-ink">{ag.firmName}</span>
+                        <span className="text-ink-muted">
+                          ({SERVICE_CATEGORIES[ag.provider.category as ServiceCategory]?.shortLabel ??
+                            ag.provider.category})
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-ink-secondary">
+                        Signed by <strong>{ag.signedByName}</strong> ({ag.signedByTitle}) ·{" "}
+                        {ag.signedByEmail} · {ag.nonCircumventionMonths}-mo off-platform clause
+                        {ag.ipAddress ? ` · IP ${ag.ipAddress}` : ""}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3 font-mono shrink-0">
+                      <span className="text-[11px] text-ink-secondary">
+                        Intro {formatCurrency(ag.agreedIntroFeeCad, "CAD")} / Award{" "}
+                        {formatCurrency(ag.agreedAwardFeeCad, "CAD")}
+                      </span>
+                      <span className="text-[10px] text-ink-muted">{formatDate(ag.signedAt)}</span>
                     </div>
                   </div>
                 ))}
